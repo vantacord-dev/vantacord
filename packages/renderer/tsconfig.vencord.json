@@ -1,0 +1,46 @@
+{
+    "//": "Type check for the copied Vencord library and plugins (src/vencord), with Vencord's own compiler settings.",
+    "compilerOptions": {
+        "noEmit": true,
+        "strict": true,
+        "noImplicitAny": false,
+        "target": "ES2022",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "resolveJsonModule": true,
+        "esModuleInterop": true,
+        "allowSyntheticDefaultImports": true,
+        "skipLibCheck": true,
+        "lib": ["DOM", "DOM.Iterable", "ESNext"],
+        "types": ["react", "node"],
+        "allowUmdGlobalAccess": true,
+        "jsx": "react",
+        "jsxFactory": "React.createElement",
+        "jsxFragmentFactory": "React.Fragment",
+        "paths": {
+            "@vantacord/shared": ["../shared/src/index.ts"],
+            "@api/*": ["./src/vencord/api/*"],
+            "@components/*": ["./src/vencord/components/*"],
+            "@utils/*": ["./src/vencord/utils/*"],
+            "@shared/*": ["./src/vencord/shared/*"],
+            "@plugins/vencordToolbox": ["./src/vencord/shims/vencordToolbox"],
+            "@plugins/*": ["./src/vencord/plugins/*"],
+            "@debug/Tracer": ["./src/vencord/shims/Tracer"],
+            "@webpack/common": ["./src/vencord/webpack/common"],
+            "@webpack/common/*": ["./src/vencord/webpack/common/*"],
+            "@webpack/types": ["./src/vencord/webpack/types"],
+            "@webpack": ["./src/vencord/webpack/webpack"],
+            "@vencord/discord-types": ["./vendor/discord-types/src"],
+            "@vencord/discord-types/*": ["./vendor/discord-types/*"]
+        }
+    },
+    "include": [
+        "src/vencord",
+        "vendor/discord-types/src",
+        "../injector/node_modules/electron/electron.d.ts",
+        // Checked here, with Vencord's aliases, instead of in tsconfig.check.json.
+        "test/vencord.test.ts"
+    ],
+    "//exclude": "native.ts files run in Discord's main process; see ASSUMPTIONS.md",
+    "exclude": ["src/vencord/**/native.ts"]
+}

@@ -7,7 +7,7 @@
 import type { JsonObject } from "@vantacord/shared";
 import { VERSION } from "@vantacord/shared";
 
-import plugins from "~plugins";
+import plugins, { installVencordCompat, startVencordCompat } from "~plugins";
 
 import * as Api from "./api";
 import { detectCapabilities, unappliedPatches } from "./compat";
@@ -53,6 +53,8 @@ function start(): void {
     if (!native) logger.warn("No desktop bridge: settings last only until the page reloads");
     const settings = new SettingsStore(backend);
     setActiveSettings(settings);
+    installVencordCompat();
+    startVencordCompat();
 
     const manager = new PluginManager(settings);
     setActivePlugins(manager);

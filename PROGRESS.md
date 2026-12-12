@@ -27,16 +27,14 @@ Each level means the check was actually performed, not that it should pass.
 | 4     | Renderer core               | Complete    | see git log |
 | 5     | Settings UI                 | Complete    | see git log |
 | 6     | Initial Tier 2 plugins      | Complete    | see git log |
-| 7     | Remaining Tier 2 and Tier 3 | Not started |             |
+| 7     | Remaining Tier 2 and Tier 3 | Complete    | see git log |
 | 8     | Advanced features (Tier 4)  | Not started |             |
 | 9     | Web build                   | Not started |             |
 | 10    | Production readiness        | Not started |             |
 
 ## Resume point
 
-Phase 6 is complete, with the open items below. Next: **Phase 7 — Remaining Tier 2 and Tier 3**: MessageLogger,
-PreviewMessage, FullSearchContext, SendTimestamps, MessageLatency, Translate and the other Tier 2 plugins, then Tier 3,
-ported from Vencord or Equicord where they exist.
+Phase 7 is complete, with the open items below. Next: **Phase 8 — Advanced (Tier 4)**.
 
 ## Unfinished work
 
@@ -90,8 +88,31 @@ Items that belong to the current or a finished phase and are not done. Later-pha
       modules still parse; every store and module the plugins look up exists. **Not checkable** without the chunks
       Discord loads on demand (not downloaded): the three MessageEventsAPI patches, NoReplyMention, NormalizeMessageLinks,
       RevealAllSpoilers' CSS classes, and the message and expression-picker context menus.
-    - SearchReply, EmoteCloner and TeX have no Vencord or Equicord version to port; they will be written for Phase 7.
+    - SearchReply, EmoteCloner and TeX: see Phase 7.
     - NoReplyMention's lists are single-line text fields (Vantacord has no multi-line setting yet).
+- Phase 7:
+    - Plugins come in through a Vencord compatibility layer (`packages/renderer/src/vencord/`, see ASSUMPTIONS.md).
+      **None has run inside Discord** (PTB blocker).
+    - Checked against Discord's web code: 145 of the 214 source patches of all plugins apply and the patched
+      modules still parse; the other 69 target chunks Discord loads on demand (not downloaded), so they are **not
+      checkable** yet. No patch target that was checkable failed.
+    - In a simulated page with every plugin turned on, 62 of 67 start. BetterRoleContext, HideMedia,
+      ImplicitRelationships, KeepCurrentChannel and PinDMs fail there only because they use Discord code the page does
+      not have (IndexedDB, UserStore, the DeveloperMode setting, Constants); GifCollections is left off in that test
+      for the same reason (IndexedDB). This tests loading and start-up, not behavior.
+    - **Not ported, no source:** SearchReply, EmoteCloner, TeX, FriendsSince, FollowUser, MuteNewGuild,
+      NoFancyStatusDots, NoStreamPreview, NoScreensharePreview, TypingTricks, PronounDB, TimeBarAllActivities and
+      FavoriteGifSearch have no Vencord or Equicord version (in the shallow clones; their git history was not
+      fetched). They need writing from scratch.
+    - WebContextMenus and WebKeybinds are web-build plugins; they come with Phase 9.
+    - Main-process helpers of ported plugins are not wired: Translate's DeepL and Kagi back ends and OpenInApp's
+      short-link resolver. Translate's Google back end runs in the page; whether Discord's content security policy
+      allows its request is unverified.
+    - Badges that are React components or computed per user (`component`, `getBadges`) are not supported by
+      Vantacord's badge API yet; PlatformIndicators' profile badge is therefore not shown (its member list and message
+      indicators are unaffected).
+    - Vencord's settings modal is not ported; ported plugins' settings appear in Vantacord's own settings window.
+      Options of type CUSTOM (data) and BIGINT, and hidden options, are not shown there.
 
 ## Phase 1 components
 
@@ -104,7 +125,7 @@ Items that belong to the current or a finished phase and are not done. Later-pha
 | `@vantacord/shared` Logger       | ✓           | ✓     | ✓           | Redacts tokens and API keys                                                         |
 | `scripts/build.ts`               | ✓           | n/a   | n/a         | Dev and production builds run; manifest hashes checked by `pnpm validate`           |
 | `scripts/dev.ts`                 | ✓           | n/a   | n/a         | Manually tested: an edit rebuilt the bundle and `.d.ts`; restoring it rebuilt again |
-| `scripts/validate.ts`            | ✓           | n/a   | n/a         | Runs 14 checks; manually tested that a file without a license header makes it fail  |
+| `scripts/validate.ts`            | ✓           | n/a   | n/a         | Runs 15 checks; manually tested that a file without a license header makes it fail  |
 
 ## Phase 2 components
 
@@ -216,6 +237,17 @@ built-in plugins, and its BadgeAPI source patch changes a simulated profile modu
 | UI primitives (Forms, Button, Switch, ...)      | ✓           | ✓     | ✓ (DOM)     | n/a                | –        | Vantacord's own, Discord's CSS variables         |
 | Error boundaries around pages and fields        | ✓           | ✓     | ✓ (DOM)     | n/a                | –        |                                                  |
 
+## Phase 7 components
+
+| Component                              | Implemented | Built | Unit tested | Integration tested | Verified | Notes                                        |
+| -------------------------------------- | ----------- | ----- | ----------- | ------------------ | -------- | -------------------------------------------- |
+| Vencord plugin adapter (`fromVencord`) | ✓           | ✓     | ✓           | ✓                  | –        | Settings, features, flux `this`, async start |
+| Vencord settings proxy and migrations  | ✓           | ✓     | ✓           | n/a                | –        | Defaults on first read, deep saves, onChange |
+| Vencord globals and webpack bridge     | ✓           | ✓     | n/a         | ✓                  | –        | Built bundle loads all ports in a page       |
+| Plugin host declarations (`hosts`)     | ✓           | ✓     | ✓ (DOM)     | n/a                | –        | Shown on each plugin card                    |
+| Build: Vencord aliases, CSS, catalog   | ✓           | ✓     | n/a         | ✓                  | –        | Catalog evaluated in a simulated page        |
+| Type check of the copied code          | ✓           | n/a   | n/a         | n/a                | –        | `tsconfig.vencord.json`, run by validate     |
+
 ## Tier 1 — Core framework
 
 | Item                   | Researched | Implemented | Built | Unit tested | Integration tested | Verified | Notes                               |
@@ -235,79 +267,79 @@ built-in plugins, and its BadgeAPI source patch changes a simulated profile modu
 
 ## Tier 2 — Messaging and content
 
-| Plugin                | Researched | Implemented | Built | Unit tested | Integration tested | Verified | Notes                                             |
-| --------------------- | ---------- | ----------- | ----- | ----------- | ------------------ | -------- | ------------------------------------------------- |
-| MessageLogger         | –          | –           | –     | –           | –                  | –        | Local only; retention and clear-history required  |
-| PreviewMessage        | –          | –           | –     | –           | –                  | –        |                                                   |
-| FullSearchContext     | –          | –           | –     | –           | –                  | –        |                                                   |
-| SearchReply           | –          | –           | –     | –           | –                  | –        |                                                   |
-| CopyEmojiMarkdown     | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Context menu not checked            |
-| EmoteCloner           | –          | –           | –     | –           | –                  | –        |                                                   |
-| UnsuppressEmbeds      | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Context menu not checked            |
-| RevealAllSpoilers     | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Patch checked; CSS classes not      |
-| NoReplyMention        | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Patch target not checked            |
-| NormalizeMessageLinks | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Patch target not checked            |
-| SendTimestamps        | –          | –           | –     | –           | –                  | –        |                                                   |
-| MessageLatency        | –          | –           | –     | –           | –                  | –        |                                                   |
-| Unindent              | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Both patches checked; send hook not |
-| TeX                   | –          | –           | –     | –           | –                  | –        |                                                   |
-| Translate             | –          | –           | –     | –           | –                  | –        | Google (unofficial) and DeepL                     |
+| Plugin                | Researched | Implemented | Built | Unit tested | Integration tested | Verified | Notes                                                                                                           |
+| --------------------- | ---------- | ----------- | ----- | ----------- | ------------------ | -------- | --------------------------------------------------------------------------------------------------------------- |
+| MessageLogger         | ✓          | ✓           | ✓     | –           | ✓                  | –        | Vencord port; In memory only, cleared on reload; per-message "Remove message history"; 12 of 20 patches checked |
+| PreviewMessage        | ✓          | ✓           | ✓     | –           | ✓                  | –        | Vencord port; no source patches                                                                                 |
+| FullSearchContext     | ✓          | ✓           | ✓     | –           | ✓                  | –        | Vencord port; patch targets not checkable (1)                                                                   |
+| SearchReply           | –          | –           | –     | –           | –                  | –        | No Vencord or Equicord version to port                                                                          |
+| CopyEmojiMarkdown     | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Context menu not checked                                                                          |
+| EmoteCloner           | –          | –           | –     | –           | –                  | –        | No Vencord or Equicord version to port                                                                          |
+| UnsuppressEmbeds      | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Context menu not checked                                                                          |
+| RevealAllSpoilers     | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Patch checked; CSS classes not                                                                    |
+| NoReplyMention        | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Patch target not checked                                                                          |
+| NormalizeMessageLinks | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Patch target not checked                                                                          |
+| SendTimestamps        | ✓          | ✓           | ✓     | –           | ✓                  | –        | Vencord port; no source patches                                                                                 |
+| MessageLatency        | ✓          | ✓           | ✓     | –           | ✓                  | –        | Vencord port; patch targets not checkable (1)                                                                   |
+| Unindent              | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Both patches checked; send hook not                                                               |
+| TeX                   | –          | –           | –     | –           | –                  | –        | No Vencord or Equicord version to port                                                                          |
+| Translate             | ✓          | ✓           | ✓     | –           | ✓                  | –        | Vencord port; Google only for now: DeepL and Kagi need main-process helpers (not wired); no source patches      |
 
 ## Tier 3 — Interface and quality of life
 
-| Plugin                | Researched | Implemented | Built | Unit tested | Integration tested | Verified | Notes                            |
-| --------------------- | ---------- | ----------- | ----- | ----------- | ------------------ | -------- | -------------------------------- |
-| BetterFolders         | –          | –           | –     | –           | –                  | –        |                                  |
-| ServerListIndicators  | –          | –           | –     | –           | –                  | –        |                                  |
-| MemberCount           | –          | –           | –     | –           | –                  | –        |                                  |
-| ShowHiddenChannels    | –          | –           | –     | –           | –                  | –        | Metadata only; no access granted |
-| PermissionsViewer     | –          | –           | –     | –           | –                  | –        |                                  |
-| PermissionFreeWill    | –          | –           | –     | –           | –                  | –        | Client-side only                 |
-| ServerInfo            | –          | –           | –     | –           | –                  | –        |                                  |
-| SortFriendRequests    | –          | –           | –     | –           | –                  | –        |                                  |
-| FriendsSince          | –          | –           | –     | –           | –                  | –        |                                  |
-| ImplicitRelationships | –          | –           | –     | –           | –                  | –        |                                  |
-| FollowUser            | –          | –           | –     | –           | –                  | –        |                                  |
-| PinDMs                | –          | –           | –     | –           | –                  | –        |                                  |
-| KeepCurrentChannel    | –          | –           | –     | –           | –                  | –        |                                  |
-| NewGuildSettings      | –          | –           | –     | –           | –                  | –        |                                  |
-| MuteNewGuild          | –          | –           | –     | –           | –                  | –        |                                  |
-| NoPendingCount        | –          | –           | –     | –           | –                  | –        |                                  |
-| NoBlockedMessages     | –          | –           | –     | –           | –                  | –        |                                  |
-| NoTypingAnimation     | –          | –           | –     | –           | –                  | –        |                                  |
-| NoFancyStatusDots     | –          | –           | –     | –           | –                  | –        |                                  |
-| NoStreamPreview       | –          | –           | –     | –           | –                  | –        |                                  |
-| NoScreensharePreview  | –          | –           | –     | –           | –                  | –        |                                  |
-| SilentTyping          | –          | –           | –     | –           | –                  | –        |                                  |
-| TypingIndicator       | –          | –           | –     | –           | –                  | –        |                                  |
-| TypingTricks          | –          | –           | –     | –           | –                  | –        |                                  |
-| PlatformIndicators    | –          | –           | –     | –           | –                  | –        |                                  |
-| ShowMeYourName        | –          | –           | –     | –           | –                  | –        |                                  |
-| UserMessagesPronouns  | –          | –           | –     | –           | –                  | –        |                                  |
-| PronounDB             | –          | –           | –     | –           | –                  | –        |                                  |
-| CallTimer             | –          | –           | –     | –           | –                  | –        |                                  |
-| VolumeBooster         | –          | –           | –     | –           | –                  | –        |                                  |
-| VoiceDownload         | –          | –           | –     | –           | –                  | –        |                                  |
-| StreamerModeOn        | –          | –           | –     | –           | –                  | –        |                                  |
-| GameActivityToggle    | –          | –           | –     | –           | –                  | –        |                                  |
-| TimeBarAllActivities  | –          | –           | –     | –           | –                  | –        |                                  |
-| SpotifyControls       | –          | –           | –     | –           | –                  | –        |                                  |
-| ImageZoom             | –          | –           | –     | –           | –                  | –        |                                  |
-| UnlockedAvatarZoom    | –          | –           | –     | –           | –                  | –        |                                  |
-| ImageLink             | –          | –           | –     | –           | –                  | –        |                                  |
-| BetterGifAltText      | –          | –           | –     | –           | –                  | –        |                                  |
-| FavoriteEmojiFirst    | –          | –           | –     | –           | –                  | –        |                                  |
-| FavoriteGifSearch     | –          | –           | –     | –           | –                  | –        |                                  |
-| GifCollection         | –          | –           | –     | –           | –                  | –        |                                  |
-| HideAttachments       | –          | –           | –     | –           | –                  | –        |                                  |
-| BlurNSFW              | –          | –           | –     | –           | –                  | –        |                                  |
-| OpenInApp             | –          | –           | –     | –           | –                  | –        |                                  |
-| WebContextMenus       | –          | –           | –     | –           | –                  | –        |                                  |
-| WebKeybinds           | –          | –           | –     | –           | –                  | –        |                                  |
-| ClientTheme           | –          | –           | –     | –           | –                  | –        |                                  |
-| ThemeAttributes       | –          | –           | –     | –           | –                  | –        |                                  |
-| ShowConnections       | –          | –           | –     | –           | –                  | –        |                                  |
-| ClickableRoles        | –          | –           | –     | –           | –                  | –        |                                  |
+| Plugin                | Researched | Implemented | Built | Unit tested | Integration tested       | Verified | Notes                                                                                                     |
+| --------------------- | ---------- | ----------- | ----- | ----------- | ------------------------ | -------- | --------------------------------------------------------------------------------------------------------- |
+| BetterFolders         | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; all 18 patches checked                                                                      |
+| ServerListIndicators  | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; no source patches                                                                           |
+| MemberCount           | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; all 3 patches checked                                                                       |
+| ShowHiddenChannels    | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; Metadata only; no access granted; 18 of 34 patches checked                                  |
+| PermissionsViewer     | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; patch targets not checkable (1)                                                             |
+| PermissionFreeWill    | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; Client-side only; patch targets not checkable (3)                                           |
+| ServerInfo            | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; no source patches                                                                           |
+| SortFriendRequests    | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; all 2 patches checked                                                                       |
+| FriendsSince          | –          | –           | –     | –           | –                        | –        | No Vencord or Equicord version to port                                                                    |
+| ImplicitRelationships | ✓          | ✓           | ✓     | –           | – (needs Discord's code) | –        | Vencord port; all 9 patches checked                                                                       |
+| FollowUser            | –          | –           | –     | –           | –                        | –        | No Vencord or Equicord version to port                                                                    |
+| PinDMs                | ✓          | ✓           | ✓     | –           | – (needs Discord's code) | –        | Vencord port; all 12 patches checked                                                                      |
+| KeepCurrentChannel    | ✓          | ✓           | ✓     | –           | – (needs Discord's code) | –        | Vencord port; all 1 patches checked                                                                       |
+| NewGuildSettings      | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; all 2 patches checked                                                                       |
+| MuteNewGuild          | –          | –           | –     | –           | –                        | –        | No Vencord or Equicord version to port                                                                    |
+| NoPendingCount        | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; all 4 patches checked                                                                       |
+| NoBlockedMessages     | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; 2 of 3 patches checked                                                                      |
+| NoTypingAnimation     | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; all 1 patches checked                                                                       |
+| NoFancyStatusDots     | –          | –           | –     | –           | –                        | –        | No Vencord or Equicord version to port                                                                    |
+| NoStreamPreview       | –          | –           | –     | –           | –                        | –        | No Vencord or Equicord version to port                                                                    |
+| NoScreensharePreview  | –          | –           | –     | –           | –                        | –        | No Vencord or Equicord version to port                                                                    |
+| SilentTyping          | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; all 1 patches checked                                                                       |
+| TypingIndicator       | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; patch targets not checkable (2)                                                             |
+| TypingTricks          | –          | –           | –     | –           | –                        | –        | No Vencord or Equicord version to port                                                                    |
+| PlatformIndicators    | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; Profile badge not shown (component badge, see ASSUMPTIONS); all 6 patches checked           |
+| ShowMeYourName        | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; patch targets not checkable (1)                                                             |
+| UserMessagesPronouns  | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; patch targets not checkable (2)                                                             |
+| PronounDB             | –          | –           | –     | –           | –                        | –        | No Vencord or Equicord version to port                                                                    |
+| CallTimer             | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; 1 of 3 patches checked                                                                      |
+| VolumeBooster         | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; 7 of 9 patches checked                                                                      |
+| VoiceDownload         | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; all 1 patches checked                                                                       |
+| StreamerModeOn        | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; Vencord's StreamerModeOnStream; no source patches                                           |
+| GameActivityToggle    | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; all 1 patches checked                                                                       |
+| TimeBarAllActivities  | –          | –           | –     | –           | –                        | –        | No Vencord or Equicord version to port                                                                    |
+| SpotifyControls       | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; Contacts api.spotify.com (see ASSUMPTIONS); all 5 patches checked                           |
+| ImageZoom             | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; 4 of 7 patches checked                                                                      |
+| UnlockedAvatarZoom    | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; patch targets not checkable (1)                                                             |
+| ImageLink             | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; all 1 patches checked                                                                       |
+| BetterGifAltText      | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; all 2 patches checked                                                                       |
+| FavoriteEmojiFirst    | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; 1 of 2 patches checked                                                                      |
+| FavoriteGifSearch     | –          | –           | –     | –           | –                        | –        | No Vencord or Equicord version to port                                                                    |
+| GifCollection         | ✓          | ✓           | ✓     | –           | – (needs IndexedDB)      | –        | Equicord port; Equicord's GifCollections; all 5 patches checked                                           |
+| HideAttachments       | ✓          | ✓           | ✓     | –           | – (needs Discord's code) | –        | Vencord port; Vencord's HideMedia; patch targets not checkable (2)                                        |
+| BlurNSFW              | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; patch targets not checkable (1)                                                             |
+| OpenInApp             | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; Short spotify.link redirects need a main-process helper (not wired); 3 of 5 patches checked |
+| WebContextMenus       | –          | –           | –     | –           | –                        | –        | Web build only (Phase 9)                                                                                  |
+| WebKeybinds           | –          | –           | –     | –           | –                        | –        | Web build only (Phase 9)                                                                                  |
+| ClientTheme           | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; no source patches                                                                           |
+| ThemeAttributes       | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; 2 of 4 patches checked                                                                      |
+| ShowConnections       | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; patch targets not checkable (2)                                                             |
+| ClickableRoles        | ✓          | ✓           | ✓     | –           | ✓                        | –        | Equicord port; patch targets not checkable (2)                                                            |
 
 ## Tier 4 — Advanced
 

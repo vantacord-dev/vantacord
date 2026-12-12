@@ -13,5 +13,6 @@
         "jsxFragmentFactory": "React.Fragment"
     },
     "include": ["src"],
+    "exclude": ["src/vencord"],
     "references": [{ "path": "../shared" }]
 }

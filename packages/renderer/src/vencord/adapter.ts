@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Turns a Vencord plugin definition into a Vantacord one, in place (patches refer to the plugin
+// object as $self, so it must stay the same object). What Vencord's plugin manager does on start and
+// stop (commands, chat bar and popover buttons, message accessories and decorations, member list
+// decorators, managed styles, badges, flux `this`) is done here; the rules follow Vencord's
+// src/api/PluginManager.ts (GPL-3.0-or-later, Copyright (c) 2022 Vendicated and contributors).
+
+import { addChatBarButton, removeChatBarButton } from "@api/ChatButtons";
+import { registerCommand, unregisterCommand } from "@api/Commands";
+import { addMemberListDecorator, removeMemberListDecorator } from "@api/MemberListDecorators";
+import { addMessageAccessory, removeMessageAccessory } from "@api/MessageAccessories";
+import { addMessageDecoration, removeMessageDecoration } from "@api/MessageDecorations";
+import { addMessagePopoverButton, removeMessagePopoverButton } from "@api/MessagePopover";
+import { addProfileBadge, removeProfileBadge } from "@api/Badges";
+import { definePluginSettings, definitions } from "@api/Settings";
+import { disableStyle, enableStyle } from "@api/Styles";
+import type { Patch, PatchReplacement, PluginDef, PluginSettingDef as PluginOptionsItem } from "@utils/types";
+import { OptionType } from "@utils/types";
+
+import type { PatchDefinition, PluginDefinition, SettingDefinition, SettingsSchema } from "../api/types";
+import { logger } from "../core/logger";
+import { activeSettings } from "../core/settings";
+import { React } from "../core/ui/react";
+
+const log = logger.child("Vencord");
+
+type VencordPlugin = PluginDef & Record<string, any>;
+
+/** API plugins a Vencord plugin needs for the features it uses (as Vencord's plugin manager decides). */
+function neededApis(p: VencordPlugin): string[] {
+    const apis: string[] = [];
+    if (p.commands?.length) apis.push("CommandsAPI");
+    if (p.onBeforeMessageEdit || p.onBeforeMessageSend || p.onMessageClick) apis.push("MessageEventsAPI");
+    if (p.chatBarButton) apis.push("ChatInputButtonAPI");
+    if (p.renderMemberListDecorator) apis.push("MemberListDecoratorsAPI");
+    if (p.renderMessageAccessory) apis.push("MessageAccessoriesAPI");
+    if (p.renderMessageDecoration) apis.push("MessageDecorationsAPI");
+    if (p.messagePopoverButton) apis.push("MessagePopoverAPI");
+    if (p.userProfileBadge) apis.push("BadgeAPI");
+    if (p.contextMenus) apis.push("ContextMenuAPI");
+    return apis;
+}
+
+/** Vencord patches may hold several replacements and a patch-wide predicate; Vantacord's hold one each. */
+function flattenPatches(p: VencordPlugin): PatchDefinition[] {
+    const out: PatchDefinition[] = [];
+    for (const patch of (p.patches ?? []) as Patch[]) {
+        if (typeof patch.find !== "string") {
+            log.warn(`${p.name}: a patch with a RegExp find is not supported; skipped`);
+            continue;
+        }
+        const replacements: PatchReplacement[] = Array.isArray(patch.replacement)
+            ? patch.replacement
+            : [patch.replacement];
+        for (const r of replacements) {
+            const predicates = [patch.predicate, r.predicate].filter(Boolean) as (() => boolean)[];
+            out.push({
+                find: patch.find,
+                replacement: {
+                    match: r.match,
+                    replace: r.replace as never,
+                    ...(predicates.length ? { predicate: () => predicates.every(f => f()) } : {}),
+                    ...(patch.all ? { all: true } : {}),
+                },
+            });
+        }
+    }
+    return out;
+}
+
+/** The step between slider markers, for Vantacord's [min, max, step] range. */
+function sliderRange(markers: number[] | undefined, stick: boolean | undefined): [number, number, number] | undefined {
+    if (!markers?.length) return undefined;
+    const sorted = [...markers].sort((a, b) => a - b);
+    const min = sorted[0] as number;
+    const max = sorted[sorted.length - 1] as number;
+    if (max <= min) return undefined;
+    const gaps = sorted
+        .slice(1)
+        .map((m, i) => m - (sorted[i] as number))
+        .filter(g => g > 0);
+    const step = stick ? Math.min(...gaps) : (max - min) / 100;
+    return [min, max, step];
+}
+
+/** Vencord's option definitions as a schema Vantacord's settings page can show. CUSTOM and hidden options hold data, not controls, and are left out. */
+function toSchema(name: string, def: Record<string, PluginOptionsItem>): SettingsSchema {
+    const schema: SettingsSchema = {};
+    for (const [key, raw] of Object.entries(def)) {
+        const option = raw as PluginOptionsItem & Record<string, any>;
+        if (option.hidden || option.type === OptionType.CUSTOM || option.type === OptionType.BIGINT) continue;
+        const out: Record<string, unknown> = { type: option.type, description: option.description ?? "" };
+        if (option.placeholder) out["placeholder"] = option.placeholder;
+        if ("default" in option && option.default !== undefined) out["default"] = option.default;
+        if (option.type === OptionType.SELECT) out["options"] = option.options;
+        if (option.type === OptionType.SLIDER) {
+            const range = sliderRange(option.markers, option.stickToMarkers);
+            if (!range) continue;
+            out["range"] = range;
+        }
+        if (option.type === OptionType.COMPONENT) {
+            const Component = option.component;
+            // Vencord gives component options a way to store a value directly.
+            out["component"] = () =>
+                React.createElement(Component, {
+                    setValue: (value: unknown) => {
+                        activeSettings().pluginData(name)[key] = value as never;
+                        activeSettings().markPluginChanged(name);
+                    },
+                    option,
+                    // Vencord's plugin settings are a modal; Vantacord's are a page with its own back button.
+                    closePluginSettings: () => {},
+                });
+        }
+        schema[key] = out as unknown as SettingDefinition;
+    }
+    return schema;
+}
+
+/** Calls each option's onChange when its value changes, whoever changed it (the plugin or the settings page). */
+function watchOnChange(name: string, def: Record<string, PluginOptionsItem>): () => void {
+    const watched = Object.entries(def).filter(([, o]) => typeof (o as { onChange?: unknown }).onChange === "function");
+    if (!watched.length) return () => {};
+    const store = activeSettings();
+    const read = () => watched.map(([key]) => JSON.stringify(store.pluginData(name)[key] ?? null));
+    let last = read();
+    return store.subscribe(`plugins.${name}`, () => {
+        const now = read();
+        watched.forEach(([key, option], i) => {
+            if (now[i] === last[i]) return;
+            try {
+                (option as { onChange(v: unknown): void }).onChange(store.pluginData(name)[key]);
+            } catch (error) {
+                log.error(`onChange of ${name}.${key} threw`, error);
+            }
+        });
+        last = now;
+    });
+}
+
+/**
+ * Hosts outside Discord that ported plugins contact (Vencord plugins do not declare them), found by
+ * reading their code. Translate's DeepL and Kagi requests go through main-process helpers that are not
+ * wired up yet (see ASSUMPTIONS.md); they are listed because the plugin's settings offer them.
+ */
+const PLUGIN_HOSTS: Record<string, string[]> = {
+    Translate: ["translate-pa.googleapis.com", "api-free.deepl.com", "api.deepl.com", "translate.kagi.com"],
+    SpotifyControls: ["api.spotify.com"],
+};
+
+export function fromVencord(plugin: PluginDef): PluginDefinition {
+    const p = plugin as VencordPlugin;
+    const name = p.name;
+    if (PLUGIN_HOSTS[name]) (p as { hosts?: string[] }).hosts ??= PLUGIN_HOSTS[name];
+    p.authors = (p.authors ?? []).map((a: unknown) =>
+        typeof a === "string" ? a : (a as { name: string }).name,
+    ) as never;
+    p.dependencies = [...new Set([...(p.dependencies ?? []), ...neededApis(p)])];
+    p.required ??= false;
+    p.description ||= name;
+
+    // Old-style plugins list options directly; Vencord turns those into settings the same way.
+    if (!p.settings && p.options) p.settings = definePluginSettings(p.options);
+    const defined = p.settings as ReturnType<typeof definePluginSettings> | undefined;
+    if (defined) {
+        defined.pluginName = name;
+        definitions.set(name, defined.def);
+        // Vantacord's settings page reads the schema's own keys; the plugin keeps reaching its values
+        // through settings.store and the rest, kept as non-enumerable members of the same object.
+        const schema = toSchema(name, defined.def);
+        for (const member of ["store", "plain", "use", "def", "pluginName", "withPrivateSettings"])
+            Object.defineProperty(schema, member, { get: () => (defined as any)[member], enumerable: false });
+        p.settings = schema as never;
+    }
+
+    p.patches = flattenPatches(p) as never;
+
+    if (p.flux) {
+        // Vencord calls flux handlers with the plugin as `this`.
+        for (const [event, handler] of Object.entries(p.flux as Record<string, (...a: unknown[]) => unknown>))
+            p.flux[event] = (...args: unknown[]) => {
+                const result = handler.apply(p, args);
+                if (result instanceof Promise) result.catch(e => log.error(`${name}: ${event} handler failed`, e));
+            };
+    }
+
+    const start = p.start as (() => void) | undefined;
+    const stop = p.stop as (() => void) | undefined;
+    let unwatch = () => {};
+    // Async, so a failing async start() fails the plugin instead of becoming an unhandled rejection;
+    // its features are only registered once start() has finished.
+    p.start = async function (this: VencordPlugin) {
+        await start?.call(p);
+        for (const command of p.commands ?? []) registerCommand(command, name);
+        if (p.managedStyle) enableStyle(p.managedStyle);
+        if (p.userProfileBadge) addProfileBadge(p.userProfileBadge);
+        if (p.chatBarButton) addChatBarButton(name, p.chatBarButton.render, p.chatBarButton.icon);
+        if (p.renderMemberListDecorator) addMemberListDecorator(name, p.renderMemberListDecorator);
+        if (p.renderMessageDecoration) addMessageDecoration(name, p.renderMessageDecoration);
+        if (p.renderMessageAccessory) addMessageAccessory(name, p.renderMessageAccessory);
+        if (p.messagePopoverButton)
+            addMessagePopoverButton(name, p.messagePopoverButton.render, p.messagePopoverButton.icon);
+        if (defined) unwatch = watchOnChange(name, defined.def);
+        p.started = true;
+    };
+    p.stop = function (this: VencordPlugin) {
+        try {
+            stop?.call(p);
+        } finally {
+            unwatch();
+            for (const command of p.commands ?? []) unregisterCommand(command.name);
+            if (p.managedStyle) disableStyle(p.managedStyle);
+            if (p.userProfileBadge) removeProfileBadge(p.userProfileBadge);
+            if (p.chatBarButton) removeChatBarButton(name);
+            if (p.renderMemberListDecorator) removeMemberListDecorator(name);
+            if (p.renderMessageDecoration) removeMessageDecoration(name);
+            if (p.renderMessageAccessory) removeMessageAccessory(name);
+            if (p.messagePopoverButton) removeMessagePopoverButton(name);
+            p.started = false;
+        }
+    };
+    return p as unknown as PluginDefinition;
+}

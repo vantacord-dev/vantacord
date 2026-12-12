@@ -2,6 +2,7 @@
     "extends": "./tsconfig.base.json",
     "compilerOptions": {
         "noEmit": true,
+        "allowImportingTsExtensions": true,
         "declaration": false,
         "declarationMap": false,
         "sourceMap": false,
@@ -14,5 +15,6 @@
             "@vantacord/shared": ["./packages/shared/src/index.ts"]
         }
     },
-    "include": ["scripts/**/*.ts", "packages/*/test/**/*.ts", "*.config.ts"]
+    "include": ["scripts/**/*.ts", "packages/*/test/**/*.ts", "*.config.ts"],
+    "exclude": ["packages/renderer/test/vencord.test.ts"]
 }

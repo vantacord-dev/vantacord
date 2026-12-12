@@ -76,7 +76,7 @@ beforeEach(async () => {
     manager = new PluginManager(settings);
     setActivePlugins(manager);
     manager.register(plugin("Alpha", { settings: schema, enabledByDefault: true }));
-    manager.register(plugin("Beta", { authors: ["Someone Else"] }));
+    manager.register(plugin("Beta", { authors: ["Someone Else"], hosts: ["api.example.com"] }));
     manager.register(plugin("Core", { required: true }));
     manager.register(settingsPlugin);
     await manager.startAll();
@@ -111,6 +111,7 @@ describe("settings window", () => {
 
         type($("input[type=search]"), "someone");
         expect(names()).toEqual(["Beta"]);
+        expect($$(".vc-card-hosts").map(e => e.textContent)).toEqual(["Contacts api.example.com"]);
         type($("input[type=search]"), "");
 
         const coreSwitch = $("[aria-label='Disable Core']") as HTMLButtonElement;

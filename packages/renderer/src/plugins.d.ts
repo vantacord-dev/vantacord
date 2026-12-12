@@ -6,4 +6,7 @@ declare module "~plugins" {
 
     const plugins: PluginDefinition[];
     export default plugins;
+    /** From src/vencord/bootstrap.ts, exported here so this project's type check stays out of the copied Vencord code. */
+    export function installVencordCompat(): void;
+    export function startVencordCompat(): void;
 }

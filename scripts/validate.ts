@@ -158,6 +158,10 @@ const checks: Check[] = [
         run: () => mustRun("tsc", ["-p", "tsconfig.check.json"]),
     },
     {
+        name: "Type check Vencord code",
+        run: () => mustRun("tsc", ["-p", "packages/renderer/tsconfig.vencord.json"]),
+    },
+    {
         name: "Build",
         run: async () => {
             await buildAll("development");

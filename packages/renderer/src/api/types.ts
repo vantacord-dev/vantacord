@@ -109,6 +109,8 @@ export interface PluginDefinition<S extends SettingsSchema = SettingsSchema> {
     dependencies: string[];
     required: boolean;
     settings?: S;
+    /** Hosts outside Discord that the plugin contacts, shown on its card. Required for any plugin that does. */
+    hosts?: string[];
     patches?: PatchDefinition[];
     flux?: Record<string, (...args: unknown[]) => void>;
     /** Addition: context-menu patches by navId, added on start and removed on stop. */

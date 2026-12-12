@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// @vitest-environment happy-dom
+
+// End to end: runs the built dist/runtime/renderer.js the way the preload does (as page script),
+// with a fake bridge, then lets a simulated Discord webpack runtime load React, Flux and a user
+// profile module, and checks that plugins started, the toolbar and settings window render with the page's React, and
+// the BadgeAPI patch reached the profile.
+
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+import * as React from "react";
+import { describe, expect, it, vi } from "vitest";
+
+import { makeRuntime } from "./helpers";
+
+const RENDERER = join(import.meta.dirname, "..", "..", "..", "dist", "runtime", "renderer.js");
+
+interface Global {
+    Vantacord?: {
+        version: string;
+        manager: { status(): { name: string; enabled: boolean; started: boolean; error?: string }[] };
+        api: { addProfileBadge(b: object): () => void; showToast(m: string): unknown };
+    };
+}
+
+describe("built renderer bundle, every plugin enabled", () => {
+    it("loads and starts the Vencord ports in a page", async () => {
+        if (!existsSync(RENDERER)) throw new Error("dist/runtime/renderer.js is missing: run `pnpm build` first");
+        const catalog = JSON.parse(readFileSync(join(dirname(RENDERER), "plugins.json"), "utf8")) as { name: string }[];
+        const logs: string[] = [];
+        window.VantacordNative = {
+            settings: {
+                get: () => ({
+                    version: 1,
+                    core: {},
+                    // GifCollections' start() reads IndexedDB without waiting for it (as upstream does);
+                    // this page has no IndexedDB, so it would end in an unhandled rejection.
+                    plugins: Object.fromEntries(catalog.map(p => [p.name, { enabled: p.name !== "GifCollections" }])),
+                }),
+                set: async () => {},
+            },
+            quickCss: { get: async () => "", set: async () => {}, onChange: () => () => {} },
+            runtime: { getVersion: () => "test", getInfo: () => ({}) as never },
+            log: (level, scope, message) => void logs.push(`${level} [${scope}] ${message}`),
+            openExternal: async () => {},
+        };
+        vi.spyOn(console, "info").mockImplementation(() => {});
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        vi.spyOn(console, "error").mockImplementation(() => {});
+
+        (0, eval)(readFileSync(RENDERER, "utf8"));
+        const g = globalThis as Global;
+        const wreq = makeRuntime({
+            react: m => void (m.exports = React),
+            flux: m => void (m.exports = { default: { dispatch() {}, subscribe() {}, unsubscribe() {} } }),
+        });
+        wreq("react");
+        wreq("flux");
+        await vi.waitFor(() =>
+            expect(g.Vantacord?.manager.status().every(p => !p.enabled || p.started || p.error)).toBe(true),
+        );
+
+        const status = g.Vantacord?.manager.status() ?? [];
+        expect(status.map(p => p.name).sort()).toEqual(catalog.map(p => p.name).sort());
+        // These start() calls use Discord code that this page does not have (IndexedDB, UserStore,
+        // the DeveloperMode setting, Constants); everything else must start.
+        expect(status.filter(p => p.enabled && !p.started).map(p => p.name)).toEqual([
+            "BetterRoleContext",
+            "HideMedia",
+            "ImplicitRelationships",
+            "KeepCurrentChannel",
+            "PinDMs",
+        ]);
+    });
+});

@@ -229,6 +229,18 @@ export class SettingsStore {
         return created;
     }
 
+    /**
+     * A plugin's stored object itself, for Vencord-compatible plugins, which keep free-form data.
+     * Whoever changes it must call markPluginChanged so the change is saved and announced.
+     */
+    pluginData(name: string): JsonObject {
+        return this.#plugin(name);
+    }
+
+    markPluginChanged(name: string): void {
+        this.#changed(`plugins.${name}`);
+    }
+
     getCore<T extends JsonValue>(key: string, fallback: T): T {
         const value = this.core[key];
         return (value === undefined || typeof value !== typeof fallback ? fallback : value) as T;

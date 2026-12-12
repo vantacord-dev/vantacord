@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Starts the copied Vencord library on top of Vantacord: feeds Vencord's webpack finders from
+// Vantacord's webpack hook, provides the `Vencord` and `VencordNative` globals that ported code and
+// patches call, adds Vencord's stylesheets and runs queued settings migrations. The module-load loop
+// follows Vencord's src/webpack/patchWebpack.ts (GPL-3.0-or-later, Copyright (c) 2022 Vendicated
+// and contributors).
+
+import * as ChatButtons from "@api/ChatButtons";
+import * as Commands from "@api/Commands";
+import * as MemberListDecorators from "@api/MemberListDecorators";
+import * as MessageAccessories from "@api/MessageAccessories";
+import * as MessageDecorations from "@api/MessageDecorations";
+import * as MessagePopover from "@api/MessagePopover";
+import * as PluginManager from "@api/PluginManager";
+import * as ServerList from "@api/ServerList";
+import { runPendingMigrations, Settings } from "@api/Settings";
+import * as Styles from "@api/Styles";
+import * as Webpack from "@webpack";
+import * as Common from "@webpack/common";
+
+import { logger } from "../core/logger";
+import { onModuleLoad, webpackFound } from "../core/webpack";
+
+const log = logger.child("Vencord");
+
+declare global {
+    interface Window {
+        Vencord?: unknown;
+        VencordNative?: unknown;
+        VantacordVencordCss?: string[];
+    }
+}
+
+/** Runs Vencord's module listeners and waitFor subscriptions for one module (as Vencord's patcher does). */
+function onModule(exports: unknown, id: PropertyKey): void {
+    if (exports == null) return;
+    for (const callback of Webpack.moduleListeners) {
+        try {
+            callback(exports, id);
+        } catch (error) {
+            log.error("A Vencord module listener threw", error);
+        }
+    }
+    for (const [filter, callback] of Webpack.waitForSubscriptions) {
+        try {
+            if (filter(exports)) {
+                Webpack.waitForSubscriptions.delete(filter);
+                callback(exports, id);
+                continue;
+            }
+            if (typeof exports !== "object") continue;
+            for (const key in exports) {
+                let value: unknown;
+                try {
+                    value = (exports as Record<string, unknown>)[key];
+                } catch {
+                    continue; // not initialized yet (circular import)
+                }
+                if (value != null && filter(value)) {
+                    Webpack.waitForSubscriptions.delete(filter);
+                    callback(value, id);
+                    break;
+                }
+            }
+        } catch (error) {
+            log.error("A Vencord waitFor subscription threw", error);
+        }
+    }
+}
+
+/** Call before Discord's modules load. */
+export function installVencordCompat(): void {
+    Object.assign(window.Vencord as object, {
+        Api: {
+            ChatButtons,
+            Commands,
+            MemberListDecorators,
+            MessageAccessories,
+            MessageDecorations,
+            MessagePopover,
+            PluginManager,
+            ServerList,
+            Styles,
+        },
+        Webpack: { ...Webpack, Common },
+        Settings,
+    });
+
+    void webpackFound.then(wreq => {
+        Webpack._initWebpack(wreq as never);
+        // Modules that ran before Vantacord adopted webpack.
+        for (const [id, module] of Object.entries(wreq.c ?? {})) onModule(module?.exports, id);
+    });
+    onModuleLoad((exports, id) => onModule(exports, id));
+}
+
+/** Call once Vantacord's settings are loaded. */
+export function startVencordCompat(): void {
+    runPendingMigrations();
+    Styles.initStyles();
+}

@@ -229,6 +229,42 @@ currently running` on start. An A/B run showed the same error on unmodified PTB,
   by `aria-describedby`; the settings window is a modal dialog that closes on Escape and returns focus; the result
   count of a search is announced; motion is reduced when the system asks for it.
 
+## Vencord compatibility layer (Phase 7)
+
+- **Plugins run as Vencord wrote them.** Instead of rewriting each port against Vantacord's API (Phase 6), Phase 7
+  copies Vencord's plugins together with the parts of Vencord they import (`api`, `components`, `utils`, `webpack`,
+  `shared`) into `packages/renderer/src/vencord/`, mirroring Vencord's `src/`. Vencord's import aliases (`@api`,
+  `@webpack`, ...) resolve there at build time (`scripts/vencord-paths.ts`). This keeps upstream behavior and makes
+  updating a port a copy, not a rewrite. Copied files are kept as upstream wrote them (no lint or formatting rules
+  apply; `tsconfig.vencord.json` type-checks them); local edits are marked `Vantacord:`.
+- **One plugin manager.** `vencord/adapter.ts` turns each Vencord plugin into a Vantacord plugin: authors become names,
+  the Vencord APIs it uses become dependencies, its options become a settings schema, its patches are flattened one
+  replacement per patch, and its features (commands, chat-bar and popover buttons, decorations, accessories, styles,
+  badges, flux handlers with Vencord's `this`) are registered on start and removed on stop. Vantacord's manager does
+  the ordering, isolation and status for both kinds of plugin.
+- **Vantacord replacements for Vencord's core.** Vencord's settings store, plugin manager, webpack patcher,
+  context-menu and badge APIs are not copied. Small Vantacord modules with the same names stand in for them
+  (`api/Settings.ts`, `api/PluginManager.ts`, `api/ContextMenu.ts`, `api/Badges.ts`, `webpack/patchWebpack.ts`), backed
+  by Vantacord's settings, plugin manager, patcher and APIs. Plugin settings live in Vantacord's settings file under the
+  plugin's name, so Vencord's settings migrations (`migratePluginSettings`) work on them.
+- **Vencord's module finder is used for Vencord code.** Its `webpack.ts` and `common/` are copied and fed Discord's
+  modules by `vencord/bootstrap.ts`, which hands it the webpack require that Vantacord's finder adopted and every
+  module as it loads. Both finders read the same modules; neither patches anything the other relies on.
+- **Data store.** Vencord's IndexedDB store is used by some ports. Its database is renamed `VantacordData`, so it never
+  shares data with a Vencord install on the same site (the web build); on desktop each Discord channel has its own
+  profile anyway.
+- **Hosts.** Vencord plugins do not declare the hosts they contact, so the adapter adds them from a table written by
+  reading the ported code (`PLUGIN_HOSTS`); plugins show them on their card. Translate contacts Google's translation
+  endpoint (and DeepL or Kagi when chosen, once their helpers are wired); SpotifyControls contacts `api.spotify.com`.
+  SpotifyControls passes the Spotify connection's access token, which Discord's own Spotify module holds, to that
+  module's request function for Spotify's player API only, the way Discord's own player controls do. No ported plugin
+  reads the Discord token.
+- **Not supported yet.** Badges that are React components or computed per user, Vencord's settings modal (settings
+  appear in Vantacord's window; CUSTOM, BIGINT and hidden options are not shown), RegExp `find`s (no ported plugin
+  uses one; they would be skipped with a warning), and plugins' main-process helpers (`native.ts`, see PROGRESS.md).
+- **Not ported.** Plugins with no Vencord or Equicord source (listed in PROGRESS.md) and the `.web` plugins, which are
+  for the web build.
+
 ## Nightcord
 
 The official source repository is `https://source.nightcord.st/nightcord/nightcord`. This is confirmed by the release
@@ -270,6 +306,22 @@ the common change is that imports point at Vantacord's API.
 | `packages/renderer/src/plugins/revealAllSpoilers/index.ts`     | `src/plugins/revealAllSpoilers/index.ts`                                                                    |
 | `packages/renderer/src/plugins/copyEmojiMarkdown/index.tsx`    | `src/plugins/copyEmojiMarkdown/index.tsx`                                                                   |
 | `packages/renderer/src/plugins/normalizeMessageLinks/index.ts` | Equicord (https://github.com/Equicord/Equicord, commit 96c4bc8) `src/equicordplugins/normalizeMessageLinks` |
+
+### Copied files (Phase 7)
+
+- `packages/renderer/src/vencord/` (233 files): copied from Vencord (https://github.com/Vendicated/Vencord, commit
+  7d6d15f), GPL-3.0-or-later, copyright Vendicated and contributors. Each file starts with an SPDX line and a
+  `Vantacord: copied from ...` line naming its source path, followed by Vencord's own notice. Exceptions:
+    - `plugins/clickableRoles/` and `plugins/gifCollections/` are from Equicord (https://github.com/Equicord/Equicord,
+      commit 96c4bc8), GPL-3.0-or-later, copyright Equicord contributors; `TrashIcon` and `RemixIcon` in
+      `components/Icons.tsx` are from Equicord too.
+    - Written for Vantacord, not copied: `adapter.ts`, `bootstrap.ts`, `setGlobals.ts`, `globals.d.ts`,
+      `ambient.d.ts`, `shims/`, `api/Settings.ts`, `api/PluginManager.ts`, `api/Badges.ts`, `api/index.ts`,
+      `api/MessageEvents.ts`, `utils/intlHash.ts`, `webpack/patchWebpack.ts`. `api/ContextMenu.ts` is Vantacord's,
+      with Vencord's `findGroupChildrenByChildId` copied in (noted in the file).
+- `packages/renderer/vendor/discord-types/`: Vencord's `packages/discord-types` (same commit), type declarations
+  and enums for Discord's internals, **LGPL-3.0-or-later**; its LICENSE file is kept beside it. Only the enums end up
+  in the build.
 
 `packages/renderer/src/core/patcher/intl.ts` is not copied: it computes Discord's translation-key hashes (xxHash64,
 written from the published algorithm) the way Discord's MIT-licensed discord-intl library does.

@@ -38,6 +38,8 @@ export function validatePlugin(def: unknown): string[] {
     if (!Array.isArray(p.dependencies) || !p.dependencies.every(d => typeof d === "string"))
         problems.push("dependencies must be a list of names");
     if (typeof p.required !== "boolean") problems.push("required must be true or false");
+    if (p.hosts !== undefined && !(Array.isArray(p.hosts) && p.hosts.every(h => typeof h === "string" && h.trim())))
+        problems.push("hosts must be a list of host names");
     if (typeof p.start !== "function" || typeof p.stop !== "function") problems.push("needs start() and stop()");
     if (p.enabledByDefault !== undefined && typeof p.enabledByDefault !== "boolean")
         problems.push("enabledByDefault must be a boolean");
@@ -76,6 +78,8 @@ export interface PluginStatus {
     name: string;
     description: string;
     authors: string[];
+    /** Hosts outside Discord it contacts; left out when there are none. */
+    hosts?: string[];
     required: boolean;
     /** Whether it is set to run (by the user, by default, as required, or as a dependency). */
     enabled: boolean;
@@ -342,6 +346,7 @@ export class PluginManager {
             name: e.def.name,
             description: e.def.description,
             authors: [...e.def.authors],
+            ...(e.def.hosts?.length ? { hosts: [...e.def.hosts] } : {}),
             required: e.def.required,
             enabled: running.has(e.def.name),
             started: e.started,

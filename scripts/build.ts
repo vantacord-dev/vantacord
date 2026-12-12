@@ -10,13 +10,16 @@ import {
     statSync,
     writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { build } from "esbuild";
 import type { BuildOptions, Plugin } from "esbuild";
 
 import type { BuildFile, BuildManifest, BuildMode } from "../packages/shared/src/index";
 import { isMain, listFiles, log, readRootPackage, ROOT, runBin, sha256, toRepoPath } from "./utils";
+import { VENCORD_DEFINES, vencordAliases } from "./vencord-paths";
 
 export interface BuildTarget {
     /** Short name used in logs. */
@@ -121,6 +124,10 @@ export const TARGETS: BuildTarget[] = [
 
 /** Folders whose subfolders are plugins, each with an index.ts or index.tsx. */
 const PLUGIN_ROOTS = [join(ROOT, "packages", "renderer", "src", "plugins"), join(ROOT, "userplugins")];
+/** Vencord's library and plugins, copied (see ASSUMPTIONS.md); its plugins go through the adapter. */
+const VENCORD_DIR = join(ROOT, "packages", "renderer", "src", "vencord");
+const VENCORD_PLUGIN_ROOTS = [join(VENCORD_DIR, "plugins", "_api"), join(VENCORD_DIR, "plugins")];
+const VENCORD_ADAPTER = join(VENCORD_DIR, "adapter.ts");
 /** The import user plugins use for the plugin API. */
 const API_ALIAS = { "@vantacord/renderer": join(ROOT, "packages", "renderer", "src", "api", "index.ts") };
 
@@ -129,7 +136,8 @@ export function pluginEntries(roots = PLUGIN_ROOTS): string[] {
     for (const root of roots) {
         if (!existsSync(root)) continue;
         for (const dir of readdirSync(root, { withFileTypes: true })
-            .filter(d => d.isDirectory())
+            // "_api" is a folder of plugins, not one; ".web" plugins are for the web build (Phase 9).
+            .filter(d => d.isDirectory() && d.name !== "_api" && !d.name.endsWith(".web"))
             .sort((a, b) => a.name.localeCompare(b.name))) {
             const entry = ["index.ts", "index.tsx"].map(f => join(root, dir.name, f)).find(f => existsSync(f));
             if (entry) entries.push(entry);
@@ -138,20 +146,84 @@ export function pluginEntries(roots = PLUGIN_ROOTS): string[] {
     return entries;
 }
 
-/** esbuild plugin that answers `import plugins from "~plugins"` with the list of plugin default exports. */
-export function pluginIndexPlugin(entries = pluginEntries()): Plugin {
+/**
+ * esbuild plugin that answers `import plugins from "~plugins"` with the list of plugin default
+ * exports. Vencord plugins are passed through the adapter, which turns them into Vantacord plugins.
+ */
+export function pluginIndexPlugin(
+    entries = pluginEntries(),
+    vencordEntries = pluginEntries(VENCORD_PLUGIN_ROOTS),
+): Plugin {
+    const all = [...entries, ...vencordEntries];
+    const path = (file: string) => JSON.stringify(file.replaceAll("\\", "/"));
     return {
         name: "vantacord-plugin-index",
         setup(b) {
             b.onResolve({ filter: /^~plugins$/ }, () => ({ path: "~plugins", namespace: "vantacord-plugins" }));
             b.onLoad({ filter: /.*/, namespace: "vantacord-plugins" }, () => ({
                 contents:
-                    entries
-                        .map((file, i) => `import p${i} from ${JSON.stringify(file.replaceAll("\\", "/"))};`)
-                        .join("\n") + `\nexport default [${entries.map((_, i) => `p${i}`).join(",")}];\n`,
+                    // First: Vencord modules read these globals while they load.
+                    `import ${path(join(VENCORD_DIR, "setGlobals.ts"))};\n` +
+                    `import { fromVencord } from ${path(VENCORD_ADAPTER)};\n` +
+                    `export { installVencordCompat, startVencordCompat } from ${path(join(VENCORD_DIR, "bootstrap.ts"))};\n` +
+                    all.map((file, i) => `import p${i} from ${path(file)};`).join("\n") +
+                    `\nexport default [${all
+                        .map((_, i) => (i < entries.length ? `p${i}` : `fromVencord(p${i})`))
+                        .join(",")}];\n`,
                 resolveDir: ROOT,
                 loader: "ts",
-                watchFiles: entries,
+                watchFiles: all,
+            }));
+        },
+    };
+}
+
+const VENCORD_ALIASES = vencordAliases(ROOT);
+
+/** Resolves Vencord's import aliases, and loads its stylesheets the way Vencord's build does. */
+export function vencordPlugin(): Plugin {
+    const STYLE_MODULE =
+        "(window.VencordStyles ??= new Map()).set(STYLE_NAME, { name: STYLE_NAME, source: STYLE_SOURCE, classNames: {}, dom: null });\nexport default STYLE_NAME;\n";
+    return {
+        name: "vantacord-vencord",
+        setup(b) {
+            b.onResolve(
+                { filter: /^@(webpack|api|components|utils|shared|plugins|debug|vencord\/discord-types)(\/|$)/ },
+                async args => {
+                    const alias = VENCORD_ALIASES.find(([a]) => args.path === a || args.path.startsWith(`${a}/`));
+                    if (!alias) return undefined;
+                    if (alias[0] === "@vencord/discord-types") {
+                        // Types only, except the enums, which are real code.
+                        const rest = args.path.slice(alias[0].length);
+                        const vendor = join(ROOT, "packages", "renderer", "vendor", "discord-types");
+                        if (rest.startsWith("/enums"))
+                            return b.resolve(join(vendor, rest), { resolveDir: args.resolveDir, kind: args.kind });
+                        // Declarations only: imports of them carry no code.
+                        return { path: args.path, namespace: "vencord-types" };
+                    }
+                    return b.resolve(alias[1] + args.path.slice(alias[0].length), {
+                        resolveDir: args.resolveDir,
+                        kind: args.kind,
+                    });
+                },
+            );
+            b.onLoad({ filter: /.*/, namespace: "vencord-types" }, () => ({ contents: "export {};", loader: "js" }));
+            // `import name from "./x.css?managed"`: a named style the plugin turns on and off.
+            b.onResolve({ filter: /\.css\?managed$/ }, args => ({
+                path: join(args.resolveDir, args.path.replace("?managed", "")),
+                namespace: "vencord-managed-style",
+            }));
+            b.onLoad({ filter: /\.css$/, namespace: "vencord-managed-style" }, args => ({
+                loader: "js",
+                contents: STYLE_MODULE.replaceAll(
+                    "STYLE_SOURCE",
+                    JSON.stringify(readFileSync(args.path, "utf8")),
+                ).replaceAll("STYLE_NAME", JSON.stringify(relative(VENCORD_DIR, args.path).replaceAll("\\", "/"))),
+            }));
+            // A plain `import "./x.css"`: always-on CSS; Vencord's Styles API adds it to the page.
+            b.onLoad({ filter: /\.css$/ }, args => ({
+                loader: "js",
+                contents: `(window.VantacordVencordCss ??= []).push(${JSON.stringify(readFileSync(args.path, "utf8"))});`,
             }));
         },
     };
@@ -193,40 +265,84 @@ export function esbuildOptions(target: BuildTarget, mode: BuildMode): BuildOptio
         metafile: false,
         jsx: "automatic",
         ...(target.importMetaShim ? CJS_IMPORT_META : {}),
-        ...(target.pluginIndex ? { plugins: [pluginIndexPlugin()], alias: API_ALIAS } : {}),
+        ...(target.pluginIndex
+            ? {
+                  plugins: [pluginIndexPlugin(), vencordPlugin()],
+                  alias: API_ALIAS,
+                  define: VENCORD_DEFINES,
+                  inject: [join(VENCORD_DIR, "shims", "react-inject.ts")],
+              }
+            : {}),
         ...(target.classicJsx ? CLASSIC_JSX : {}),
     };
 }
 
 /**
- * Writes dist/runtime/plugins.json, the catalog the injector shows. The plugin definitions are
- * bundled for Node and imported to read their metadata; no plugin code is started.
+ * Loads every plugin definition, bundled for Node, in a simulated page (Vencord's modules touch
+ * window and document while they load). No plugin is started. For the catalog and patch checks.
  */
-export async function writePluginCatalog(): Promise<void> {
+export async function loadPlugins(): Promise<
+    { name: string; description: string; authors: string[]; required: boolean; patches?: unknown[] }[]
+> {
     const result = await build({
-        stdin: {
-            contents:
-                'import plugins from "~plugins";\n' +
-                "export default plugins.map(p => ({ name: p.name, description: p.description, authors: p.authors, required: p.required }));",
-            resolveDir: ROOT,
-            loader: "ts",
-        },
+        stdin: { contents: 'import plugins from "~plugins";\nexport default plugins;', resolveDir: ROOT, loader: "ts" },
         bundle: true,
         platform: "node",
         format: "esm",
         target: "es2022",
         write: false,
         logLevel: "warning",
-        plugins: [pluginIndexPlugin()],
+        plugins: [pluginIndexPlugin(), vencordPlugin()],
         alias: API_ALIAS,
+        define: VENCORD_DEFINES,
+        inject: [join(VENCORD_DIR, "shims", "react-inject.ts")],
+        jsx: "transform",
+        jsxFactory: "React.createElement",
+        jsxFragment: "React.Fragment",
     });
     const code = result.outputFiles[0]?.text ?? "";
-    const mod = (await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`)) as {
-        default: unknown[];
+    // happy-dom is the renderer package's test dependency; resolve it from there.
+    const happyDom = createRequire(join(ROOT, "packages", "renderer", "package.json")).resolve("happy-dom");
+    const { Window } = (await import(pathToFileURL(happyDom).href)) as {
+        Window: new (options: { url: string }) => {
+            document: unknown;
+            navigator: unknown;
+            location: unknown;
+            happyDOM: { close(): Promise<void> };
+        };
     };
+    const page = new Window({ url: "https://discord.com/app" });
+    const globals = { window: page, document: page.document, navigator: page.navigator, location: page.location };
+    const saved = Object.fromEntries(
+        Object.keys(globals).map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]),
+    );
+    for (const [key, value] of Object.entries(globals))
+        Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+    try {
+        const mod = (await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`)) as {
+            default: Awaited<ReturnType<typeof loadPlugins>>;
+        };
+        return mod.default;
+    } finally {
+        for (const [key, descriptor] of Object.entries(saved)) {
+            if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+            else Reflect.deleteProperty(globalThis, key);
+        }
+        await page.happyDOM.close();
+    }
+}
+
+/** Writes dist/runtime/plugins.json, the catalog the injector shows. */
+export async function writePluginCatalog(): Promise<void> {
+    const catalog = (await loadPlugins()).map(p => ({
+        name: p.name,
+        description: p.description,
+        authors: p.authors,
+        required: p.required,
+    }));
     const file = join(ROOT, "dist", "runtime", "plugins.json");
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(mod.default, null, 4) + "\n");
+    writeFileSync(file, JSON.stringify(catalog, null, 4) + "\n");
 }
 
 export function copyAssets(target: BuildTarget): void {

@@ -39,6 +39,7 @@ export function PluginCard({ status, hasSettings, onToggle, onOpenSettings }: Pl
             <p className="vc-card-desc">{status.description}</p>
             <div className="vc-card-meta">
                 <span>by {status.authors.join(", ")}</span>
+                {status.hosts && <span className="vc-card-hosts">Contacts {status.hosts.join(", ")}</span>}
                 {status.required && <span className="vc-tag">Required</span>}
                 {status.restartNeeded && (
                     <span className="vc-tag" data-kind="warning">

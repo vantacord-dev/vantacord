@@ -54,6 +54,9 @@ describe("plugin manager", () => {
             "name must be letters and digits, starting with a letter",
             "needs at least one author",
         ]);
+        expect(validatePlugin({ ...plugin("Net"), hosts: ["api.example.com", ""] })).toEqual([
+            "hosts must be a list of host names",
+        ]);
         const manager = new PluginManager(settings);
         expect(manager.register(plugin("Dup"))).toBe(true);
         expect(manager.register(plugin("Dup"))).toBe(false);

@@ -4,3 +4,18 @@ coverage/
 node_modules/
 pnpm-lock.yaml
 LICENSE
+# Copied from Vencord and kept as upstream wrote it.
+packages/renderer/vendor/
+packages/renderer/src/vencord/**
+!packages/renderer/src/vencord/adapter.ts
+!packages/renderer/src/vencord/bootstrap.ts
+!packages/renderer/src/vencord/setGlobals.ts
+!packages/renderer/src/vencord/globals.d.ts
+!packages/renderer/src/vencord/ambient.d.ts
+!packages/renderer/src/vencord/shims/**
+!packages/renderer/src/vencord/api/Settings.ts
+!packages/renderer/src/vencord/api/PluginManager.ts
+!packages/renderer/src/vencord/api/Badges.ts
+!packages/renderer/src/vencord/api/index.ts
+!packages/renderer/src/vencord/api/MessageEvents.ts
+!packages/renderer/src/vencord/utils/intlHash.ts

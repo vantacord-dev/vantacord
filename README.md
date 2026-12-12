@@ -3,9 +3,9 @@
 Vantacord is an open-source modification framework for the official Discord desktop client, written in TypeScript. It
 patches the client you already have; it is not a separate Discord client.
 
-> **Status: Phase 6 of 10 (first plugins).** Installs into Discord with a plugin framework, settings UI and the first
-> messaging plugins (ported from Vencord), but nothing in
-> the page has been verified inside a real Discord window yet. See [PROGRESS.md](PROGRESS.md) for exactly what is
+> **Status: Phase 7 of 10 (Tier 2 and Tier 3 plugins).** Installs into Discord with a plugin framework, settings UI
+> and 53 feature plugins ported from Vencord and Equicord, but nothing in the page has been verified inside a real
+> Discord window yet. See [PROGRESS.md](PROGRESS.md) for exactly what is
 > implemented, built, tested and verified.
 
 ## Why Vantacord exists
