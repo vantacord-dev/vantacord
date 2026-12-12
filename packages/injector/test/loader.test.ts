@@ -50,6 +50,7 @@ async function runLoader(patcherSource: string | null, env: Record<string, strin
 
     execFileSync(process.execPath, [join(loaderDir, "index.js")], {
         env: { ...process.env, VANTACORD_DISABLE: "", ...env },
+        stdio: "pipe", // keeps the deliberate crash in one test from printing a stack trace
     });
     const events = existsSync(marker) ? (await readFile(marker, "utf8")).trim().split("\n") : [];
     const log = existsSync(loaderLog) ? await readFile(loaderLog, "utf8") : "";
