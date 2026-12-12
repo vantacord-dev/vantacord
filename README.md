@@ -51,6 +51,7 @@ pnpm validate
 | `pnpm build`      | Cleans, type-checks, bundles every target and writes `dist/build-manifest.json`. |
 | `pnpm build:prod` | Same as `build`, minified.                                                       |
 | `pnpm dev`        | Builds once, then rebuilds bundles and declarations on save.                     |
+| `pnpm injector`   | Opens the injector window (run `pnpm build` first).                              |
 | `pnpm test`       | Runs the Vitest suite.                                                           |
 | `pnpm typecheck`  | Type-checks packages, scripts and tests without bundling.                        |
 | `pnpm lint`       | Runs ESLint.                                                                     |
@@ -63,6 +64,7 @@ pnpm validate
 ```text
 packages/
   shared/      Types, constants, typed events and the redacting logger used by every package
+  injector/    Installs Vantacord into Discord: Electron window, headless CLI, backups and repair
 scripts/
   build.ts     Build pipeline (tsc for declarations, esbuild for bundles, hashed manifest)
   dev.ts       Watch mode
@@ -71,7 +73,33 @@ scripts/
 userplugins/   Your own plugins (untracked by git; treated as untrusted code)
 ```
 
-The injector, patcher, preload, renderer, web and supervisor packages are added in later phases.
+The patcher, preload, renderer, web and supervisor packages are added in later phases.
+
+## Installing into Discord
+
+Close Discord, then either open the window with `pnpm injector`, or use the headless CLI:
+
+```powershell
+node packages/injector/dist/cli.cjs list
+node packages/injector/dist/cli.cjs install --channel ptb
+node packages/injector/dist/cli.cjs uninstall --channel ptb
+```
+
+Other commands: `update`, `repair`, `verify`, `backup`, `backups`, `restore --backup <id>`. Add `--close` to close the
+running Discord first. What the injector changes:
+
+1. A verified copy of Discord's `resources/app.asar` goes to `backups/` in the Vantacord data folder
+   (`%APPDATA%\Vantacord`, `~/Library/Application Support/Vantacord` or `~/.config/Vantacord`; override it with
+   `VANTACORD_DATA_DIR`).
+2. `app.asar` is renamed to `_app.asar` and a 2 KB loader takes its place.
+3. The loader starts Vantacord from the data folder. If Vantacord is missing or throws, or `VANTACORD_DISABLE` is set,
+   it starts Discord unmodified and writes the reason to `logs/loader.log`.
+
+Every step is undone if a later one fails. Uninstall puts the original archive back byte-for-byte. Damaged or leftover
+files are moved to `quarantine/`, never deleted. Until Phase 3 there is no runtime yet, so Discord starts unmodified.
+
+A Discord update installs a new `app-<version>` folder without the loader. The injector then reports "Repair required",
+and Repair installs again.
 
 ## Unsigned releases
 

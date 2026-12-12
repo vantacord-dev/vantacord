@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { build } from "esbuild";
 import type { BuildOptions } from "esbuild";
@@ -21,9 +21,13 @@ export interface BuildTarget {
     platform: NonNullable<BuildOptions["platform"]>;
     format: NonNullable<BuildOptions["format"]>;
     external?: string[];
+    /** Defines import.meta.url in a CommonJS bundle. Not for sandboxed preloads, which cannot require node:url. */
+    importMetaShim?: boolean;
+    /** Static files copied as-is: paths relative to packageDir. */
+    assets?: { from: string; to: string }[];
 }
 
-/** Every bundle the repository produces. Later phases add the injector, patcher, preload, renderer and web targets. */
+/** Every bundle the repository produces. Later phases add the patcher, preload, renderer and web targets. */
 export const TARGETS: BuildTarget[] = [
     {
         name: "shared",
@@ -33,7 +37,55 @@ export const TARGETS: BuildTarget[] = [
         platform: "neutral",
         format: "esm",
     },
+    {
+        name: "injector-main",
+        packageDir: "packages/injector",
+        entryPoints: ["src/main.ts"],
+        outfile: "dist/main.cjs",
+        platform: "node",
+        format: "cjs",
+        external: ["electron", "original-fs"],
+        importMetaShim: true,
+    },
+    {
+        name: "injector-preload",
+        packageDir: "packages/injector",
+        entryPoints: ["src/preload.ts"],
+        outfile: "dist/preload.cjs",
+        platform: "node",
+        format: "cjs",
+        external: ["electron"],
+    },
+    {
+        name: "injector-cli",
+        packageDir: "packages/injector",
+        entryPoints: ["src/cli.ts"],
+        outfile: "dist/cli.cjs",
+        platform: "node",
+        format: "cjs",
+        external: ["electron", "original-fs"],
+        importMetaShim: true,
+    },
+    {
+        name: "injector-ui",
+        packageDir: "packages/injector",
+        entryPoints: ["src/ui/main.tsx"],
+        outfile: "dist/ui/renderer.js",
+        platform: "browser",
+        format: "iife",
+        assets: [{ from: "src/ui/index.html", to: "dist/ui/index.html" }],
+    },
 ];
+
+/** Package folders with build output, each once. */
+const PACKAGE_DIRS = [...new Set(TARGETS.map(t => t.packageDir))];
+
+// Some dependencies (@electron/asar) call createRequire(import.meta.url), which is empty in a
+// CommonJS bundle. Bundles that set importMetaShim define it from their own file name instead.
+const CJS_IMPORT_META = {
+    banner: { js: 'const __vantacordImportMetaUrl = require("node:url").pathToFileURL(__filename).href;' },
+    define: { "import.meta.url": "__vantacordImportMetaUrl" },
+};
 
 export const MANIFEST_PATH = join(ROOT, "dist", "build-manifest.json");
 
@@ -53,13 +105,23 @@ export function esbuildOptions(target: BuildTarget, mode: BuildMode): BuildOptio
         legalComments: "linked",
         logLevel: "warning",
         metafile: false,
+        jsx: "automatic",
+        ...(target.importMetaShim ? CJS_IMPORT_META : {}),
     };
+}
+
+export function copyAssets(target: BuildTarget): void {
+    for (const asset of target.assets ?? []) {
+        const dest = join(ROOT, target.packageDir, asset.to);
+        mkdirSync(dirname(dest), { recursive: true });
+        copyFileSync(join(ROOT, target.packageDir, asset.from), dest);
+    }
 }
 
 function hashOutputs(): BuildFile[] {
     const files: BuildFile[] = [];
-    for (const target of TARGETS) {
-        for (const file of listFiles(join(ROOT, target.packageDir, "dist"), /\.tsbuildinfo$/)) {
+    for (const packageDir of PACKAGE_DIRS) {
+        for (const file of listFiles(join(ROOT, packageDir, "dist"), /\.tsbuildinfo$/)) {
             files.push({ path: toRepoPath(file), sha256: sha256(readFileSync(file)), size: statSync(file).size });
         }
     }
@@ -87,7 +149,7 @@ export async function buildAll(mode: BuildMode): Promise<BuildManifest> {
     const started = Date.now();
     log.info(`Building Vantacord (${mode})`);
 
-    for (const target of TARGETS) rmSync(join(ROOT, target.packageDir, "dist"), { recursive: true, force: true });
+    for (const packageDir of PACKAGE_DIRS) rmSync(join(ROOT, packageDir, "dist"), { recursive: true, force: true });
     rmSync(join(ROOT, "dist"), { recursive: true, force: true });
 
     if (!runBin("tsc", ["-b"])) throw new Error("TypeScript compilation failed");
@@ -95,6 +157,7 @@ export async function buildAll(mode: BuildMode): Promise<BuildManifest> {
 
     for (const target of TARGETS) {
         const result = await build(esbuildOptions(target, mode));
+        copyAssets(target);
         log.info(`Bundled ${target.name}${result.warnings.length ? ` with ${result.warnings.length} warning(s)` : ""}`);
     }
 

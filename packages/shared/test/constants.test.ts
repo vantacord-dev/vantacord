@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
+    compareVersions,
     err,
     INSTALL_STATUS_LABELS,
     INSTALL_STATUSES,
@@ -40,6 +41,19 @@ describe("type guards", () => {
         expect(isInstallStatus("broken")).toBe(false);
         expect(isLogLevel("warn")).toBe(true);
         expect(isLogLevel(undefined)).toBe(false);
+    });
+});
+
+describe("compareVersions", () => {
+    it("compares numerically, not lexically", () => {
+        expect(compareVersions("1.0.10", "1.0.9")).toBe(1);
+        expect(compareVersions("1.0.9", "1.0.10")).toBe(-1);
+        expect(compareVersions("1.0", "1.0.0")).toBe(0);
+        expect(compareVersions("22.12.0", "22.9.1")).toBe(1);
+    });
+
+    it("sorts malformed parts below valid ones", () => {
+        expect(compareVersions("1.x", "1.0")).toBe(-1);
     });
 });
 

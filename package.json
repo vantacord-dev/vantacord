@@ -13,6 +13,7 @@
         "build": "tsx scripts/build.ts",
         "build:prod": "tsx scripts/build.ts --production",
         "dev": "tsx scripts/dev.ts",
+        "injector": "pnpm --filter @vantacord/injector start",
         "typecheck": "tsc -b && tsc -p tsconfig.check.json",
         "lint": "eslint .",
         "format": "prettier --write .",

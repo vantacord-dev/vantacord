@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import type { BuildManifest } from "../packages/shared/src/index";
-import { LICENSE, MIN_NODE_VERSION, PACKAGE_SCOPE } from "../packages/shared/src/index";
+import { compareVersions, LICENSE, MIN_NODE_VERSION, PACKAGE_SCOPE } from "../packages/shared/src/index";
 import { buildAll, MANIFEST_PATH } from "./build";
 import { listFiles, log, readJson, readRootPackage, ROOT, runBin, sha256, toRepoPath } from "./utils";
 
@@ -68,17 +68,6 @@ function fail(message: string): never {
 
 function mustRun(bin: string, args: string[]): void {
     if (!runBin(bin, args)) fail("command failed (see output above)");
-}
-
-/** Compares dotted numeric versions ("22.12.0"); negative when a < b. */
-function compareVersions(a: string, b: string): number {
-    const pa = a.split(".").map(Number);
-    const pb = b.split(".").map(Number);
-    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-        const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
-        if (diff !== 0) return diff;
-    }
-    return 0;
 }
 
 const checks: Check[] = [

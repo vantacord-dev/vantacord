@@ -1,0 +1,15 @@
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "composite": true,
+        "emitDeclarationOnly": true,
+        "rootDir": "src",
+        "outDir": "dist/types-ui",
+        "tsBuildInfoFile": "dist/types-ui/.tsbuildinfo",
+        "lib": ["ES2022", "DOM", "DOM.Iterable"],
+        "jsx": "react-jsx",
+        "types": []
+    },
+    "include": ["src/ui", "src/api.ts", "src/types.ts"],
+    "references": [{ "path": "../shared" }]
+}

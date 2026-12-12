@@ -1,6 +1,9 @@
 packages:
     - "packages/*"
 
-# esbuild's install script verifies its platform binary; no other dependency may run install scripts.
+# Only these dependencies may run install scripts:
+# - esbuild verifies its platform binary
+# - electron downloads its official prebuilt binary (checksum-verified by @electron/get)
 allowBuilds:
     esbuild: true
+    electron: true

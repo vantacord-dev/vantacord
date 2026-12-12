@@ -43,6 +43,21 @@ export function isInstallStatus(value: unknown): value is InstallStatus {
     return typeof value === "string" && (INSTALL_STATUSES as readonly string[]).includes(value);
 }
 
+/**
+ * Compares dotted numeric versions ("1.0.10" > "1.0.9"). Missing parts count as 0 and
+ * non-numeric parts as -1, so malformed versions sort below valid ones. Negative when a < b.
+ */
+export function compareVersions(a: string, b: string): number {
+    const parse = (v: string) => v.split(".").map(part => (/^\d+$/.test(part) ? Number(part) : -1));
+    const pa = parse(a);
+    const pb = parse(b);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+        if (diff !== 0) return diff < 0 ? -1 : 1;
+    }
+    return 0;
+}
+
 export function isLogLevel(value: unknown): value is LogLevel {
     return typeof value === "string" && (LOG_LEVELS as readonly string[]).includes(value);
 }

@@ -1,0 +1,14 @@
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "composite": true,
+        "emitDeclarationOnly": true,
+        "rootDir": "src",
+        "outDir": "dist/types",
+        "tsBuildInfoFile": "dist/types/.tsbuildinfo",
+        "types": ["node"]
+    },
+    "include": ["src"],
+    "exclude": ["src/ui"],
+    "references": [{ "path": "../shared" }]
+}

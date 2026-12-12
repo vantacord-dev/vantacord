@@ -22,7 +22,7 @@ Each level means the check was actually performed, not that it should pass.
 | Phase | Scope                       | Status      | Commit      |
 | ----- | --------------------------- | ----------- | ----------- |
 | 1     | Monorepo foundation         | Complete    | see git log |
-| 2     | Desktop injector            | Not started |             |
+| 2     | Desktop injector            | Complete    | see git log |
 | 3     | Main-process integration    | Not started |             |
 | 4     | Renderer core               | Not started |             |
 | 5     | Settings UI                 | Not started |             |
@@ -34,13 +34,23 @@ Each level means the check was actually performed, not that it should pass.
 
 ## Resume point
 
-Phase 1 is complete. Next: **Phase 2 — Desktop injector**, starting with `packages/injector/src/detect.ts`.
+Phase 2 is complete. Next: **Phase 3 — Main-process integration** (`packages/patcher`): the runtime that the loader
+requires from `<data folder>/dist/patcher.js`, its build target writing `dist/runtime/`, booting the original
+`_app.asar`, and re-injection after Discord updates.
 
 ## Unfinished work
 
 Items that belong to the current or a finished phase and are not done. Later-phase work is tracked in the tables below.
 
-- None for Phase 1.
+- Phase 1: none.
+- Phase 2:
+    - Not verified on macOS or Linux. Discovery paths are written to platform documentation and covered by unit tests
+      only.
+    - Not tested on a fresh clone: whether `pnpm install` runs electron's install script by itself.
+    - Build manager: the UI renders and the IPC is validated, but no build was started from the window (only `pnpm build`
+      directly). There is no runtime to deploy until Phase 3.
+    - The window was checked by screenshots (`VANTACORD_INJECTOR_CAPTURE`). Install, uninstall and repair were driven
+      through the CLI on real PTB, not by clicking in the window; both call the same `InjectorService`.
 
 ## Phase 1 components
 
@@ -54,6 +64,36 @@ Items that belong to the current or a finished phase and are not done. Later-pha
 | `scripts/build.ts`               | ✓           | n/a   | n/a         | Dev and production builds run; manifest hashes checked by `pnpm validate`           |
 | `scripts/dev.ts`                 | ✓           | n/a   | n/a         | Manually tested: an edit rebuilt the bundle and `.d.ts`; restoring it rebuilt again |
 | `scripts/validate.ts`            | ✓           | n/a   | n/a         | Runs 14 checks; manually tested that a file without a license header makes it fail  |
+
+## Phase 2 components
+
+Live test on Discord PTB 1.0.1239 (Windows 11, 2026-12-12), through the CLI with a test data folder. Stable was not
+touched.
+
+1. Install: backup with SHA-256, `app.asar` renamed to `_app.asar` (hash unchanged), loader written, verify 7/8 (only
+   the runtime check fails, as expected before Phase 3).
+2. PTB started through the loader. `loader.log`: "Runtime not found … starting Discord without Vantacord". PTB reached
+   "App ready" and stayed running.
+3. Uninstall: `app.asar` restored with a byte-identical hash. Done twice.
+4. Reinstall reused the existing backup instead of duplicating it.
+5. A/B check: the `InconsistentInstallerState` updater error also appears on unmodified PTB (see ASSUMPTIONS.md).
+
+| Component                               | Implemented | Built | Unit tested | Integration tested | Verified (PTB 1.0.1239) | Notes                                                           |
+| --------------------------------------- | ----------- | ----- | ----------- | ------------------ | ----------------------- | --------------------------------------------------------------- |
+| Installation discovery (`detect.ts`)    | ✓           | ✓     | ✓           | n/a                | ✓                       | Found Stable (flagged as Vencord) and PTB; macOS/Linux untested |
+| Status evaluation (6 statuses)          | ✓           | ✓     | ✓           | n/a                | ✓                       | clean, installed and unsupported seen on real installs          |
+| Archive validation (`asar.ts`)          | ✓           | ✓     | ✓           | n/a                | ✓                       | Hostile headers rejected in tests                               |
+| Loader (`loader.ts`)                    | ✓           | ✓     | ✓           | ✓                  | ✓                       | Fallback, hand-over, throw and disable paths run under Node     |
+| Backups (`backup.ts`)                   | ✓           | ✓     | ✓           | n/a                | ✓                       | Never overwritten; deduplicated by hash                         |
+| Install / update (`install.ts`)         | ✓           | ✓     | ✓           | n/a                | ✓ (install)             | Update tested on fake installs only                             |
+| Uninstall (`uninstall.ts`)              | ✓           | ✓     | ✓           | n/a                | ✓                       | Byte-identical restore                                          |
+| Repair / verify / restore (`repair.ts`) | ✓           | ✓     | ✓           | n/a                | ✓ (verify)              | Repair and restore on fake installs only                        |
+| Rollback (`transaction.ts`)             | ✓           | ✓     | ✓           | n/a                | n/a                     | Failure injected in tests                                       |
+| Process control (`process.ts`)          | ✓           | ✓     | ✓ (parsers) | n/a                | ✓                       | Closed and started PTB                                          |
+| IPC contract and validators (`api.ts`)  | ✓           | ✓     | ✓           | n/a                | n/a                     |                                                                 |
+| Electron window (7 pages)               | ✓           | ✓     | n/a         | ✓                  | n/a                     | All pages screenshot-checked against the real installs          |
+| CLI (`cli.ts`)                          | ✓           | ✓     | ✓ (args)    | ✓                  | ✓                       | Used for the live test                                          |
+| Build manager (`buildManager.ts`)       | ✓           | ✓     | –           | –                  | n/a                     | See unfinished work                                             |
 
 ## Tier 1 — Core framework
 
