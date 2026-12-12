@@ -218,7 +218,9 @@ export function debugInfo(info: RuntimeInfo | undefined, statuses: PluginStatus[
     if (info)
         lines.push(
             `Discord ${info.discord.channel} ${info.discord.version}`,
-            `Electron ${info.electron}, Chrome ${info.chrome}, ${info.platform}`,
+            info.host === "web"
+                ? `Browser: ${info.platform}`
+                : `Electron ${info.electron}, Chrome ${info.chrome}, ${info.platform}`,
             `Compatibility: ${info.compatibility.level}${info.safeMode ? " (safe mode)" : ""}`,
         );
     lines.push(
@@ -255,7 +257,7 @@ export function VantacordTab() {
         <div>
             <Forms.FormTitle tag="h2">Vantacord</Forms.FormTitle>
             <Forms.FormSection title="General">
-                {native && (
+                {native && info?.host !== "web" && (
                     <Switch
                         label="Allow Discord's DevTools"
                         note="Lets Ctrl+Shift+I open Discord's developer tools. Takes effect after restarting Discord."

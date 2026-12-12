@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { channelFromExecutable, checkStatus, micDecision } from "../src/vencord/plugins/ghostClient/state";
+import { channelFromExecutable, checkStatus, micDecision } from "../src/vencord/plugins/ghostClient.desktop/state";
 
 const files = new Map<string, string>();
 vi.mock("fs", () => ({
@@ -62,7 +62,7 @@ describe("GhostClient rules", () => {
 
 describe("GhostClient instances", () => {
     it("see each other, pass commands and hand over the microphone", async () => {
-        const native = await import("../src/vencord/plugins/ghostClient/native");
+        const native = await import("../src/vencord/plugins/ghostClient.desktop/native");
         runAs("C:/x/DiscordPTB.exe");
         native.sync(null as never, status);
         runAs("C:/x/DiscordCanary.exe");
@@ -88,7 +88,7 @@ describe("GhostClient instances", () => {
     });
 
     it("refuses to run in an unknown build", async () => {
-        const native = await import("../src/vencord/plugins/ghostClient/native");
+        const native = await import("../src/vencord/plugins/ghostClient.desktop/native");
         runAs("/usr/bin/node");
         expect(() => native.sync(null as never, status)).toThrow(/does not recognize/);
     });

@@ -1,0 +1,13 @@
+{
+    "manifest_version": 3,
+    "name": "Vantacord Web",
+    "description": "Vantacord's plugins and settings in Discord's web app.",
+    "content_scripts": [
+        {
+            "matches": ["https://discord.com/*", "https://ptb.discord.com/*", "https://canary.discord.com/*"],
+            "js": ["vantacord.js"],
+            "run_at": "document_start",
+            "world": "MAIN"
+        }
+    ]
+}

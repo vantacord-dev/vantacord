@@ -3,9 +3,10 @@
 Vantacord is an open-source modification framework for the official Discord desktop client, written in TypeScript. It
 patches the client you already have; it is not a separate Discord client.
 
-> **Status: Phase 8 of 10 (advanced features).** Installs into Discord with a plugin framework, settings UI
-> and 68 feature plugins (ported from Vencord and Equicord, plus AIAssistant, GhostClient and SupportHelper), but nothing in the page has been verified inside a real
-> Discord window yet. See [PROGRESS.md](PROGRESS.md) for exactly what is
+> **Status: Phase 9 of 10 (web build).** Installs into Discord with a plugin framework, settings UI
+> and 68 feature plugins (ported from Vencord and Equicord, plus AIAssistant, GhostClient and SupportHelper), and has a
+> browser extension for Discord's web app, but nothing in the page has been verified inside a real Discord window or
+> browser yet. See [PROGRESS.md](PROGRESS.md) for exactly what is
 > implemented, built, tested and verified.
 
 ## Why Vantacord exists
@@ -70,6 +71,7 @@ packages/
   patcher/     Runs in Discord's main process: start-up, preload registration, IPC, settings, update re-patch
   preload/     Runs before Discord's page: exposes window.VantacordNative and starts the renderer bundle
   renderer/    Runs in Discord's page: module finder, patcher, plugin manager, settings, toasts, QuickCSS, plugin API
+  web/         Browser extension: the web bridge (settings in the page's storage) around the same renderer
 scripts/
   build.ts     Build pipeline (tsc for declarations, esbuild for bundles, hashed manifest)
   dev.ts       Watch mode
@@ -79,7 +81,7 @@ userplugins/   Your own plugins (untracked by git; treated as untrusted code)
 ```
 
 `pnpm build` writes the runtime (`patcher.js`, `preload.js`, `renderer.js` and the `plugins.json` catalog) to
-`dist/runtime/`, which the injector deploys. The web and supervisor packages are added in later phases.
+`dist/runtime/`, which the injector deploys, and the browser extensions to `dist/web/chrome` and `dist/web/firefox`.
 
 Plugins live in `packages/renderer/src/plugins/<Name>/index.ts` (built in) or `userplugins/<Name>/index.ts` (yours),
 export a `definePlugin({...})` as default, and import the API from `@vantacord/renderer`.
@@ -112,6 +114,20 @@ data folder. Set `"core": { "enableDevTools": true }` in `settings/settings.json
 
 A Discord update installs a new `app-<version>` folder without the loader. On Windows, Vantacord copies the loader into
 it when Discord quits. If that is not possible, the injector reports "Repair required", and Repair installs again.
+
+## Using Vantacord in the browser
+
+Build first, then load the unpacked extension:
+
+- Chrome or Edge (111 or later): `chrome://extensions`, turn on Developer mode, Load unpacked, pick `dist/web/chrome`.
+- Firefox (128 or later): `about:debugging#/runtime/this-firefox`, Load Temporary Add-on, pick
+  `dist/web/firefox/manifest.json`. Firefox may ask you to allow the extension on discord.com.
+
+The extension asks for no permissions and has no background script: one script runs in discord.com pages before
+Discord's own code. Settings and QuickCSS are kept in that page's storage under `VantacordSettings` and
+`VantacordQuickCss`. Features that need the desktop app (AIAssistant, GhostClient, BetterAudioPlayer, plugin
+helpers, DevTools) are not in the web build or report that they need the app. Discord's web page only allows
+connections to Discord's own servers and a few others, so plugins that fetch from other sites may not work there.
 
 ## Unsigned releases
 

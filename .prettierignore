@@ -21,5 +21,5 @@ packages/renderer/src/vencord/**
 !packages/renderer/src/vencord/utils/intlHash.ts
 !packages/renderer/src/vencord/plugins/supportHelper/**
 !packages/renderer/src/vencord/plugins/reviewDB/server.ts
-!packages/renderer/src/vencord/plugins/aiAssistant/**
-!packages/renderer/src/vencord/plugins/ghostClient/**
+!packages/renderer/src/vencord/plugins/aiAssistant.desktop/**
+!packages/renderer/src/vencord/plugins/ghostClient.desktop/**

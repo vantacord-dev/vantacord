@@ -23,6 +23,9 @@ import type { BuildFile, BuildManifest, BuildMode } from "../packages/shared/src
 import { isMain, listFiles, log, readRootPackage, ROOT, runBin, sha256, toRepoPath } from "./utils";
 import { VENCORD_DEFINES, vencordAliases } from "./vencord-paths";
 
+/** Where a renderer bundle runs. Plugin folders ending in `.desktop` or `.web` are built only for that host. */
+export type Host = "desktop" | "web";
+
 export interface BuildTarget {
     /** Short name used in logs. */
     name: string;
@@ -39,15 +42,15 @@ export interface BuildTarget {
     importMetaShim?: boolean;
     /** Static files copied as-is: paths relative to packageDir. */
     assets?: { from: string; to: string }[];
-    /** Provides the generated `~plugins` module (every built-in and user plugin). */
-    pluginIndex?: boolean;
+    /** Provides the generated `~plugins` module: every built-in and user plugin for that host. */
+    pluginIndex?: Host;
     /** Provides the generated `~pluginHelpers` module (every plugin's main-process native.ts). */
     pluginHelpers?: boolean;
     /** JSX compiles to `React.createElement` with a React the code imports itself (Discord's), never bundled. */
     classicJsx?: boolean;
 }
 
-/** Every bundle the repository produces. Phase 9 adds the web targets. */
+/** Every bundle the repository produces. */
 export const TARGETS: BuildTarget[] = [
     {
         name: "shared",
@@ -122,7 +125,18 @@ export const TARGETS: BuildTarget[] = [
         outfile: "../../dist/runtime/renderer.js",
         platform: "browser",
         format: "iife",
-        pluginIndex: true,
+        pluginIndex: "desktop",
+        classicJsx: true,
+    },
+    // The browser extension's page script: the same renderer, with the web bridge and plugin set.
+    {
+        name: "web",
+        packageDir: "packages/web",
+        entryPoints: ["src/index.ts"],
+        outfile: "../../dist/web/vantacord.js",
+        platform: "browser",
+        format: "iife",
+        pluginIndex: "web",
         classicJsx: true,
     },
 ];
@@ -136,13 +150,14 @@ const VENCORD_ADAPTER = join(VENCORD_DIR, "adapter.ts");
 /** The import user plugins use for the plugin API. */
 const API_ALIAS = { "@vantacord/renderer": join(ROOT, "packages", "renderer", "src", "api", "index.ts") };
 
-export function pluginEntries(roots = PLUGIN_ROOTS): string[] {
+export function pluginEntries(roots = PLUGIN_ROOTS, host: Host = "desktop"): string[] {
+    const otherHost = host === "desktop" ? ".web" : ".desktop";
     const entries: string[] = [];
     for (const root of roots) {
         if (!existsSync(root)) continue;
         for (const dir of readdirSync(root, { withFileTypes: true })
-            // "_api" is a folder of plugins, not one; ".web" plugins are for the web build (Phase 9).
-            .filter(d => d.isDirectory() && d.name !== "_api" && !d.name.endsWith(".web"))
+            // "_api" is a folder of plugins, not one; ".web" and ".desktop" plugins are for that host only.
+            .filter(d => d.isDirectory() && d.name !== "_api" && !d.name.endsWith(otherHost))
             .sort((a, b) => a.name.localeCompare(b.name))) {
             const entry = ["index.ts", "index.tsx"].map(f => join(root, dir.name, f)).find(f => existsSync(f));
             if (entry) entries.push(entry);
@@ -197,8 +212,9 @@ export function pluginHelpersPlugin(files = pluginHelperFiles()): Plugin {
 }
 
 export function pluginIndexPlugin(
-    entries = pluginEntries(),
-    vencordEntries = pluginEntries(VENCORD_PLUGIN_ROOTS),
+    host: Host = "desktop",
+    entries = pluginEntries(PLUGIN_ROOTS, host),
+    vencordEntries = pluginEntries(VENCORD_PLUGIN_ROOTS, host),
 ): Plugin {
     const all = [...entries, ...vencordEntries];
     const path = (file: string) => JSON.stringify(file.replaceAll("\\", "/"));
@@ -313,9 +329,9 @@ export function esbuildOptions(target: BuildTarget, mode: BuildMode): BuildOptio
         ...(target.importMetaShim ? CJS_IMPORT_META : {}),
         ...(target.pluginIndex
             ? {
-                  plugins: [pluginIndexPlugin(), vencordPlugin()],
-                  alias: API_ALIAS,
-                  define: VENCORD_DEFINES,
+                  plugins: [pluginIndexPlugin(target.pluginIndex), vencordPlugin()],
+                  alias: { ...API_ALIAS, "~renderer": join(ROOT, "packages", "renderer", "src", "runtime.ts") },
+                  define: hostDefines(target.pluginIndex),
                   inject: [join(VENCORD_DIR, "shims", "react-inject.ts")],
               }
             : {}),
@@ -328,9 +344,16 @@ export function esbuildOptions(target: BuildTarget, mode: BuildMode): BuildOptio
  * Loads every plugin definition, bundled for Node, in a simulated page (Vencord's modules touch
  * window and document while they load). No plugin is started. For the catalog and patch checks.
  */
-export async function loadPlugins(): Promise<
-    { name: string; description: string; authors: string[]; required: boolean; patches?: unknown[] }[]
-> {
+/** Vencord's build flags for a host. */
+export function hostDefines(host: Host): Record<string, string> {
+    return host === "desktop"
+        ? VENCORD_DEFINES
+        : { ...VENCORD_DEFINES, IS_WEB: "true", IS_EXTENSION: "true", IS_DISCORD_DESKTOP: "false" };
+}
+
+export async function loadPlugins(
+    host: Host = "desktop",
+): Promise<{ name: string; description: string; authors: string[]; required: boolean; patches?: unknown[] }[]> {
     const result = await build({
         stdin: { contents: 'import plugins from "~plugins";\nexport default plugins;', resolveDir: ROOT, loader: "ts" },
         bundle: true,
@@ -341,9 +364,9 @@ export async function loadPlugins(): Promise<
         // So a plugin that throws while loading is reported at its source file and line.
         sourcemap: "inline",
         logLevel: "warning",
-        plugins: [pluginIndexPlugin(), vencordPlugin()],
+        plugins: [pluginIndexPlugin(host), vencordPlugin()],
         alias: API_ALIAS,
-        define: VENCORD_DEFINES,
+        define: hostDefines(host),
         inject: [join(VENCORD_DIR, "shims", "react-inject.ts")],
         jsx: "transform",
         jsxFactory: "React.createElement",
@@ -398,6 +421,34 @@ export async function writePluginCatalog(): Promise<void> {
     writeFileSync(file, JSON.stringify(catalog, null, 4) + "\n");
 }
 
+const BROWSERS = {
+    chrome: { minimum_chrome_version: "111" },
+    firefox: {
+        browser_specific_settings: { gecko: { id: "vantacord-web@vantacord.local", strict_min_version: "128.0" } },
+    },
+};
+
+/**
+ * Writes the unpacked extensions, dist/web/chrome and dist/web/firefox: the page script, its source
+ * map, the license and a manifest with the project's version. No background script, no permissions.
+ */
+export function writeExtensions(): void {
+    const template = JSON.parse(
+        readFileSync(join(ROOT, "packages", "web", "src", "extension", "manifest.json"), "utf8"),
+    ) as Record<string, unknown>;
+    const version = readRootPackage().version;
+    for (const [browser, extra] of Object.entries(BROWSERS)) {
+        const dir = join(ROOT, "dist", "web", browser);
+        mkdirSync(dir, { recursive: true });
+        for (const file of ["vantacord.js", "vantacord.js.map", "vantacord.js.LEGAL.txt"])
+            if (existsSync(join(ROOT, "dist", "web", file)))
+                copyFileSync(join(ROOT, "dist", "web", file), join(dir, file));
+        copyFileSync(join(ROOT, "LICENSE"), join(dir, "LICENSE"));
+        const manifest = { ...template, version, ...extra };
+        writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest, null, 4) + "\n");
+    }
+}
+
 export function copyAssets(target: BuildTarget): void {
     for (const asset of target.assets ?? []) {
         const dest = join(ROOT, target.packageDir, asset.to);
@@ -408,7 +459,11 @@ export function copyAssets(target: BuildTarget): void {
 
 function hashOutputs(): BuildFile[] {
     const files: BuildFile[] = [];
-    for (const dir of [...PACKAGE_DIRS.map(p => join(ROOT, p, "dist")), join(ROOT, "dist", "runtime")]) {
+    for (const dir of [
+        ...PACKAGE_DIRS.map(p => join(ROOT, p, "dist")),
+        join(ROOT, "dist", "runtime"),
+        join(ROOT, "dist", "web"),
+    ]) {
         for (const file of listFiles(dir, /\.tsbuildinfo$/)) {
             files.push({ path: toRepoPath(file), sha256: sha256(readFileSync(file)), size: statSync(file).size });
         }
@@ -450,6 +505,8 @@ export async function buildAll(mode: BuildMode): Promise<BuildManifest> {
     }
     await writePluginCatalog();
     log.info("Wrote the plugin catalog");
+    writeExtensions();
+    log.info("Wrote the browser extensions to dist/web");
 
     const manifest = writeManifest(mode);
     log.info(

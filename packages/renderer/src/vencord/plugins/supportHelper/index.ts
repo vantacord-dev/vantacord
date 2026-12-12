@@ -20,7 +20,7 @@ export function debugInfo(): string {
         `> Vantacord: ${info?.vantacordVersion ?? "unknown"}${info?.safeMode ? " (safe mode)" : ""}`,
         `> Discord: ${info?.discord.channel ?? "unknown"} ${info?.discord.version ?? ""}`.trimEnd(),
         `> Platform: ${info?.platform ?? navigator.platform}`,
-        `> Electron ${info?.electron ?? "?"}, Chrome ${info?.chrome ?? "?"}`,
+        info?.host === "web" ? "> In the browser (extension)" : `> Electron ${info?.electron ?? "?"}, Chrome ${info?.chrome ?? "?"}`,
         `> Compatibility: ${info?.compatibility.level ?? "unknown"}`,
         `> Plugins: ${enabled.length} enabled of ${status.length}`,
     ];

@@ -55,6 +55,7 @@ function setUp(): void {
 
     const runtimeInfo: RuntimeInfo = {
         vantacordVersion: VERSION,
+        host: "desktop",
         platform: process.platform,
         electron: process.versions.electron ?? "",
         chrome: process.versions.chrome ?? "",

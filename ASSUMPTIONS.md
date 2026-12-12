@@ -266,8 +266,8 @@ currently running` on start. An A/B run showed the same error on unmodified PTB,
 - **Not supported yet.** Badges that are React components or computed per user, Vencord's settings modal (settings
   appear in Vantacord's window; CUSTOM, BIGINT and hidden options are not shown), RegExp `find`s (no ported plugin
   uses one; they would be skipped with a warning). Main-process helpers (`native.ts`) were added in Phase 8.
-- **Not ported.** Plugins with no Vencord or Equicord source (listed in PROGRESS.md) and the `.web` plugins, which are
-  for the web build.
+- **Not ported.** Plugins with no Vencord or Equicord source (listed in PROGRESS.md). The `.web` plugins were built
+  from Phase 9 on.
 
 ## Advanced features (Phase 8)
 
@@ -311,6 +311,35 @@ currently running` on start. An A/B run showed the same error on unmodified PTB,
   Decor, ReviewDB, MoreCommands (cat, dog, Reddit and nekos.best APIs) and petpet (`raw.githubusercontent.com`).
 - **Lint coverage.** ESLint's ignore list now matches files rather than folders, so Vantacord's own files inside the
   copied tree (listed below) are linted; before, the exceptions were silently ignored.
+
+## Web build (Phase 9)
+
+- **One renderer, two bridges.** `packages/web` builds `dist/web/vantacord.js` from the same
+  `packages/renderer/src/runtime.ts` the desktop app runs; only the bridge differs. `packages/web/src/shim.ts`
+  provides `window.VantacordNative` before the renderer starts, as the preload does on desktop.
+- **Settings in the page's storage.** Settings and QuickCSS are saved to discord.com's `localStorage` under
+  `VantacordSettings` and `VantacordQuickCss`, with the desktop size limits (1 MB each). The bridge keeps a
+  reference to `localStorage` before Discord's code removes it from `window`, and reads and writes only those two
+  keys; Discord's own entries (including its token) are never read (security rule 1). If storage is disabled,
+  settings last until the page reloads. QuickCSS saved in one tab applies in the others.
+- **Per-host plugin sets.** Plugin folders ending in `.desktop` are left out of the web build and folders ending in
+  `.web` out of the desktop build (Vencord's convention). AIAssistant and GhostClient were renamed to
+  `aiAssistant.desktop` and `ghostClient.desktop`: both depend on main-process helpers. The web build sets Vencord's
+  flags `IS_WEB` and `IS_EXTENSION` to true and `IS_DISCORD_DESKTOP` to false.
+- **Capability checks.** `RuntimeInfo` gained `host` (`"desktop"` or `"web"`). On the web, plugin helpers reject with
+  "needs the Vantacord desktop app", links open in a new tab (http and https only) and the DevTools switch is
+  hidden. The renderer's existing checks (eval allowed, constructed stylesheets) apply unchanged.
+- **The extension.** Manifest V3 for Chrome (111+) and Firefox (128+), decision 11: one content script in the page's
+  main world at `document_start` on `discord.com`, `ptb.discord.com` and `canary.discord.com`. No permissions, no
+  host permissions beyond those matches, no background script, no remote code. Vencord's keyboard-command service
+  worker was not copied; WebKeybinds needs none. The Firefox add-on ID `vantacord-web@vantacord.local` is a
+  placeholder until a signing account exists (Phase 10).
+- **Discord's content security policy is kept.** Vencord's extension removes Discord's CSP headers. Vantacord does
+  not: the policy allows `'unsafe-eval'` (needed for source patches) and inline styles, and constructed stylesheets
+  are not restricted, so the core works under it. The cost is that `connect-src` blocks plugin requests to hosts
+  other than Discord's (Translate's Google back end, MoreCommands' APIs, ReviewDB, Decor, petpet). Removing the
+  policy would weaken a protection Discord's page relies on, for every script in it; relaying those requests through
+  the extension would need host permissions and a background script. Both were left for a later decision.
 
 ## Nightcord
 
@@ -380,9 +409,15 @@ the common change is that imports point at Vantacord's API.
   contributors): the `customSounds`, `betterAudioPlayer.desktop`, `moreCommands` and `moyai` plugins,
   `api/AudioPlayer.ts`, and appended to existing files `GUILD_IDS` and `EquicordDevs` (`utils/constants.ts`),
   `ColorUtils` (`webpack/common/utils.ts`) and `SoundpackStore` (`webpack/common/stores.ts`).
-- Written for Vantacord, not copied: `plugins/aiAssistant/`, `plugins/ghostClient/`, `plugins/supportHelper/`,
+- Written for Vantacord, not copied: `plugins/aiAssistant.desktop/`, `plugins/ghostClient.desktop/`, `plugins/supportHelper/`,
   `plugins/reviewDB/server.ts`, `shims/updater.ts`.
 - Dependency: `gifenc` 1.0.3 (MIT, by Matt DesLauriers), used by petpet; downloaded with the owner's approval.
+
+### Copied files (Phase 9)
+
+- None new. `plugins/webContextMenus.web/` and `plugins/webKeybinds.web/` were copied from Vencord (commit 7d6d15f)
+  in Phase 7 and are built from Phase 9 on. `packages/web/` is written for Vantacord; its settings and QuickCSS
+  approach follows Vencord's `browser/VencordNativeStub.ts` without copying code.
 
 `packages/renderer/src/core/patcher/intl.ts` is not copied: it computes Discord's translation-key hashes (xxHash64,
 written from the published algorithm) the way Discord's MIT-licensed discord-intl library does.

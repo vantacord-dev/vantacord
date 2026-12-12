@@ -29,12 +29,12 @@ Each level means the check was actually performed, not that it should pass.
 | 6     | Initial Tier 2 plugins      | Complete    | see git log |
 | 7     | Remaining Tier 2 and Tier 3 | Complete    | see git log |
 | 8     | Advanced features (Tier 4)  | Complete    | see git log |
-| 9     | Web build                   | Not started |             |
+| 9     | Web build                   | Complete    | see git log |
 | 10    | Production readiness        | Not started |             |
 
 ## Resume point
 
-Phase 8 is complete, with the open items below. Next: **Phase 9 — Web build**.
+Phase 9 is complete, with the open items below. Next: **Phase 10 — Production readiness**.
 
 ## Unfinished work
 
@@ -104,7 +104,7 @@ Items that belong to the current or a finished phase and are not done. Later-pha
       NoFancyStatusDots, NoStreamPreview, NoScreensharePreview, TypingTricks, PronounDB, TimeBarAllActivities and
       FavoriteGifSearch have no Vencord or Equicord version (in the shallow clones; their git history was not
       fetched). They need writing from scratch.
-    - WebContextMenus and WebKeybinds are web-build plugins; they come with Phase 9.
+    - WebContextMenus and WebKeybinds are web-build plugins; Phase 9 builds them.
     - Main-process helpers of ported plugins are not wired: Translate's DeepL and Kagi back ends and OpenInApp's
       short-link resolver. Translate's Google back end runs in the page; whether Discord's content security policy
       allows its request is unverified.
@@ -140,6 +140,32 @@ Items that belong to the current or a finished phase and are not done. Later-pha
       safety check, and the window says so.
     - The injector's Plugins page with the installer was not opened in a window this phase (unit tests and type
       checks only).
+- Phase 9:
+    - **The extension has not been loaded in a real browser.** It is tested by running the built script in a
+      simulated page (happy-dom) with a simulated Discord webpack runtime, and by checking both manifests. Chrome
+      111+ and Firefox 128+ are required for `"world": "MAIN"` content scripts; neither was tried.
+    - Discord's web content security policy (`connect-src`) allows only Discord's own hosts and a few others, and the
+      extension keeps it (see ASSUMPTIONS.md). Plugins that contact other hosts from the page are expected to fail on
+      the web: Translate (Google), MoreCommands (cat, dog, Reddit, nekos.best), ReviewDB, Decor, petpet
+      (`raw.githubusercontent.com`). Not measured; the errors surface as the plugin's own error messages.
+    - Plugins with main-process helpers that stay in the web build (Translate's DeepL and Kagi, OpenInApp's short-link
+      resolver, VoiceMessages' file reading) get "needs the Vantacord desktop app" errors for those features.
+    - Checked against Discord's web code: WebKeybinds 2/2 patches apply; WebContextMenus 4 of 18 find their code in
+      the downloaded bundle (the rest: context-menu and clipboard code not in the snapshot, or changed upstream;
+      not distinguished).
+    - Not built: unsigned packed extensions (`.zip`/`.xpi`) and store submissions (Phase 10); no userscript
+      (decision 11); Vencord's other web plugins (WebScreenShareFixes, NoDeepLinks, arRPC.web, WebPWA) were not
+      requested by the specification.
+
+## Phase 9 components
+
+| Component                                    | Implemented | Built | Unit tested  | Integration tested | Verified | Notes                                           |
+| -------------------------------------------- | ----------- | ----- | ------------ | ------------------ | -------- | ----------------------------------------------- |
+| Web bridge (`packages/web/src/shim.ts`)      | ✓           | ✓     | ✓            | ✓                  | –        | localStorage under Vantacord's keys; no helpers |
+| Web page script (`dist/web/vantacord.js`)    | ✓           | ✓     | n/a          | ✓ (simulated page) | –        | Same renderer core as desktop                   |
+| Chrome and Firefox MV3 extensions            | ✓           | ✓     | ✓ (manifest) | –                  | –        | No permissions, no background script; unpacked  |
+| Per-host plugin sets (`.desktop`, `.web`)    | ✓           | ✓     | n/a          | ✓                  | –        | 82 plugins on the web, 83 on desktop            |
+| Host in runtime info (desktop-only settings) | ✓           | ✓     | ✓            | n/a                | –        | DevTools switch hidden on the web               |
 
 ## Phase 8 components
 
@@ -374,8 +400,8 @@ built-in plugins, and its BadgeAPI source patch changes a simulated profile modu
 | HideAttachments       | ✓          | ✓           | ✓     | –           | – (needs Discord's code) | –        | Vencord port; Vencord's HideMedia; patch targets not checkable (2)                                        |
 | BlurNSFW              | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; patch targets not checkable (1)                                                             |
 | OpenInApp             | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; Short spotify.link redirects need a main-process helper (not wired); 3 of 5 patches checked |
-| WebContextMenus       | –          | –           | –     | –           | –                        | –        | Web build only (Phase 9)                                                                                  |
-| WebKeybinds           | –          | –           | –     | –           | –                        | –        | Web build only (Phase 9)                                                                                  |
+| WebContextMenus       | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; web build only; 4 of 18 patches checked                                                     |
+| WebKeybinds           | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; web build only; all 2 patches checked                                                       |
 | ClientTheme           | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; no source patches                                                                           |
 | ThemeAttributes       | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; 2 of 4 patches checked                                                                      |
 | ShowConnections       | ✓          | ✓           | ✓     | –           | ✓                        | –        | Vencord port; patch targets not checkable (2)                                                             |

@@ -2,13 +2,13 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { formatTranscript } from "../src/vencord/plugins/aiAssistant/prompts";
+import { formatTranscript } from "../src/vencord/plugins/aiAssistant.desktop/prompts";
 import {
     buildHttpRequest,
     checkRequest,
     normalizeBaseUrl,
     parseCompletion,
-} from "../src/vencord/plugins/aiAssistant/providers";
+} from "../src/vencord/plugins/aiAssistant.desktop/providers";
 
 const files = new Map<string, string>();
 vi.mock("fs/promises", () => ({
@@ -124,7 +124,7 @@ describe("AIAssistant key storage", () => {
     });
 
     it("sends a saved key only to the server it was saved for", async () => {
-        const native = await import("../src/vencord/plugins/aiAssistant/native");
+        const native = await import("../src/vencord/plugins/aiAssistant.desktop/native");
         const fetch = vi.fn(async () => new Response(JSON.stringify({ content: [{ type: "text", text: "ok" }] })));
         vi.stubGlobal("fetch", fetch);
 

@@ -54,6 +54,8 @@ export type CompatibilityLevel = "supported" | "untested" | "unsupported";
 
 export interface RuntimeInfo {
     vantacordVersion: string;
+    /** Where Vantacord runs: Discord's desktop app, or a browser tab through the extension. */
+    host: "desktop" | "web";
     platform: string;
     electron: string;
     chrome: string;
