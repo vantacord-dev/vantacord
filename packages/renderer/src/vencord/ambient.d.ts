@@ -44,3 +44,23 @@ declare module "ts-pattern" {
     export const match: (value: any) => Matcher;
     export const P: Record<string, any>;
 }
+
+// gifenc (MIT) ships no types; these cover what the ported plugins call.
+declare module "gifenc" {
+    export type Palette = number[][];
+    export interface GIFEncoderInstance {
+        writeFrame(index: Uint8Array, width: number, height: number, options?: Record<string, any>): void;
+        finish(): void;
+        bytes(): Uint8Array;
+        bytesView(): Uint8Array;
+        reset(): void;
+    }
+    export function GIFEncoder(options?: Record<string, any>): GIFEncoderInstance;
+    export function quantize(
+        rgba: Uint8Array | Uint8ClampedArray,
+        maxColors: number,
+        options?: Record<string, any>,
+    ): Palette;
+    export function applyPalette(rgba: Uint8Array | Uint8ClampedArray, palette: Palette, format?: string): Uint8Array;
+    export function nearestColorIndex(palette: Palette, pixel: number[]): number;
+}

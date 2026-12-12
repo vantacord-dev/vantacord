@@ -14,6 +14,7 @@ import {
     validateCss,
     validateExternalUrl,
     validateLog,
+    validatePluginHelperCall,
     validateSettings,
 } from "../src/ipc";
 import { isDiscordUrl } from "../src/browserWindow";
@@ -142,6 +143,7 @@ describe("registerIpc", () => {
             log,
             openExternal: async url => void opened.push(url),
             onRendererReady: sender => ready.push(sender.id),
+            pluginHelpers: { Echo: { echo: (_event: unknown, ...args: unknown[]) => args } },
         });
         const sync = (channel: string, event: FakeEvent) => {
             for (const listener of ipc.on.get(channel) ?? []) listener(event);
@@ -215,5 +217,45 @@ describe("registerIpc", () => {
         await t.invoke(IPC_CHANNELS.setSettings, event, { ok: 1 });
         await expect(t.invoke(IPC_CHANNELS.setSettings, event, [1, 2])).rejects.toThrow();
         expect(JSON.parse(readFileSync(t.paths.settingsFile, "utf8"))).toEqual({ ok: 1 });
+    });
+
+    it("calls an enabled plugin's helper with checked arguments, and nothing else", async () => {
+        const t = setUp();
+        const event = fakeEvent(7, "https://discord.com/app");
+        await expect(t.invoke(IPC_CHANNELS.pluginHelper, event, "Echo", "echo", ["a"])).rejects.toThrow(/not enabled/);
+        await t.invoke(IPC_CHANNELS.setSettings, event, { plugins: { Echo: { enabled: true } } });
+        expect(await t.invoke(IPC_CHANNELS.pluginHelper, event, "Echo", "echo", ["a", 1])).toEqual(["a", 1]);
+        await expect(t.invoke(IPC_CHANNELS.pluginHelper, event, "Echo", "toString", [])).rejects.toThrow(/no helper/);
+        await expect(t.invoke(IPC_CHANNELS.pluginHelper, event, "Other", "echo", [])).rejects.toThrow(/no helper/);
+        await expect(
+            t.invoke(IPC_CHANNELS.pluginHelper, fakeEvent(7, "https://evil.example/"), "Echo", "echo", []),
+        ).rejects.toThrow(/untrusted/);
+    });
+});
+
+describe("validatePluginHelperCall", () => {
+    const helpers = { P: { f: () => 1 } };
+    const on = { plugins: { P: { enabled: true } } };
+    it("accepts plain JSON arguments within the limits", () => {
+        expect(typeof validatePluginHelperCall(helpers, on, "P", "f", ["x", 1, true, null, { a: [1] }])).toBe(
+            "function",
+        );
+    });
+    it("refuses disabled plugins, inherited names and non-JSON or oversized arguments", () => {
+        expect(() => validatePluginHelperCall(helpers, {}, "P", "f", [])).toThrow(/not enabled/);
+        expect(() => validatePluginHelperCall(helpers, { plugins: { P: { enabled: "yes" } } }, "P", "f", [])).toThrow(
+            /not enabled/,
+        );
+        expect(() => validatePluginHelperCall(helpers, on, "P", "constructor", [])).toThrow(/no helper/);
+        expect(() => validatePluginHelperCall(helpers, on, "__proto__", "f", [])).toThrow(/no helper/);
+        expect(() => validatePluginHelperCall(helpers, on, "P", "f", "x")).toThrow(/arguments/);
+        expect(() =>
+            validatePluginHelperCall(helpers, on, "P", "f", new Array(IPC_LIMITS.pluginHelperArgs + 1).fill(0)),
+        ).toThrow(/arguments/);
+        expect(() =>
+            validatePluginHelperCall(helpers, on, "P", "f", ["x".repeat(IPC_LIMITS.pluginHelperArgsBytes)]),
+        ).toThrow(/too large/);
+        expect(() => validatePluginHelperCall(helpers, on, "P", "f", [new Date()])).toThrow(/JSON/);
+        expect(() => validatePluginHelperCall(helpers, on, "P", "f", [Number.NaN])).toThrow(/JSON/);
     });
 });

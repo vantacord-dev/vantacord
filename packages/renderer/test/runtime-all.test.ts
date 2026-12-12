@@ -44,6 +44,7 @@ describe("built renderer bundle, every plugin enabled", () => {
             runtime: { getVersion: () => "test", getInfo: () => ({}) as never },
             log: (level, scope, message) => void logs.push(`${level} [${scope}] ${message}`),
             openExternal: async () => {},
+            pluginHelper: async () => undefined,
         };
         vi.spyOn(console, "info").mockImplementation(() => {});
         vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -64,13 +65,15 @@ describe("built renderer bundle, every plugin enabled", () => {
         const status = g.Vantacord?.manager.status() ?? [];
         expect(status.map(p => p.name).sort()).toEqual(catalog.map(p => p.name).sort());
         // These start() calls use Discord code that this page does not have (IndexedDB, UserStore,
-        // the DeveloperMode setting, Constants); everything else must start.
+        // the DeveloperMode setting, Constants, Discord's state library); everything else must start.
         expect(status.filter(p => p.enabled && !p.started).map(p => p.name)).toEqual([
             "BetterRoleContext",
+            "Decor",
             "HideMedia",
             "ImplicitRelationships",
             "KeepCurrentChannel",
             "PinDMs",
+            "ReviewDB",
         ]);
     });
 });

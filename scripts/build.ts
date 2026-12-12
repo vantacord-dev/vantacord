@@ -4,6 +4,7 @@ import {
     copyFileSync,
     existsSync,
     mkdirSync,
+    mkdtempSync,
     readdirSync,
     readFileSync,
     rmSync,
@@ -11,6 +12,7 @@ import {
     writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -39,6 +41,8 @@ export interface BuildTarget {
     assets?: { from: string; to: string }[];
     /** Provides the generated `~plugins` module (every built-in and user plugin). */
     pluginIndex?: boolean;
+    /** Provides the generated `~pluginHelpers` module (every plugin's main-process native.ts). */
+    pluginHelpers?: boolean;
     /** JSX compiles to `React.createElement` with a React the code imports itself (Discord's), never bundled. */
     classicJsx?: boolean;
 }
@@ -100,6 +104,7 @@ export const TARGETS: BuildTarget[] = [
         platform: "node",
         format: "cjs",
         external: ["electron", "original-fs"],
+        pluginHelpers: true,
     },
     {
         name: "preload",
@@ -150,6 +155,47 @@ export function pluginEntries(roots = PLUGIN_ROOTS): string[] {
  * esbuild plugin that answers `import plugins from "~plugins"` with the list of plugin default
  * exports. Vencord plugins are passed through the adapter, which turns them into Vantacord plugins.
  */
+/**
+ * Every plugin's main-process helpers (a native.ts beside its index file), with the plugin's name.
+ * Built-in and ported plugins only: user plugins are untrusted and never get code into Discord's main
+ * process (ASSUMPTIONS.md, security rules 2 and 7).
+ */
+export function pluginHelperFiles(
+    roots = [PLUGIN_ROOTS[0] as string, ...VENCORD_PLUGIN_ROOTS],
+): { name: string; file: string }[] {
+    const found: { name: string; file: string }[] = [];
+    for (const entry of pluginEntries(roots)) {
+        const file = join(dirname(entry), "native.ts");
+        if (!existsSync(file)) continue;
+        const name = /definePlugin\(\{[\s\S]*?\bname:\s*"(\w+)"/.exec(readFileSync(entry, "utf8"))?.[1];
+        if (!name) throw new Error(`${toRepoPath(entry)}: has a native.ts but no plugin name could be read`);
+        found.push({ name, file });
+    }
+    return found;
+}
+
+/** Generates `~pluginHelpers`: each plugin's native.ts exports, by plugin name. */
+export function pluginHelpersPlugin(files = pluginHelperFiles()): Plugin {
+    const path = (file: string) => JSON.stringify(file.replaceAll("\\", "/"));
+    return {
+        name: "vantacord-plugin-helpers",
+        setup(b) {
+            b.onResolve({ filter: /^~pluginHelpers$/ }, () => ({
+                path: "~pluginHelpers",
+                namespace: "vantacord-helpers",
+            }));
+            b.onLoad({ filter: /.*/, namespace: "vantacord-helpers" }, () => ({
+                contents:
+                    files.map((f, i) => `import * as h${i} from ${path(f.file)};`).join("\n") +
+                    `\nexport default {${files.map((f, i) => `${JSON.stringify(f.name)}: h${i}`).join(",")}};\n`,
+                resolveDir: ROOT,
+                loader: "ts",
+                watchFiles: files.map(f => f.file),
+            }));
+        },
+    };
+}
+
 export function pluginIndexPlugin(
     entries = pluginEntries(),
     vencordEntries = pluginEntries(VENCORD_PLUGIN_ROOTS),
@@ -273,6 +319,7 @@ export function esbuildOptions(target: BuildTarget, mode: BuildMode): BuildOptio
                   inject: [join(VENCORD_DIR, "shims", "react-inject.ts")],
               }
             : {}),
+        ...(target.pluginHelpers ? { plugins: [pluginHelpersPlugin()] } : {}),
         ...(target.classicJsx ? CLASSIC_JSX : {}),
     };
 }
@@ -291,6 +338,8 @@ export async function loadPlugins(): Promise<
         format: "esm",
         target: "es2022",
         write: false,
+        // So a plugin that throws while loading is reported at its source file and line.
+        sourcemap: "inline",
         logLevel: "warning",
         plugins: [pluginIndexPlugin(), vencordPlugin()],
         alias: API_ALIAS,
@@ -301,6 +350,9 @@ export async function loadPlugins(): Promise<
         jsxFragment: "React.Fragment",
     });
     const code = result.outputFiles[0]?.text ?? "";
+    // A real file (not a data: URL), so stack traces point at it and its source map.
+    const file = join(mkdtempSync(join(tmpdir(), "vantacord-catalog-")), "plugins.mjs");
+    writeFileSync(file, code);
     // happy-dom is the renderer package's test dependency; resolve it from there.
     const happyDom = createRequire(join(ROOT, "packages", "renderer", "package.json")).resolve("happy-dom");
     const { Window } = (await import(pathToFileURL(happyDom).href)) as {
@@ -319,7 +371,7 @@ export async function loadPlugins(): Promise<
     for (const [key, value] of Object.entries(globals))
         Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
     try {
-        const mod = (await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`)) as {
+        const mod = (await import(pathToFileURL(file).href)) as {
             default: Awaited<ReturnType<typeof loadPlugins>>;
         };
         return mod.default;
@@ -329,6 +381,7 @@ export async function loadPlugins(): Promise<
             else Reflect.deleteProperty(globalThis, key);
         }
         await page.happyDOM.close();
+        rmSync(dirname(file), { recursive: true, force: true });
     }
 }
 

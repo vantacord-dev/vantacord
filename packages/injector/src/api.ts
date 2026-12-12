@@ -22,6 +22,9 @@ export const CHANNELS = {
     openFolder: "vantacord:open-folder",
     build: "vantacord:build",
     cancelBuild: "vantacord:cancel-build",
+    pickPlugin: "vantacord:pick-plugin",
+    installPlugin: "vantacord:install-plugin",
+    uninstallPlugin: "vantacord:uninstall-plugin",
 } as const;
 
 export const EVENTS = {
@@ -35,6 +38,22 @@ export type UiOperation = (typeof OPERATIONS)[number];
 
 export const FOLDERS = ["data", "logs", "backups"] as const;
 export type Folder = (typeof FOLDERS)[number];
+
+export interface PluginFile {
+    path: string;
+    size: number;
+    source: string;
+}
+
+/** A plugin the user picked, as PluginInstaller will copy it into userplugins. */
+export interface PluginInspection {
+    /** Folder name it will get in userplugins. */
+    id: string;
+    files: PluginFile[];
+    /** Things worth a closer look. Hints only: a plugin can do harm without matching any of them. */
+    warnings: string[];
+    alreadyInstalled: boolean;
+}
 
 export interface PluginSummary {
     name: string;
@@ -58,6 +77,8 @@ export interface Snapshot {
     plugins: PluginSummary[];
     /** True while a build is running. */
     building: boolean;
+    /** Folders in <repo>/userplugins; empty outside a source checkout. */
+    userPlugins: string[];
 }
 
 export type BuildEvent =
@@ -84,6 +105,11 @@ export interface InjectorApi {
     openFolder(folder: Folder): Promise<void>;
     build(mode: "development" | "production"): Promise<{ ok: boolean; message: string }>;
     cancelBuild(): Promise<void>;
+    /** Opens a picker and returns what would be installed, for review. Nothing is copied yet. */
+    pickPlugin(kind: "file" | "folder"): Promise<PluginInspection | { cancelled: true }>;
+    /** Installs the plugin from the last pickPlugin, exactly as reviewed. */
+    installPlugin(): Promise<{ ok: boolean; message: string }>;
+    uninstallPlugin(id: string): Promise<{ ok: boolean; message: string }>;
     onLog(listener: (entry: LogEntry) => void): () => void;
     onProgress(listener: (event: ProgressEvent) => void): () => void;
     onBuild(listener: (event: BuildEvent) => void): () => void;

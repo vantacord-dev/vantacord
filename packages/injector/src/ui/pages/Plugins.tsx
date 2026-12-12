@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 
+import type { PluginInspection } from "../../api";
 import type { PageProps } from "../App";
-import { Empty, Page } from "../components";
+import { Empty, Notice, Page } from "../components";
 
-export function Plugins({ snapshot }: PageProps) {
+export function Plugins({ snapshot, refresh }: PageProps) {
     const [query, setQuery] = useState("");
     const q = query.trim().toLowerCase();
     const plugins = snapshot.plugins.filter(
@@ -59,6 +60,123 @@ export function Plugins({ snapshot }: PageProps) {
                     </tbody>
                 </table>
             )}
+            <UserPlugins snapshot={snapshot} refresh={refresh} />
         </Page>
+    );
+}
+
+// PluginInstaller: review a plugin's source before it is copied into userplugins.
+function UserPlugins({ snapshot, refresh }: PageProps) {
+    const [review, setReview] = useState<PluginInspection | null>(null);
+    const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+    const [busy, setBusy] = useState(false);
+
+    const act = async (task: () => Promise<{ ok: boolean; message: string } | undefined>) => {
+        setBusy(true);
+        setResult(null);
+        try {
+            const r = await task();
+            if (r) setResult(r);
+            await refresh();
+        } catch (e) {
+            setResult({ ok: false, message: e instanceof Error ? e.message : String(e) });
+        } finally {
+            setBusy(false);
+        }
+    };
+    const pick = (kind: "file" | "folder") =>
+        act(async () => {
+            const r = await window.vantacord.pickPlugin(kind);
+            setReview("cancelled" in r ? null : r);
+            return undefined;
+        });
+
+    return (
+        <section style={{ marginTop: 24 }}>
+            <h2>User plugins</h2>
+            {!snapshot.repoRoot ? (
+                <Empty>
+                    Installing plugins needs a Vantacord source checkout, which compiles them into the runtime.
+                </Empty>
+            ) : (
+                <>
+                    <div className="row" style={{ marginBottom: 14 }}>
+                        <button disabled={busy} onClick={() => void pick("folder")}>
+                            Install from folder…
+                        </button>
+                        <button disabled={busy} onClick={() => void pick("file")}>
+                            Install from file…
+                        </button>
+                    </div>
+                    {result && <Notice tone={result.ok ? "ok" : "bad"}>{result.message}</Notice>}
+                    {review && (
+                        <div className="card">
+                            <Notice tone="warn">
+                                A plugin runs inside Discord with the same access as Vantacord: it can read your
+                                messages and act as you. Only install it if you trust whoever wrote it and have read the
+                                code below. Vantacord does not check plugins for safety.
+                            </Notice>
+                            <h3>
+                                {review.id}{" "}
+                                {review.alreadyInstalled && (
+                                    <span className="badge warn">Replaces the installed copy</span>
+                                )}
+                            </h3>
+                            {review.warnings.length > 0 && (
+                                <ul>
+                                    {review.warnings.map(w => (
+                                        <li key={w}>{w}</li>
+                                    ))}
+                                </ul>
+                            )}
+                            {review.files.map(f => (
+                                <details key={f.path} open={review.files.length === 1}>
+                                    <summary>
+                                        {f.path} <span className="muted">({f.size} bytes)</span>
+                                    </summary>
+                                    <pre className="source">{f.source}</pre>
+                                </details>
+                            ))}
+                            <div className="row">
+                                <button
+                                    className="primary"
+                                    disabled={busy}
+                                    onClick={() =>
+                                        void act(async () => (setReview(null), window.vantacord.installPlugin()))
+                                    }
+                                >
+                                    I trust this plugin: install it
+                                </button>
+                                <button disabled={busy} onClick={() => setReview(null)}>
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                    {snapshot.userPlugins.length === 0 ? (
+                        <Empty>No user plugins installed.</Empty>
+                    ) : (
+                        <table>
+                            <tbody>
+                                {snapshot.userPlugins.map(id => (
+                                    <tr key={id}>
+                                        <td>{id}</td>
+                                        <td style={{ textAlign: "right" }}>
+                                            <button
+                                                disabled={busy}
+                                                onClick={() => void act(() => window.vantacord.uninstallPlugin(id))}
+                                            >
+                                                Remove
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+                    <p className="muted">Changes take effect after the next build in the Build manager.</p>
+                </>
+            )}
+        </section>
     );
 }

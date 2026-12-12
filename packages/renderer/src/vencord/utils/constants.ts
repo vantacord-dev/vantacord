@@ -731,3 +731,25 @@ export const DevsById = /* #__PURE__*/ (() =>
             .map(([_, v]) => [v.id, v] as const)
     ))
 )() as Record<string, Dev>;
+
+// Vantacord: Equicord's GUILD_IDS and the EquicordDevs entries that copied Equicord plugins credit, from
+// Equicord's src/utils/constants.ts at 96c4bc8 (GPL-3.0-or-later, Copyright (c) Equicord contributors).
+export const GUILD_IDS = ["1173279886065029291", "1015060230222131221"];
+export const EquicordDevs = Object.freeze({
+    Fafa: {
+        name: "Fafa",
+        id: 428188716641812481n
+    },
+    ShadyGoat: {
+        name: "Shady Goat",
+        id: 376079696489742338n
+    },
+    voidbbg: {
+        name: "voidbbg",
+        id: 117126234588184582n
+    },
+    zyqunix: {
+        name: "zyqunix",
+        id: 1201415921802170388n
+    },
+} satisfies Record<string, Dev>);

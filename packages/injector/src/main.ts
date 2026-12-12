@@ -8,7 +8,7 @@ import { app, BrowserWindow, dialog, ipcMain, session, shell } from "electron";
 
 import { createMemorySink, Logger } from "@vantacord/shared";
 
-import type { BuildEvent, Snapshot } from "./api";
+import type { BuildEvent, PluginInspection, Snapshot } from "./api";
 import {
     CHANNELS,
     EVENTS,
@@ -28,6 +28,7 @@ import { createFileSink } from "./logging";
 import { currentEnvironment, defaultDataDir, resolvePaths } from "./paths";
 import { closeDiscord, listDiscordProcesses, startDiscord } from "./process";
 import { findRepoRoot, InjectorService } from "./service";
+import { inspectPlugin, installPlugin, listUserPlugins, uninstallPlugin } from "./userPlugins";
 
 // Inside Electron, fs treats .asar files as folders. The injector must see them as plain files.
 process.noAsar = true;
@@ -96,6 +97,7 @@ async function main(): Promise<void> {
         repoRoot,
         plugins: await service.plugins(),
         building: builder?.running ?? false,
+        userPlugins: repoRoot ? await listUserPlugins(join(repoRoot, "userplugins")) : [],
     });
 
     handle(CHANNELS.snapshot, snapshot);
@@ -152,6 +154,41 @@ async function main(): Promise<void> {
     handle(CHANNELS.setSettings, settings =>
         service.updateSettings(validateSettingsUpdate(settings, service.settings)),
     );
+    // PluginInstaller: the picked plugin is kept here between review and install, so the page can
+    // only install what the user reviewed, never name a path itself.
+    let pendingPlugin: PluginInspection | undefined;
+    const userPluginsDir = () => {
+        if (!repoRoot) throw new Error("Installing plugins needs a Vantacord source checkout to build them.");
+        return join(repoRoot, "userplugins");
+    };
+    handle(CHANNELS.pickPlugin, async kind => {
+        pendingPlugin = undefined;
+        if (!window) throw new Error("No window");
+        const folder = kind === "folder";
+        const picked = await dialog.showOpenDialog(window, {
+            title: folder ? "Select a plugin folder" : "Select a plugin file",
+            properties: [folder ? "openDirectory" : "openFile", "dontAddToRecent"],
+            filters: folder ? undefined : [{ name: "Plugin", extensions: ["ts", "tsx"] }],
+        });
+        const selected = picked.filePaths[0];
+        if (picked.canceled || !selected) return { cancelled: true };
+        pendingPlugin = await inspectPlugin(selected, userPluginsDir());
+        log.info(`Reviewing user plugin ${pendingPlugin.id} from ${selected}`);
+        return pendingPlugin;
+    });
+    handle(CHANNELS.installPlugin, async () => {
+        const plugin = pendingPlugin;
+        pendingPlugin = undefined;
+        if (!plugin) return { ok: false, message: "Pick a plugin first." };
+        await service.exclusive("install plugin", () => installPlugin(plugin, userPluginsDir()));
+        log.info(`Installed user plugin ${plugin.id} (${plugin.files.length} files)`);
+        return { ok: true, message: `Installed ${plugin.id}. Build to add it to Discord.` };
+    });
+    handle(CHANNELS.uninstallPlugin, async id => {
+        await service.exclusive("uninstall plugin", () => uninstallPlugin(id, userPluginsDir()));
+        log.info(`Removed user plugin ${String(id)}`);
+        return { ok: true, message: `Removed ${String(id)}. Build to remove it from Discord.` };
+    });
     handle(CHANNELS.logs, () => memory.entries());
     handle(CHANNELS.openFolder, async folder => {
         const which = validateFolder(folder);

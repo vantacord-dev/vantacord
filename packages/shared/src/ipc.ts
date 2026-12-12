@@ -26,6 +26,8 @@ export const IPC_CHANNELS = {
     getRendererJs: "vantacord:renderer:js",
     /** send(): the page loaded with Vantacord; clears the crash-loop counter */
     rendererReady: "vantacord:renderer:ready",
+    /** invoke(plugin, method, args[]) → unknown. A plugin's main-process helper; the plugin must be enabled. */
+    pluginHelper: "vantacord:plugin-helper",
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
@@ -39,6 +41,8 @@ export const IPC_LIMITS = {
     logMessageLength: 4000,
     logDataItems: 8,
     urlLength: 2048,
+    pluginHelperArgs: 8,
+    pluginHelperArgsBytes: 256 * 1024,
 } as const;
 
 /** Protocols openExternal accepts. Anything else (file:, javascript:, custom schemes) is refused. */
@@ -78,4 +82,6 @@ export interface VantacordNative {
     };
     log(level: LogLevel, scope: string, message: string, ...data: JsonValue[]): void;
     openExternal(url: string): Promise<void>;
+    /** Calls a plugin's main-process helper (its native.ts). Refused unless the plugin is enabled. */
+    pluginHelper(plugin: string, method: string, ...args: JsonValue[]): Promise<unknown>;
 }

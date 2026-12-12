@@ -19,3 +19,7 @@ packages/renderer/src/vencord/**
 !packages/renderer/src/vencord/api/index.ts
 !packages/renderer/src/vencord/api/MessageEvents.ts
 !packages/renderer/src/vencord/utils/intlHash.ts
+!packages/renderer/src/vencord/plugins/supportHelper/**
+!packages/renderer/src/vencord/plugins/reviewDB/server.ts
+!packages/renderer/src/vencord/plugins/aiAssistant/**
+!packages/renderer/src/vencord/plugins/ghostClient/**

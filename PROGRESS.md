@@ -28,13 +28,13 @@ Each level means the check was actually performed, not that it should pass.
 | 5     | Settings UI                 | Complete    | see git log |
 | 6     | Initial Tier 2 plugins      | Complete    | see git log |
 | 7     | Remaining Tier 2 and Tier 3 | Complete    | see git log |
-| 8     | Advanced features (Tier 4)  | Not started |             |
+| 8     | Advanced features (Tier 4)  | Complete    | see git log |
 | 9     | Web build                   | Not started |             |
 | 10    | Production readiness        | Not started |             |
 
 ## Resume point
 
-Phase 7 is complete, with the open items below. Next: **Phase 8 — Advanced (Tier 4)**.
+Phase 8 is complete, with the open items below. Next: **Phase 9 — Web build**.
 
 ## Unfinished work
 
@@ -113,6 +113,46 @@ Items that belong to the current or a finished phase and are not done. Later-pha
       indicators are unaffected).
     - Vencord's settings modal is not ported; ported plugins' settings appear in Vantacord's own settings window.
       Options of type CUSTOM (data) and BIGINT, and hidden options, are not shown there.
+    - Phase 8 wired the main-process helpers (see Phase 8); Translate's DeepL and Kagi back ends and OpenInApp's
+      short-link resolver now have their helpers, still **not run inside Discord**.
+- Phase 8:
+    - **Nothing has run inside Discord** (PTB blocker). GhostClient in particular needs two Vantacord-patched channels
+      (PTB and Canary) running at once to try for real; it is tested with two simulated instances sharing a folder.
+    - AIAssistant has **not made a real request**: no API key was used (owner's rule). Request building, response
+      reading, refusals and the key's binding to one server are unit tested; the Anthropic request shape follows the
+      Claude API reference (API version `2026-10-21`, model `claude-opus-5-5`, server-side fallbacks on Anthropic's
+      own server). Requests run in the main process, so Discord's content security policy does not apply to them.
+    - Checked against Discord's web code: 35 of the 56 patches of the Phase 8 ports apply and the patched modules
+      still parse (BetterAudioPlayer, CrashHandler, CustomRPC, MoreCommands, NoticesAPI, RelationshipNotifier,
+      VoiceMessages all; FakeNitro 19/26; Decor 5/16; ReviewDB 0/3). The 21 others find no module in the downloaded
+      web bundle: mostly profile and sticker code that Discord loads on demand. Whether any of them has changed
+      upstream is **not checkable** without the desktop client.
+    - In a simulated page with every plugin turned on, 75 of 82 start; Decor (Discord's UserStore and state library)
+      and ReviewDB (IndexedDB) join the Phase 7 list for the same reason: the page lacks that Discord code.
+      CustomSounds logs a "module not found" error there while its sound list loads; inside Discord the module exists.
+    - GhostClient's mute, deafen and connection status use Discord modules found by property and store name
+      (`toggleSelfMute`, `GatewayConnectionStore`); marked FRAGILE in the code and unverified.
+    - GhostClient cannot start an instance that is not running: the injector's Start button does that (security rule
+      2). Its "installed" detection covers Windows only; on macOS and Linux it lists instances that have run.
+    - MoreKaomoji has no separate source: its kaomoji commands are part of Equicord's MoreCommands, which is ported.
+    - PluginInstaller installs into a source checkout's `userplugins/` and needs a build afterwards; there is no
+      installer for the packaged injector (it has no compiler) until Phase 10. Its risk hints are text matches, not a
+      safety check, and the window says so.
+    - The injector's Plugins page with the installer was not opened in a window this phase (unit tests and type
+      checks only).
+
+## Phase 8 components
+
+| Component                                      | Implemented | Built | Unit tested | Integration tested | Verified | Notes                                            |
+| ---------------------------------------------- | ----------- | ----- | ----------- | ------------------ | -------- | ------------------------------------------------ |
+| Plugin helper channel (`native.ts`)            | ✓           | ✓     | ✓           | n/a                | –        | Enabled plugins only; JSON args; no user plugins |
+| AIAssistant key store and requests (main)      | ✓           | ✓     | ✓           | n/a                | –        | safeStorage; key bound to one server             |
+| AIAssistant side panel                         | ✓           | ✓     | –           | ✓ (starts)         | –        | Each button names what it sends and where        |
+| GhostClient instance files and commands (main) | ✓           | ✓     | ✓           | n/a                | –        | `<data>/state/ghost`, no processes, no network   |
+| GhostClient mic ownership                      | ✓           | ✓     | ✓           | –                  | –        | Rule unit tested; Discord actions FRAGILE        |
+| GhostClient overlay and settings list          | ✓           | ✓     | –           | ✓ (starts)         | –        |                                                  |
+| PluginInstaller (injector)                     | ✓           | ✓     | ✓           | –                  | –        | Review, copy reviewed text, uninstall            |
+| SupportHelper commands                         | ✓           | ✓     | –           | ✓ (starts)         | –        | `/vantacord-debug`, `/vantacord-plugins`         |
 
 ## Phase 1 components
 
@@ -343,24 +383,27 @@ built-in plugins, and its BadgeAPI source patch changes a simulated profile modu
 
 ## Tier 4 — Advanced
 
-| Plugin               | Researched | Implemented | Built | Unit tested | Integration tested | Verified | Notes                                  |
-| -------------------- | ---------- | ----------- | ----- | ----------- | ------------------ | -------- | -------------------------------------- |
-| GhostClient          | –          | –           | –     | –           | –                  | –        | Separate official instances; no tokens |
-| VoiceMessages        | –          | –           | –     | –           | –                  | –        |                                        |
-| CustomSounds         | –          | –           | –     | –           | –                  | –        |                                        |
-| PluginInstaller      | –          | –           | –     | –           | –                  | –        | Source shown, trust warning            |
-| AIAssistant          | –          | –           | –     | –           | –                  | –        | OpenAI-compatible and Anthropic        |
-| FakeNitro            | –          | –           | –     | –           | –                  | –        | Scope per ASSUMPTIONS.md               |
-| Decor                | –          | –           | –     | –           | –                  | –        | Configurable server                    |
-| BetterAudioPlayer    | –          | –           | –     | –           | –                  | –        |                                        |
-| CustomRPC            | –          | –           | –     | –           | –                  | –        |                                        |
-| ReviewDB             | –          | –           | –     | –           | –                  | –        | Configurable server                    |
-| RelationshipNotifier | –          | –           | –     | –           | –                  | –        |                                        |
-| SupportHelper        | –          | –           | –     | –           | –                  | –        |                                        |
-| CrashHandler         | –          | –           | –     | –           | –                  | –        |                                        |
-| MoreCommands         | –          | –           | –     | –           | –                  | –        |                                        |
-| MoreKaomoji          | –          | –           | –     | –           | –                  | –        |                                        |
-| Moyai                | –          | –           | –     | –           | –                  | –        |                                        |
-| petpet               | –          | –           | –     | –           | –                  | –        |                                        |
+Integration tested here means the plugin loads and starts in a simulated page with the built bundle (`✗`: it
+cannot start there because the page lacks Discord code it needs).
+
+| Plugin               | Researched | Implemented | Built | Unit tested | Integration tested | Verified | Notes                                                  |
+| -------------------- | ---------- | ----------- | ----- | ----------- | ------------------ | -------- | ------------------------------------------------------ |
+| GhostClient          | ✓          | ✓           | ✓     | ✓           | –                  | –        | Written for Vantacord; separate official instances     |
+| VoiceMessages        | ✓          | ✓           | ✓     | –           | ✓                  | –        | Vencord; recording read via helper                     |
+| CustomSounds         | ✓          | ✓           | ✓     | –           | ✓                  | –        | Equicord                                               |
+| PluginInstaller      | ✓          | ✓           | ✓     | ✓           | –                  | –        | In the injector; source shown, trust warning           |
+| AIAssistant          | ✓          | ✓           | ✓     | ✓           | ✓                  | –        | Written for Vantacord; Anthropic and OpenAI-compatible |
+| FakeNitro            | ✓          | ✓           | ✓     | –           | ✓                  | –        | Vencord, reduced per ASSUMPTIONS.md; 19/26 patches     |
+| Decor                | ✓          | ✓           | ✓     | –           | ✗                  | –        | Vencord; configurable server; 5/16 patches             |
+| BetterAudioPlayer    | ✓          | ✓           | ✓     | –           | ✓                  | –        | Equicord                                               |
+| CustomRPC            | ✓          | ✓           | ✓     | –           | ✓                  | –        | Vencord                                                |
+| ReviewDB             | ✓          | ✓           | ✓     | –           | ✗                  | –        | Vencord; configurable server; 0/3 patches found        |
+| RelationshipNotifier | ✓          | ✓           | ✓     | –           | ✓                  | –        | Vencord                                                |
+| SupportHelper        | ✓          | ✓           | ✓     | –           | ✓                  | –        | Written for Vantacord                                  |
+| CrashHandler         | ✓          | ✓           | ✓     | –           | ✓                  | –        | Vencord; on by default as upstream                     |
+| MoreCommands         | ✓          | ✓           | ✓     | –           | ✓                  | –        | Equicord                                               |
+| MoreKaomoji          | ✓          | ✓           | ✓     | –           | ✓                  | –        | Part of Equicord's MoreCommands                        |
+| Moyai                | ✓          | ✓           | ✓     | –           | ✓                  | –        | Equicord                                               |
+| petpet               | ✓          | ✓           | ✓     | –           | ✓                  | –        | Vencord; uses gifenc (MIT)                             |
 
 Totals: 12 core items, 15 Tier 2, 51 Tier 3 and 17 Tier 4 plugins, matching specification section 9.

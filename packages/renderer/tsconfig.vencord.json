@@ -21,6 +21,7 @@
             "@vantacord/shared": ["../shared/src/index.ts"],
             "@api/*": ["./src/vencord/api/*"],
             "@components/*": ["./src/vencord/components/*"],
+            "@utils/updater": ["./src/vencord/shims/updater"],
             "@utils/*": ["./src/vencord/utils/*"],
             "@shared/*": ["./src/vencord/shared/*"],
             "@plugins/vencordToolbox": ["./src/vencord/shims/vencordToolbox"],
@@ -39,8 +40,10 @@
         "vendor/discord-types/src",
         "../injector/node_modules/electron/electron.d.ts",
         // Checked here, with Vencord's aliases, instead of in tsconfig.check.json.
-        "test/vencord.test.ts"
+        "test/vencord.test.ts",
+        "test/aiAssistant.test.ts",
+        "test/ghostClient.test.ts"
     ],
-    "//exclude": "native.ts files run in Discord's main process; see ASSUMPTIONS.md",
+    "//exclude": "Vencord's native.ts files run in Discord's main process; see ASSUMPTIONS.md. Vantacord's own (aiAssistant, ghostClient) are checked through their tests.",
     "exclude": ["src/vencord/**/native.ts"]
 }

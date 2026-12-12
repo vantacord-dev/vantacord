@@ -13,6 +13,7 @@ export function vencordAliases(root: string): [string, string][] {
         ["@webpack", join(dir, "webpack", "webpack")],
         ["@api", join(dir, "api")],
         ["@components", join(dir, "components")],
+        ["@utils/updater", join(dir, "shims", "updater")],
         ["@utils", join(dir, "utils")],
         ["@shared", join(dir, "shared")],
         ["@plugins/vencordToolbox", join(dir, "shims", "vencordToolbox")],

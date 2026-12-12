@@ -39,6 +39,7 @@ describe("built renderer bundle", () => {
             runtime: { getVersion: () => "test", getInfo: () => ({}) as never },
             log: (level, scope, message) => void logs.push(`${level} [${scope}] ${message}`),
             openExternal: async () => {},
+            pluginHelper: async () => undefined,
         };
         vi.spyOn(console, "info").mockImplementation(() => {});
         vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -89,7 +90,8 @@ describe("built renderer bundle", () => {
         remove?.();
 
         expect(logs.some(l => l.includes("starting in the page"))).toBe(true);
-        expect(logs.some(l => l.includes("Started 3 plugins"))).toBe(true);
+        // Required plugins plus those on by default: NoticesAPI (required) and CrashHandler joined in Phase 8.
+        expect(logs.some(l => l.includes("Started 5 plugins"))).toBe(true);
         expect(logs.filter(l => l.startsWith("error"))).toEqual([]);
     });
 });

@@ -4,6 +4,8 @@
 // read them while loading). The build imports this module first in the plugin index; bootstrap.ts
 // fills in `Vencord` once its parts are loaded.
 
+import type { JsonValue, VantacordNative } from "@vantacord/shared";
+
 import { copyToClipboard, openExternal } from "../api/utils";
 
 // globalThis, not window: the same object in the page, and the build also loads this in Node.
@@ -16,8 +18,24 @@ g.VencordNative ??= {
         onRendererCssUpdate: () => {},
     },
     themes: { getSystemValues: async () => ({}) },
-    // Main-process helpers of individual plugins; see ASSUMPTIONS.md (Translate, OpenInApp).
-    pluginHelpers: {},
+    // VencordNative.pluginHelpers.<Plugin>.<method>(...args) calls that plugin's main-process helper.
+    pluginHelpers: new Proxy({} as Record<string, unknown>, {
+        get: (_, plugin) =>
+            typeof plugin !== "string"
+                ? undefined
+                : new Proxy({} as Record<string, unknown>, {
+                      get: (__, method) =>
+                          typeof method !== "string"
+                              ? undefined
+                              : (...args: unknown[]) => {
+                                    const native = (globalThis as { VantacordNative?: VantacordNative })
+                                        .VantacordNative;
+                                    if (!native)
+                                        return Promise.reject(new Error("Vantacord's bridge is not available"));
+                                    return native.pluginHelper(plugin, method, ...(args as JsonValue[]));
+                                },
+                  }),
+    }),
 };
 // Used in patches as Vencord.Util.copyToClipboard.
 Object.assign(g.Vencord, { Util: { copyToClipboard } });

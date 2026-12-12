@@ -77,6 +77,51 @@ export function validateLog(level: unknown, scope: unknown, message: unknown, da
     };
 }
 
+/** A plugin's main-process helpers: functions called with the IPC event, then the plugin's arguments. */
+export type PluginHelpers = Record<string, Record<string, unknown>>;
+
+/**
+ * Checks a helper call: a known plugin and function, the plugin enabled in the user's settings, and
+ * JSON arguments within the limits. Returns the function to call.
+ */
+export function validatePluginHelperCall(
+    helpers: PluginHelpers,
+    settings: JsonObject,
+    plugin: unknown,
+    method: unknown,
+    args: unknown,
+): (...args: unknown[]) => unknown {
+    if (typeof plugin !== "string" || typeof method !== "string") throw new IpcValidationError("Invalid helper name");
+    const module = Object.hasOwn(helpers, plugin) ? helpers[plugin] : undefined;
+    const fn = module && Object.hasOwn(module, method) ? module[method] : undefined;
+    if (typeof fn !== "function") throw new IpcValidationError(`${plugin} has no helper ${method}`);
+    const plugins = settings["plugins"];
+    const entry = plugins && typeof plugins === "object" && !Array.isArray(plugins) ? plugins[plugin] : undefined;
+    const enabled = entry && typeof entry === "object" && !Array.isArray(entry) ? entry["enabled"] : undefined;
+    if (enabled !== true) throw new IpcValidationError(`${plugin} is not enabled`);
+    if (!Array.isArray(args) || args.length > IPC_LIMITS.pluginHelperArgs)
+        throw new IpcValidationError("Invalid helper arguments");
+    let json: string;
+    try {
+        json = JSON.stringify(args);
+    } catch {
+        throw new IpcValidationError("Helper arguments must be JSON");
+    }
+    if (json.length > IPC_LIMITS.pluginHelperArgsBytes) throw new IpcValidationError("Helper arguments are too large");
+    if (JSON.stringify(JSON.parse(json)) !== json || !isPlainJson(args))
+        throw new IpcValidationError("Helper arguments must be JSON");
+    return fn as (...args: unknown[]) => unknown;
+}
+
+function isPlainJson(value: unknown): boolean {
+    if (value === null || ["string", "boolean"].includes(typeof value)) return true;
+    if (typeof value === "number") return Number.isFinite(value);
+    if (Array.isArray(value)) return value.every(isPlainJson);
+    if (typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype)
+        return Object.values(value as object).every(isPlainJson);
+    return false;
+}
+
 export interface IpcDeps {
     ipcMain: IpcMain;
     paths: RuntimePaths;
@@ -85,6 +130,8 @@ export interface IpcDeps {
     log: Logger;
     openExternal: (url: string) => Promise<void>;
     onRendererReady: (sender: WebContents) => void;
+    /** Plugins' main-process helpers, by plugin name. */
+    pluginHelpers?: PluginHelpers;
 }
 
 /** Only the top frame of a page showing Discord may call the bridge; iframes and other pages may not. */
@@ -126,6 +173,11 @@ export function registerIpc(deps: IpcDeps): { broadcastQuickCss: () => Promise<v
         existsSync(paths.rendererFile) ? readFileSync(paths.rendererFile, "utf8") : null,
     );
     handle(IPC_CHANNELS.openExternal, value => deps.openExternal(validateExternalUrl(value)));
+    ipcMain.handle(IPC_CHANNELS.pluginHelper, (event, plugin: unknown, method: unknown, args: unknown) => {
+        if (!isTrustedSender(event)) throw new Error(`Refused ${IPC_CHANNELS.pluginHelper} from an untrusted sender`);
+        const fn = validatePluginHelperCall(deps.pluginHelpers ?? {}, settings.get(), plugin, method, args);
+        return fn(event, ...(args as unknown[]));
+    });
 
     ipcMain.on(IPC_CHANNELS.log, (event, level: unknown, scope: unknown, message: unknown, data: unknown) => {
         if (!isTrustedSender(event)) return;

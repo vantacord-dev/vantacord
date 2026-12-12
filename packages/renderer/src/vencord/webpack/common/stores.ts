@@ -191,3 +191,7 @@ waitForStore("ThemeStore", m => {
     // For this reason, use a non import access here.
     Vencord.Api.Themes.initQuickCssThemeStore(m);
 });
+
+// Vantacord: Equicord's SoundpackStore (src/webpack/common/stores.ts at 96c4bc8, GPL-3.0-or-later).
+export let SoundpackStore: { getSoundpack(): any; [key: string]: any; };
+waitForStore("SoundpackStore", m => SoundpackStore = m);

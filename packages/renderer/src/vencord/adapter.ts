@@ -93,7 +93,19 @@ function toSchema(name: string, def: Record<string, PluginOptionsItem>): Setting
         const out: Record<string, unknown> = { type: option.type, description: option.description ?? "" };
         if (option.placeholder) out["placeholder"] = option.placeholder;
         if ("default" in option && option.default !== undefined) out["default"] = option.default;
-        if (option.type === OptionType.SELECT) out["options"] = option.options;
+        if (option.type === OptionType.SELECT)
+            // Vencord allows a getter built from Discord's modules, which exist only after start-up: read
+            // it when needed, with a placeholder until it can be built.
+            Object.defineProperty(out, "options", {
+                enumerable: true,
+                get: () => {
+                    try {
+                        return option.options;
+                    } catch {
+                        return [{ label: "Loading…", value: "", default: true }];
+                    }
+                },
+            });
         if (option.type === OptionType.SLIDER) {
             const range = sliderRange(option.markers, option.stickToMarkers);
             if (!range) continue;
@@ -147,6 +159,13 @@ function watchOnChange(name: string, def: Record<string, PluginOptionsItem>): ()
 const PLUGIN_HOSTS: Record<string, string[]> = {
     Translate: ["translate-pa.googleapis.com", "api-free.deepl.com", "api.deepl.com", "translate.kagi.com"],
     SpotifyControls: ["api.spotify.com"],
+    // AIAssistant: the default servers of its two providers; the server is configurable in its settings.
+    AIAssistant: ["api.anthropic.com", "api.openai.com"],
+    // Decor and ReviewDB: their public servers by default; both are configurable in their settings.
+    Decor: ["decor.fieryflames.dev", "ugc.decor.fieryflames.dev"],
+    ReviewDB: ["manti.vendicated.dev"],
+    MoreCommands: ["api.thecatapi.com", "api.thedogapi.com", "www.reddit.com", "nekos.best"],
+    petpet: ["raw.githubusercontent.com"],
 };
 
 export function fromVencord(plugin: PluginDef): PluginDefinition {

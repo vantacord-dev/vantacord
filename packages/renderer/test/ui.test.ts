@@ -205,6 +205,7 @@ describe("QuickCSS editor", () => {
             runtime: { getVersion: () => "t", getInfo: () => ({}) as never },
             log: () => {},
             openExternal: async () => {},
+            pluginHelper: async () => undefined,
         };
         const host = document.createElement("div");
         document.body.appendChild(host);

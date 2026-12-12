@@ -12,7 +12,8 @@
         "dist"
     ],
     "dependencies": {
-        "@vantacord/shared": "workspace:*"
+        "@vantacord/shared": "workspace:*",
+        "gifenc": "1.0.3"
     },
     "devDependencies": {
         "@types/react": "19.3.3",

@@ -68,10 +68,50 @@ export function pluginStore(name: string): Json {
     return deepProxy(activeSettings().pluginData(name) as Json, name, true);
 }
 
-/** Vencord's Settings: only `plugins` is provided. */
+// Vencord's notification settings, kept like a plugin's under this name, with Vencord's defaults.
+const NOTIFICATIONS = "VencordNotifications";
+definitions.set(NOTIFICATIONS, {
+    timeout: { type: OptionType.NUMBER, description: "", default: 5000 },
+    position: { type: OptionType.STRING, description: "", default: "bottom-right" },
+    useNative: { type: OptionType.STRING, description: "", default: "not-focused" },
+    logLimit: { type: OptionType.NUMBER, description: "", default: 50 },
+} as SettingsDefinition);
+
+/** Vencord's Settings: plugin settings and notification settings. */
 export const Settings = {
     plugins: new Proxy({} as Record<string, Json>, { get: (_, name) => (typeof name === "string" ? pluginStore(name) : undefined) }),
+    get notifications() {
+        return pluginStore(NOTIFICATIONS) as { timeout: number; position: "top-right" | "bottom-right"; useNative: "always" | "never" | "not-focused"; logLimit: number };
+    },
 };
+
+/**
+ * Vencord's PlainSettings, for migrations that run while modules load. Before Vantacord's settings
+ * are loaded there is nothing to migrate (Vantacord never had Vencord's older layouts), so it reads
+ * as empty.
+ */
+export const PlainSettings = {
+    plugins: new Proxy({} as Record<string, any>, {
+        get: (_, name) => (typeof name === "string" && settingsLoaded() ? activeSettings().pluginData(name) : undefined),
+    }),
+};
+
+/** Vencord's SettingsStore: only markAsChanged, which saves every plugin's settings. */
+export const SettingsStore = {
+    markAsChanged(): void {
+        if (!settingsLoaded()) return;
+        for (const name of Object.keys((activeSettings().snapshot()["plugins"] ?? {}) as object)) activeSettings().markPluginChanged(name);
+    },
+};
+
+function settingsLoaded(): boolean {
+    try {
+        activeSettings();
+        return true;
+    } catch {
+        return false;
+    }
+}
 
 function usePluginSettings(name: string): Json {
     const store = activeSettings();
@@ -96,11 +136,13 @@ function apiData(plugin: string, key: string): Record<string, { enabled?: boolea
 export function useSettings(_paths?: string[]) {
     usePluginSettings("ChatInputButtonAPI");
     usePluginSettings("MessagePopoverAPI");
+    usePluginSettings(NOTIFICATIONS);
     return {
         uiElements: {
             chatBarButtons: apiData("ChatInputButtonAPI", "buttons"),
             messagePopoverButtons: apiData("MessagePopoverAPI", "buttons"),
         },
+        notifications: Settings.notifications,
         plugins: Settings.plugins,
     };
 }
@@ -164,7 +206,7 @@ export function migratePluginSettings(name: string, ...oldNames: string[]) {
             log.info(`Migrating settings from old name ${oldName} to ${name}`);
             const from = activeSettings().pluginData(oldName);
             Object.assign(activeSettings().pluginData(name), from);
-            for (const key of Object.keys(from)) delete from[key];
+            for (const key of Object.keys(from)) Reflect.deleteProperty(from, key);
             activeSettings().markPluginChanged(name);
             break;
         }
@@ -176,7 +218,7 @@ export function migratePluginSetting(pluginName: string, oldSetting: string, new
         const settings = activeSettings().pluginData(pluginName);
         if (!Object.hasOwn(settings, oldSetting) || Object.hasOwn(settings, newSetting)) return;
         settings[newSetting] = settings[oldSetting] ?? null;
-        delete settings[oldSetting];
+        Reflect.deleteProperty(settings, oldSetting);
         activeSettings().markPluginChanged(pluginName);
     });
 }

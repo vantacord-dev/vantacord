@@ -46,6 +46,7 @@ const native: VantacordNative = {
     },
     log: (level, scope, message, ...data) => ipcRenderer.send(IPC_CHANNELS.log, level, scope, message, data),
     openExternal: url => ipcRenderer.invoke(IPC_CHANNELS.openExternal, url),
+    pluginHelper: (plugin, method, ...args) => ipcRenderer.invoke(IPC_CHANNELS.pluginHelper, plugin, method, args),
 };
 
 function start(): void {
