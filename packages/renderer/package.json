@@ -1,0 +1,22 @@
+{
+    "name": "@vantacord/renderer",
+    "version": "0.1.0",
+    "private": true,
+    "description": "Vantacord's code inside Discord's page: webpack discovery, patching, plugins, settings and the plugin API.",
+    "license": "GPL-3.0-or-later",
+    "type": "module",
+    "exports": {
+        ".": "./dist/types/api/index.d.ts"
+    },
+    "files": [
+        "dist"
+    ],
+    "dependencies": {
+        "@vantacord/shared": "workspace:*"
+    },
+    "devDependencies": {
+        "@types/react": "19.3.3",
+        "happy-dom": "21.0.4",
+        "react": "19.3.1"
+    }
+}

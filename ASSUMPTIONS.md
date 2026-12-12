@@ -173,6 +173,40 @@ currently running` on start. An A/B run showed the same error on unmodified PTB,
   `webFrame.executeJavaScript`, before Discord's scripts. Without it, the bridge still works and the preload logs that
   no renderer is deployed.
 
+## Renderer core (Phase 4)
+
+- **Patch `find` is a source search.** The spec's type comment calls `PatchDefinition.find` a "property path on the
+  target module". A path cannot work: a function's code can only be changed by recompiling its module's source, and a
+  module has to be found before it runs, when it has no exports yet. So `find` is text that occurs in the target
+  module's source, as in Vencord and Equicord. Runtime patches on objects that already exist use `PatchHelper`.
+- **`all`** applies a replacement in every module that contains `find`. Without it, a replacement stops after the
+  first module it changes. A global regex already replaces every occurrence inside one module.
+- **`$self` and `$args`.** In source patches, `$self` becomes `Vantacord.plugins["Name"]` (the plugin object on
+  `window.Vantacord`). In runtime patches, callbacks get a context with `$self` (the call's `this`), `$args` (the
+  arguments, which `before` may change), `original`, and `result` in `after`. `$args` does not exist in Vencord or
+  Equicord; this is Vantacord's own design.
+- **How patches compile.** Each replacement is compiled on its own with indirect `eval` (sourceURL
+  `vantacord://webpack/<id>`). One that breaks the module is skipped and logged; the others still apply. A patched
+  module that throws when it runs is run again unpatched. Discord's CSP allows `'unsafe-eval'` (checked 2026-12-12 from
+  the public `ptb.discord.com/app` headers), so no CSP change is needed.
+- **Finding Discord's webpack.** A setter on `Function.prototype.m` catches each webpack runtime as it is set up. The
+  one whose public path `p` is `"/assets/"` is Discord's; it is adopted and the hook removed. Factories are wrapped, and
+  later chunks are wrapped through a proxy on `m`.
+- **Plugin lifecycle.** Source patches of the plugins that will run are registered before Discord's modules load.
+  Plugins start when React and the Flux dispatcher are found. Turning on or off a plugin that has source patches takes
+  effect after a restart; other plugins start and stop at once. Flux handlers and context-menu patches declared in a
+  definition are added on start and removed on stop, and so are the plugin's `PatchHelper.for(name)` patches.
+- **Definition additions.** `contextMenus` (patches by navId) and `enabledByDefault`. `definePlugin` also accepts
+  extra members (helpers that patched code calls through `$self`).
+- **Settings file.** `{ "version": 1, "core": {...}, "plugins": { "<Name>": { "enabled": bool, ... } } }`, migrated
+  step by step on load. A stored value that does not fit its option is ignored in favor of the default. BIGINT is
+  stored as a decimal string; CUSTOM stores what `fromValue` returns. Writes are validated and saved 300 ms after the
+  last change.
+- **Toasts and QuickCSS do not use Discord's internals.** Toasts are Vantacord's own DOM (`role="status"`,
+  `aria-live="polite"`). QuickCSS uses a constructed stylesheet (`adoptedStyleSheets`), which CSP does not restrict.
+- **Plugin catalog.** The build bundles the plugin definitions for Node, reads their name, description, authors and
+  `required`, and writes `dist/runtime/plugins.json` for the injector. No plugin code is started for this.
+
 ## Nightcord
 
 The official source repository is `https://source.nightcord.st/nightcord/nightcord`. This is confirmed by the release
@@ -189,5 +223,9 @@ above); the update re-patch and the DevTools `appSettings` key follow the same i
 injector's loader approach (`_app.asar` plus a loader that calls `app.setAppPath` and
 requires the original main) follows the technique Vencord (GPL-3.0-or-later) and Equicord use; the code is written
 independently. Runtime dependencies are listed with their licenses in `packages/injector/dist/ui/renderer.js.LEGAL.txt`
-after a build. Every adapted file will be listed here with its source repository, path, commit, license and copyright
+after a build. For Phase 4, Vencord's `webpack/patchWebpack.ts`, `webpack/webpack.ts`, `webpack/common/`,
+`api/ContextMenu.ts`, `api/Badges.ts` and the `contextMenu` and `_api/badges` plugins (commit 7d6d15f,
+GPL-3.0-or-later) were read. Vantacord's code is written independently. Facts about Discord's code were taken from
+them: the `"/assets/"` public path, the common-module filters, and the `find` strings and regexes of the ContextMenuAPI
+and BadgeAPI patches. Every adapted file will be listed here with its source repository, path, commit, license and copyright
 holder.

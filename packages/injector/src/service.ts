@@ -203,7 +203,7 @@ export class InjectorService {
         return existsSync(this.paths.patcherFile);
     }
 
-    /** Plugins the deployed runtime lists in plugins.json (written by the plugin build from Phase 6 on). */
+    /** Plugins the deployed runtime lists in plugins.json (written by `pnpm build`). */
     async plugins(): Promise<PluginSummary[]> {
         const raw = await readJsonFile<unknown>(join(this.paths.runtimeDir, "plugins.json")).catch(() => null);
         if (!Array.isArray(raw)) return [];

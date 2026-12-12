@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Source patches: plugins describe text replacements in Discord's webpack module factories; they
+// are applied to each factory's source before it first runs, and the result is compiled with eval.
+// Discord's Content-Security-Policy allows 'unsafe-eval' (checked 2026-12-12; see ASSUMPTIONS.md).
+
+import type { PatchDefinition, PatchReplacement } from "../../api/types";
+import { logger } from "../logger";
+
+const log = logger.child("Patches");
+
+/** Expression that evaluates to a plugin object in the page; `$self` is replaced with it. */
+export function pluginReference(plugin: string): string {
+    return `Vantacord.plugins[${JSON.stringify(plugin)}]`;
+}
+
+const IDENTIFIER = "(?:[A-Za-z_$][\\w$]*)";
+
+/** Replaces each unescaped `\i` in a pattern with an identifier pattern. */
+export function canonicalizeMatch(match: string | RegExp): string | RegExp {
+    if (typeof match === "string") return match;
+    const source = match.source.replace(/(\\*)\\i/g, (whole, slashes: string) =>
+        slashes.length % 2 === 0 ? `${slashes}${IDENTIFIER}` : whole,
+    );
+    return new RegExp(source, match.flags);
+}
+
+export interface PatchStatus {
+    plugin: string;
+    find: string;
+    match: string;
+    /** Module ids the replacement changed. */
+    applied: string[];
+    /** Last error, when compiling the patched module failed. */
+    error?: string;
+}
+
+interface RegisteredPatch {
+    plugin: string;
+    find: string;
+    match: string | RegExp;
+    replace: PatchReplacement["replace"];
+    all: boolean;
+    status: PatchStatus;
+    done: boolean;
+}
+
+const registered: RegisteredPatch[] = [];
+
+/** Adds a plugin's patches. Call before Discord's modules load; later patches only reach modules not yet run. */
+export function addSourcePatches(plugin: string, patches: readonly PatchDefinition[]): void {
+    for (const patch of patches) {
+        const { replacement } = patch;
+        try {
+            if (replacement.predicate && !replacement.predicate()) continue;
+        } catch (error) {
+            log.error(`Patch predicate of ${plugin} threw; skipping the patch`, error);
+            continue;
+        }
+        const status: PatchStatus = { plugin, find: patch.find, match: String(replacement.match), applied: [] };
+        registered.push({
+            plugin,
+            find: patch.find,
+            match: canonicalizeMatch(replacement.match),
+            replace: replacement.replace,
+            all: replacement.all === true,
+            status,
+            done: false,
+        });
+    }
+}
+
+export function removeSourcePatches(plugin: string): void {
+    for (let i = registered.length - 1; i >= 0; i--) if (registered[i]?.plugin === plugin) registered.splice(i, 1);
+}
+
+export function patchStatuses(): PatchStatus[] {
+    return registered.map(p => ({ ...p.status, applied: [...p.status.applied] }));
+}
+
+/** Turns factory source into an expression: handles `function(...)`, arrows and method shorthand. */
+export function factoryExpression(source: string): string {
+    if (source.startsWith("(")) return `0,${source}`;
+    const paren = source.indexOf("(");
+    if (paren === -1) throw new SyntaxError("Not a function source");
+    return `0,function${source.slice(paren)}`;
+}
+
+function replaceWith(code: string, patch: RegisteredPatch): string {
+    const self = pluginReference(patch.plugin);
+    if (patch.match instanceof RegExp) patch.match.lastIndex = 0;
+    if (typeof patch.replace === "string") return code.replace(patch.match, patch.replace.replaceAll("$self", self));
+    const fn = patch.replace;
+    return code.replace(patch.match, (...args: unknown[]) =>
+        String((fn as (...a: unknown[]) => unknown)(...args)).replaceAll("$self", self),
+    );
+}
+
+export type Factory = (...args: unknown[]) => unknown;
+
+/** Compiles patched source. Indirect eval: factories only use their own parameters and globals. */
+function compile(code: string, id: string): Factory {
+    const compiled: unknown = (0, eval)(`${factoryExpression(code)}\n//# sourceURL=vantacord://webpack/${id}`);
+    if (typeof compiled !== "function") throw new TypeError("Patched module did not compile to a function");
+    return compiled as Factory;
+}
+
+/**
+ * Returns the factory with every matching patch applied, or the original when none applies. Each
+ * replacement is compiled on its own, so one broken patch is skipped without losing the others.
+ */
+export function patchFactory(id: string, original: Factory): Factory {
+    if (!registered.some(p => !p.done)) return original;
+    let originalSource: string;
+    try {
+        originalSource = Function.prototype.toString.call(original);
+    } catch {
+        return original;
+    }
+
+    let code = originalSource;
+    let factory = original;
+    for (const patch of registered) {
+        if (patch.done || !originalSource.includes(patch.find)) continue;
+        let next: string;
+        try {
+            next = replaceWith(code, patch);
+        } catch (error) {
+            patch.status.error = String(error);
+            log.error(`Patch by ${patch.plugin} threw while replacing in module ${id}`, error);
+            continue;
+        }
+        if (next === code) {
+            log.warn(`Patch by ${patch.plugin} had no effect in module ${id}: ${String(patch.match)}`);
+            continue;
+        }
+        try {
+            factory = compile(next, id);
+            code = next;
+            patch.status.applied.push(id);
+            if (!patch.all) patch.done = true;
+        } catch (error) {
+            patch.status.error = String(error);
+            log.error(`Patch by ${patch.plugin} broke module ${id}; skipped: ${String(patch.match)}`, error);
+        }
+    }
+    return factory;
+}
+
+/** For tests: forget every patch. */
+export function _resetSourcePatches(): void {
+    registered.length = 0;
+}

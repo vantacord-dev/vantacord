@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+    copyFileSync,
+    existsSync,
+    mkdirSync,
+    readdirSync,
+    readFileSync,
+    rmSync,
+    statSync,
+    writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 
 import { build } from "esbuild";
-import type { BuildOptions } from "esbuild";
+import type { BuildOptions, Plugin } from "esbuild";
 
 import type { BuildFile, BuildManifest, BuildMode } from "../packages/shared/src/index";
 import { isMain, listFiles, log, readRootPackage, ROOT, runBin, sha256, toRepoPath } from "./utils";
@@ -25,9 +34,11 @@ export interface BuildTarget {
     importMetaShim?: boolean;
     /** Static files copied as-is: paths relative to packageDir. */
     assets?: { from: string; to: string }[];
+    /** Provides the generated `~plugins` module (every built-in and user plugin). */
+    pluginIndex?: boolean;
 }
 
-/** Every bundle the repository produces. Later phases add the renderer and web targets. */
+/** Every bundle the repository produces. Phase 9 adds the web targets. */
 export const TARGETS: BuildTarget[] = [
     {
         name: "shared",
@@ -94,7 +105,54 @@ export const TARGETS: BuildTarget[] = [
         format: "cjs",
         external: ["electron"],
     },
+    {
+        name: "renderer",
+        packageDir: "packages/renderer",
+        entryPoints: ["src/runtime.ts"],
+        outfile: "../../dist/runtime/renderer.js",
+        platform: "browser",
+        format: "iife",
+        pluginIndex: true,
+    },
 ];
+
+/** Folders whose subfolders are plugins, each with an index.ts or index.tsx. */
+const PLUGIN_ROOTS = [join(ROOT, "packages", "renderer", "src", "plugins"), join(ROOT, "userplugins")];
+/** The import user plugins use for the plugin API. */
+const API_ALIAS = { "@vantacord/renderer": join(ROOT, "packages", "renderer", "src", "api", "index.ts") };
+
+export function pluginEntries(roots = PLUGIN_ROOTS): string[] {
+    const entries: string[] = [];
+    for (const root of roots) {
+        if (!existsSync(root)) continue;
+        for (const dir of readdirSync(root, { withFileTypes: true })
+            .filter(d => d.isDirectory())
+            .sort((a, b) => a.name.localeCompare(b.name))) {
+            const entry = ["index.ts", "index.tsx"].map(f => join(root, dir.name, f)).find(f => existsSync(f));
+            if (entry) entries.push(entry);
+        }
+    }
+    return entries;
+}
+
+/** esbuild plugin that answers `import plugins from "~plugins"` with the list of plugin default exports. */
+export function pluginIndexPlugin(entries = pluginEntries()): Plugin {
+    return {
+        name: "vantacord-plugin-index",
+        setup(b) {
+            b.onResolve({ filter: /^~plugins$/ }, () => ({ path: "~plugins", namespace: "vantacord-plugins" }));
+            b.onLoad({ filter: /.*/, namespace: "vantacord-plugins" }, () => ({
+                contents:
+                    entries
+                        .map((file, i) => `import p${i} from ${JSON.stringify(file.replaceAll("\\", "/"))};`)
+                        .join("\n") + `\nexport default [${entries.map((_, i) => `p${i}`).join(",")}];\n`,
+                resolveDir: ROOT,
+                loader: "ts",
+                watchFiles: entries,
+            }));
+        },
+    };
+}
 
 /** Package folders with build output, each once. */
 const PACKAGE_DIRS = [...new Set(TARGETS.map(t => t.packageDir))];
@@ -126,7 +184,39 @@ export function esbuildOptions(target: BuildTarget, mode: BuildMode): BuildOptio
         metafile: false,
         jsx: "automatic",
         ...(target.importMetaShim ? CJS_IMPORT_META : {}),
+        ...(target.pluginIndex ? { plugins: [pluginIndexPlugin()], alias: API_ALIAS } : {}),
     };
+}
+
+/**
+ * Writes dist/runtime/plugins.json, the catalog the injector shows. The plugin definitions are
+ * bundled for Node and imported to read their metadata; no plugin code is started.
+ */
+export async function writePluginCatalog(): Promise<void> {
+    const result = await build({
+        stdin: {
+            contents:
+                'import plugins from "~plugins";\n' +
+                "export default plugins.map(p => ({ name: p.name, description: p.description, authors: p.authors, required: p.required }));",
+            resolveDir: ROOT,
+            loader: "ts",
+        },
+        bundle: true,
+        platform: "node",
+        format: "esm",
+        target: "es2022",
+        write: false,
+        logLevel: "warning",
+        plugins: [pluginIndexPlugin()],
+        alias: API_ALIAS,
+    });
+    const code = result.outputFiles[0]?.text ?? "";
+    const mod = (await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`)) as {
+        default: unknown[];
+    };
+    const file = join(ROOT, "dist", "runtime", "plugins.json");
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(mod.default, null, 4) + "\n");
 }
 
 export function copyAssets(target: BuildTarget): void {
@@ -179,6 +269,8 @@ export async function buildAll(mode: BuildMode): Promise<BuildManifest> {
         copyAssets(target);
         log.info(`Bundled ${target.name}${result.warnings.length ? ` with ${result.warnings.length} warning(s)` : ""}`);
     }
+    await writePluginCatalog();
+    log.info("Wrote the plugin catalog");
 
     const manifest = writeManifest(mode);
     log.info(

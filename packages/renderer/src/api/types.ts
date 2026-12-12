@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The plugin author's types. They follow the specification's public API (section 8); additions are
+// marked. Setting values and patch helpers are inferred from each plugin's own definitions.
+
+import type { ComponentType, ReactElement } from "react";
+
+export enum OptionType {
+    STRING,
+    NUMBER,
+    BIGINT,
+    BOOLEAN,
+    SELECT,
+    SLIDER,
+    COMPONENT,
+    CUSTOM,
+}
+
+export type SettingValue = string | number | bigint | boolean;
+
+export interface SelectOption<T extends string | number = string> {
+    label: string;
+    value: T;
+    default?: boolean;
+}
+
+export interface SettingDefinition<T extends SettingValue = SettingValue> {
+    type: OptionType;
+    description: string;
+    placeholder?: string;
+    default?: T;
+    /** SELECT only. Values must match T. */
+    options?: SelectOption<Extract<T, string | number>>[];
+    /** [min, max, step] — SLIDER only. */
+    range?: [number, number, number];
+    /** Component factory — COMPONENT only. */
+    component?: ComponentType;
+    // Method syntax on purpose: a CUSTOM option's own value type must fit the SettingValue schema.
+    /** Raw string -> typed value. CUSTOM only. */
+    toValue?(raw: string): T;
+    /** Typed value -> raw string. CUSTOM only. */
+    fromValue?(value: T): string;
+}
+
+export type SettingsSchema = Record<string, SettingDefinition<SettingValue>>;
+
+/** Resolves a schema to the runtime shape of its values. */
+export type SettingsOf<S extends SettingsSchema> = {
+    [K in keyof S]: S[K] extends SettingDefinition<infer T> ? T : never;
+};
+
+export type PatchFn<TThis = unknown, TArgs extends unknown[] = unknown[]> = (this: TThis, ...args: TArgs) => unknown;
+
+export interface PatchReplacement<TThis = unknown, TArgs extends unknown[] = unknown[]> {
+    /** Text or pattern in the module's source. In a RegExp, `\i` matches any identifier. */
+    match: string | RegExp;
+    /**
+     * The replacement, as for String.prototype.replace (`$&`, `$1`, ...). `$self` is replaced with
+     * a reference to the plugin object, so patched Discord code can call the plugin's methods.
+     */
+    replace: string | PatchFn<TThis, TArgs>;
+    /** Evaluated once at start-up; when it returns false the replacement is skipped. */
+    predicate?: () => boolean;
+    /** Apply in every module that contains `find`, not only the first. */
+    all?: boolean;
+}
+
+export interface PatchDefinition<TThis = unknown, TArgs extends unknown[] = unknown[]> {
+    /**
+     * Text that identifies the target module: a string that occurs in the source of that webpack
+     * module (see ASSUMPTIONS.md for why this is a source search, not a property path).
+     */
+    find: string;
+    replacement: PatchReplacement<TThis, TArgs>;
+}
+
+/** Called with a context menu's children (mutable) and the arguments Discord rendered it with. */
+export type ContextMenuPatchCallback = (children: (ReactElement | null)[], ...args: unknown[]) => void;
+
+export interface PluginDefinition<S extends SettingsSchema = SettingsSchema> {
+    name: string;
+    description: string;
+    authors: string[];
+    dependencies: string[];
+    required: boolean;
+    settings?: S;
+    patches?: PatchDefinition[];
+    flux?: Record<string, (...args: unknown[]) => void>;
+    /** Addition: context-menu patches by navId, added on start and removed on stop. */
+    contextMenus?: Record<string, ContextMenuPatchCallback>;
+    /** Addition: whether a new user has this plugin on. Default false; required plugins are always on. */
+    enabledByDefault?: boolean;
+    start(): void | Promise<void>;
+    stop(): void | Promise<void>;
+}

@@ -24,7 +24,7 @@ Each level means the check was actually performed, not that it should pass.
 | 1     | Monorepo foundation         | Complete    | see git log |
 | 2     | Desktop injector            | Complete    | see git log |
 | 3     | Main-process integration    | Complete    | see git log |
-| 4     | Renderer core               | Not started |             |
+| 4     | Renderer core               | Complete    | see git log |
 | 5     | Settings UI                 | Not started |             |
 | 6     | Initial Tier 2 plugins      | Not started |             |
 | 7     | Remaining Tier 2 and Tier 3 | Not started |             |
@@ -34,9 +34,9 @@ Each level means the check was actually performed, not that it should pass.
 
 ## Resume point
 
-Phase 3 is complete, with the open items below. Next: **Phase 4 — Renderer core** (`packages/renderer`): the
-`renderer.js` bundle that the preload already runs in Discord's page, the module finder and patcher, plugin manager,
-error isolation and runtime compatibility checks in the page.
+Phase 4 is complete, with the open items below. Next: **Phase 5 — Settings UI**: the in-Discord settings pages
+(plugin list and toggles, per-plugin settings for every option type, QuickCSS editor), plus the API pieces that need
+Discord's UI components (`openSettings`, `Forms`, `Margins`, `Button`, `Switch`, `TextInput`).
 
 ## Unfinished work
 
@@ -62,6 +62,21 @@ Items that belong to the current or a finished phase and are not done. Later-pha
       during the phase.
     - `matches` URL filters for `registerPreloadScript` are not used, since Electron 44 may not support them. The
       preload checks the origin itself instead.
+- Phase 4:
+    - **Nothing in the renderer has run inside Discord yet** (same PTB blocker as Phase 3). Everything is tested
+      against a simulated webpack runtime, including the built `renderer.js` end to end. The Discord-specific facts
+      (the webpack hook's `p = "/assets/"` check, the common-module filters, and the ContextMenuAPI and BadgeAPI patch
+      targets) are learned from Vencord's current code and are **unverified against Discord's real bundle**. Each is
+      marked `FRAGILE`. They can be checked once PTB reaches its main window, or against Discord's public web bundle if
+      the owner allows downloading it.
+    - Plugin badge images: Discord's badge renderer must be patched to show `iconSrc` (Vencord patches the profile
+      badge component for this). Without that patch, added badges appear in the list but may render without an image.
+      The render patch needs the real bundle to write safely, so it waits for the live check.
+    - Development hot reload is not implemented. Plugins can be reloaded (stop + start) at run time, but changed
+      plugin code needs a rebuild and a Discord restart. Planned with the dev tooling in Phase 10.
+    - `openSettings`, `Forms`, `Margins`, `Button`, `Switch` and `TextInput` from the spec's API list are Phase 5 (they
+      are Discord UI components and the settings UI).
+    - User plugins import the API as `@vantacord/renderer` (a build alias). No user plugin exists yet to try it.
 
 ## Phase 1 components
 
@@ -134,22 +149,43 @@ folder. Stable was not touched (its `app.asar` timestamp was checked before and 
 | Loader format 2 (`injector/loader.ts`)    | ✓           | ✓     | ✓           | ✓                  | ✓                       | Never starts Discord twice                                                      |
 | Runtime build (`dist/runtime/`)           | ✓           | ✓     | n/a         | ✓                  | ✓                       | `boot.test.ts` runs the built bundle through the real loader in Electron's Node |
 
+## Phase 4 components
+
+No live run (see unfinished work). "Integration tested" means `runtime.test.ts`: the built `dist/runtime/renderer.js`
+runs in a simulated page with a fake bridge, adopts a simulated webpack runtime, finds React and Flux, starts both
+built-in plugins, and its BadgeAPI source patch changes a simulated profile module.
+
+| Component                                    | Implemented | Built | Unit tested | Integration tested | Verified | Notes                                            |
+| -------------------------------------------- | ----------- | ----- | ----------- | ------------------ | -------- | ------------------------------------------------ |
+| Webpack hook and module finder               | ✓           | ✓     | ✓           | ✓                  | –        | Simulated runtime; FRAGILE                       |
+| Common modules (React, Flux, ...)            | ✓           | ✓     | n/a         | ✓                  | –        | Filters unverified on the real bundle            |
+| Source patches (find/match/replace, `$self`) | ✓           | ✓     | ✓           | ✓                  | –        | Bad patches skipped one by one                   |
+| Runtime patches (`PatchHelper`)              | ✓           | ✓     | ✓           | n/a                | –        | before/instead/after, `$self`/`$args`, named     |
+| Settings store (schemas, migrations, saving) | ✓           | ✓     | ✓           | ✓                  | –        | All 8 option types                               |
+| Plugin manager                               | ✓           | ✓     | ✓           | ✓                  | –        | Dependencies, isolation, reload                  |
+| Toasts                                       | ✓           | ✓     | ✓ (DOM)     | n/a                | –        | Own DOM, `role="status"`                         |
+| QuickCSS                                     | ✓           | ✓     | ✓ (DOM)     | n/a                | –        | Constructed stylesheet                           |
+| Context-menu API and ContextMenuAPI plugin   | ✓           | ✓     | ✓           | n/a                | –        | Patch regexes tested on synthetic code only      |
+| Badge API and BadgeAPI plugin                | ✓           | ✓     | ✓           | ✓                  | –        | Image render patch missing (see unfinished work) |
+| Page compatibility check (`compat.ts`)       | ✓           | ✓     | n/a         | ✓                  | –        | eval, bridge, constructed stylesheets            |
+| Renderer build and `plugins.json` catalog    | ✓           | ✓     | n/a         | ✓                  | –        | Injector lists the catalog                       |
+
 ## Tier 1 — Core framework
 
-| Item                   | Researched | Implemented | Built | Unit tested | Integration tested | Verified | Notes |
-| ---------------------- | ---------- | ----------- | ----- | ----------- | ------------------ | -------- | ----- |
-| Settings UI            | –          | –           | –     | –           | –                  | –        |       |
-| Plugin manager         | –          | –           | –     | –           | –                  | –        |       |
-| Per-plugin toggles     | –          | –           | –     | –           | –                  | –        |       |
-| QuickCSS               | –          | –           | –     | –           | –                  | –        |       |
-| Module finder          | –          | –           | –     | –           | –                  | –        |       |
-| Patcher                | –          | –           | –     | –           | –                  | –        |       |
-| Dependency resolver    | –          | –           | –     | –           | –                  | –        |       |
-| Error isolation        | –          | –           | –     | –           | –                  | –        |       |
-| Toast system           | –          | –           | –     | –           | –                  | –        |       |
-| Context-menu API       | –          | –           | –     | –           | –                  | –        |       |
-| Profile badge API      | –          | –           | –     | –           | –                  | –        |       |
-| Development hot reload | –          | –           | –     | –           | –                  | –        |       |
+| Item                   | Researched | Implemented | Built | Unit tested | Integration tested | Verified | Notes                          |
+| ---------------------- | ---------- | ----------- | ----- | ----------- | ------------------ | -------- | ------------------------------ |
+| Settings UI            | –          | –           | –     | –           | –                  | –        |                                |
+| Plugin manager         | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                |
+| Per-plugin toggles     | ✓          | ✓           | ✓     | ✓           | –                  | –        | API only; UI is Phase 5        |
+| QuickCSS               | ✓          | ✓           | ✓     | ✓           | –                  | –        | Editor is Phase 5              |
+| Module finder          | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                |
+| Patcher                | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                |
+| Dependency resolver    | ✓          | ✓           | ✓     | ✓           | –                  | –        |                                |
+| Error isolation        | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                |
+| Toast system           | ✓          | ✓           | ✓     | ✓           | –                  | –        |                                |
+| Context-menu API       | ✓          | ✓           | ✓     | ✓           | –                  | –        |                                |
+| Profile badge API      | ✓          | ✓           | ✓     | ✓           | ✓                  | –        | Image render patch pending     |
+| Development hot reload | ✓          | –           | –     | –           | –                  | –        | Deferred (see unfinished work) |
 
 ## Tier 2 — Messaging and content
 

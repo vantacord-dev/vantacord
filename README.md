@@ -3,8 +3,9 @@
 Vantacord is an open-source modification framework for the official Discord desktop client, written in TypeScript. It
 patches the client you already have; it is not a separate Discord client.
 
-> **Status: Phase 1 of 10 (monorepo foundation).** Nothing installs into Discord yet. See [PROGRESS.md](PROGRESS.md)
-> for exactly what is implemented, built, tested and verified.
+> **Status: Phase 4 of 10 (renderer core).** Installs into Discord and deploys a plugin framework into its page, but there is no
+> settings UI yet and nothing in the page has been verified inside a real Discord window. See
+> [PROGRESS.md](PROGRESS.md) for exactly what is implemented, built, tested and verified.
 
 ## Why Vantacord exists
 
@@ -67,6 +68,7 @@ packages/
   injector/    Installs Vantacord into Discord: Electron window, headless CLI, backups and repair
   patcher/     Runs in Discord's main process: start-up, preload registration, IPC, settings, update re-patch
   preload/     Runs before Discord's page: exposes window.VantacordNative and starts the renderer bundle
+  renderer/    Runs in Discord's page: module finder, patcher, plugin manager, settings, toasts, QuickCSS, plugin API
 scripts/
   build.ts     Build pipeline (tsc for declarations, esbuild for bundles, hashed manifest)
   dev.ts       Watch mode
@@ -75,8 +77,11 @@ scripts/
 userplugins/   Your own plugins (untracked by git; treated as untrusted code)
 ```
 
-`pnpm build` writes the runtime (`patcher.js`, `preload.js`) to `dist/runtime/`, which the injector deploys. The
-renderer, web and supervisor packages are added in later phases.
+`pnpm build` writes the runtime (`patcher.js`, `preload.js`, `renderer.js` and the `plugins.json` catalog) to
+`dist/runtime/`, which the injector deploys. The web and supervisor packages are added in later phases.
+
+Plugins live in `packages/renderer/src/plugins/<Name>/index.ts` (built in) or `userplugins/<Name>/index.ts` (yours),
+export a `definePlugin({...})` as default, and import the API from `@vantacord/renderer`.
 
 ## Installing into Discord
 

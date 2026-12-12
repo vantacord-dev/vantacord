@@ -5,6 +5,7 @@
         { "path": "packages/injector" },
         { "path": "packages/injector/tsconfig.ui.json" },
         { "path": "packages/patcher" },
-        { "path": "packages/preload" }
+        { "path": "packages/preload" },
+        { "path": "packages/renderer" }
     ]
 }
