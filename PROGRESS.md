@@ -26,7 +26,7 @@ Each level means the check was actually performed, not that it should pass.
 | 3     | Main-process integration    | Complete    | see git log |
 | 4     | Renderer core               | Complete    | see git log |
 | 5     | Settings UI                 | Complete    | see git log |
-| 6     | Initial Tier 2 plugins      | Not started |             |
+| 6     | Initial Tier 2 plugins      | Complete    | see git log |
 | 7     | Remaining Tier 2 and Tier 3 | Not started |             |
 | 8     | Advanced features (Tier 4)  | Not started |             |
 | 9     | Web build                   | Not started |             |
@@ -34,8 +34,9 @@ Each level means the check was actually performed, not that it should pass.
 
 ## Resume point
 
-Phase 5 is complete, with the open items below. Next: **Phase 6 — Initial plugin catalog**: the first Tier 2
-messaging and content plugins, each verified on its own before the next.
+Phase 6 is complete, with the open items below. Next: **Phase 7 — Remaining Tier 2 and Tier 3**: MessageLogger,
+PreviewMessage, FullSearchContext, SendTimestamps, MessageLatency, Translate and the other Tier 2 plugins, then Tier 3,
+ported from Vencord or Equicord where they exist.
 
 ## Unfinished work
 
@@ -83,6 +84,14 @@ Items that belong to the current or a finished phase and are not done. Later-pha
     - The spec lists `components/Toast.tsx`; toasts stay plain DOM (Phase 4 decision), so there is no React toast
       component.
     - The QuickCSS editor is a plain text area (no syntax highlighting or live preview while typing; saving applies).
+- Phase 6:
+    - Plugins are ported from Vencord/Equicord (owner's decision 14). **None has run inside Discord** (PTB blocker).
+    - Checked against Discord's web code: both Unindent patches and the RevealAllSpoilers patch apply and the patched
+      modules still parse; every store and module the plugins look up exists. **Not checkable** without the chunks
+      Discord loads on demand (not downloaded): the three MessageEventsAPI patches, NoReplyMention, NormalizeMessageLinks,
+      RevealAllSpoilers' CSS classes, and the message and expression-picker context menus.
+    - SearchReply, EmoteCloner and TeX have no Vencord or Equicord version to port; they will be written for Phase 7.
+    - NoReplyMention's lists are single-line text fields (Vantacord has no multi-line setting yet).
 
 ## Phase 1 components
 
@@ -226,23 +235,23 @@ built-in plugins, and its BadgeAPI source patch changes a simulated profile modu
 
 ## Tier 2 — Messaging and content
 
-| Plugin                | Researched | Implemented | Built | Unit tested | Integration tested | Verified | Notes                                            |
-| --------------------- | ---------- | ----------- | ----- | ----------- | ------------------ | -------- | ------------------------------------------------ |
-| MessageLogger         | –          | –           | –     | –           | –                  | –        | Local only; retention and clear-history required |
-| PreviewMessage        | –          | –           | –     | –           | –                  | –        |                                                  |
-| FullSearchContext     | –          | –           | –     | –           | –                  | –        |                                                  |
-| SearchReply           | –          | –           | –     | –           | –                  | –        |                                                  |
-| CopyEmojiMarkdown     | –          | –           | –     | –           | –                  | –        |                                                  |
-| EmoteCloner           | –          | –           | –     | –           | –                  | –        |                                                  |
-| UnsuppressEmbeds      | –          | –           | –     | –           | –                  | –        |                                                  |
-| RevealAllSpoilers     | –          | –           | –     | –           | –                  | –        |                                                  |
-| NoReplyMention        | –          | –           | –     | –           | –                  | –        |                                                  |
-| NormalizeMessageLinks | –          | –           | –     | –           | –                  | –        |                                                  |
-| SendTimestamps        | –          | –           | –     | –           | –                  | –        |                                                  |
-| MessageLatency        | –          | –           | –     | –           | –                  | –        |                                                  |
-| Unindent              | –          | –           | –     | –           | –                  | –        |                                                  |
-| TeX                   | –          | –           | –     | –           | –                  | –        |                                                  |
-| Translate             | –          | –           | –     | –           | –                  | –        | Google (unofficial) and DeepL                    |
+| Plugin                | Researched | Implemented | Built | Unit tested | Integration tested | Verified | Notes                                             |
+| --------------------- | ---------- | ----------- | ----- | ----------- | ------------------ | -------- | ------------------------------------------------- |
+| MessageLogger         | –          | –           | –     | –           | –                  | –        | Local only; retention and clear-history required  |
+| PreviewMessage        | –          | –           | –     | –           | –                  | –        |                                                   |
+| FullSearchContext     | –          | –           | –     | –           | –                  | –        |                                                   |
+| SearchReply           | –          | –           | –     | –           | –                  | –        |                                                   |
+| CopyEmojiMarkdown     | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Context menu not checked            |
+| EmoteCloner           | –          | –           | –     | –           | –                  | –        |                                                   |
+| UnsuppressEmbeds      | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Context menu not checked            |
+| RevealAllSpoilers     | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Patch checked; CSS classes not      |
+| NoReplyMention        | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Patch target not checked            |
+| NormalizeMessageLinks | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Patch target not checked            |
+| SendTimestamps        | –          | –           | –     | –           | –                  | –        |                                                   |
+| MessageLatency        | –          | –           | –     | –           | –                  | –        |                                                   |
+| Unindent              | ✓          | ✓           | ✓     | ✓           | –                  | –        | Vencord port; Both patches checked; send hook not |
+| TeX                   | –          | –           | –     | –           | –                  | –        |                                                   |
+| Translate             | –          | –           | –     | –           | –                  | –        | Google (unofficial) and DeepL                     |
 
 ## Tier 3 — Interface and quality of life
 

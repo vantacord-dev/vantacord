@@ -5,6 +5,8 @@
 
 import type { ComponentType, ReactElement } from "react";
 
+import type { MessageClickListener, MessageEditListener, MessageSendListener } from "../core/messageEvents";
+
 export enum OptionType {
     STRING,
     NUMBER,
@@ -71,6 +73,9 @@ export type ValueOf<D> = D extends { type: OptionType.BOOLEAN }
 
 export type PatchFn<TThis = unknown, TArgs extends unknown[] = unknown[]> = (this: TThis, ...args: TArgs) => unknown;
 
+/** A String.replace callback: the whole match, then each capture group. */
+export type ReplaceFn = (match: string, ...groups: string[]) => string;
+
 export interface PatchReplacement<TThis = unknown, TArgs extends unknown[] = unknown[]> {
     /** Text or pattern in the module's source. In a RegExp, `\i` matches any identifier. */
     match: string | RegExp;
@@ -78,7 +83,7 @@ export interface PatchReplacement<TThis = unknown, TArgs extends unknown[] = unk
      * The replacement, as for String.prototype.replace (`$&`, `$1`, ...). `$self` is replaced with
      * a reference to the plugin object, so patched Discord code can call the plugin's methods.
      */
-    replace: string | PatchFn<TThis, TArgs>;
+    replace: string | ReplaceFn | PatchFn<TThis, TArgs>;
     /** Evaluated once at start-up; when it returns false the replacement is skipped. */
     predicate?: () => boolean;
     /** Apply in every module that contains `find`, not only the first. */
@@ -110,6 +115,12 @@ export interface PluginDefinition<S extends SettingsSchema = SettingsSchema> {
     contextMenus?: Record<string, ContextMenuPatchCallback>;
     /** Addition: whether a new user has this plugin on. Default false; required plugins are always on. */
     enabledByDefault?: boolean;
+    /** Addition: runs before a message is sent; may change it, or return `{ cancel: true }`. Needs MessageEventsAPI. */
+    onBeforeMessageSend?: MessageSendListener;
+    /** Addition: runs before an edited message is saved; like onBeforeMessageSend. Needs MessageEventsAPI. */
+    onBeforeMessageEdit?: MessageEditListener;
+    /** Addition: runs when a message is clicked. Needs MessageEventsAPI. */
+    onMessageClick?: MessageClickListener;
     start(): void | Promise<void>;
     stop(): void | Promise<void>;
 }

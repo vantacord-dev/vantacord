@@ -6,6 +6,7 @@
 
 import type { PatchDefinition, PatchReplacement } from "../../api/types";
 import { logger } from "../logger";
+import { expandIntl } from "./intl";
 
 const log = logger.child("Patches");
 
@@ -16,10 +17,10 @@ export function pluginReference(plugin: string): string {
 
 const IDENTIFIER = "(?:[A-Za-z_$][\\w$]*)";
 
-/** Replaces each unescaped `\i` in a pattern with an identifier pattern. */
+/** Expands `#{intl::KEY}` (see ./intl) and replaces each unescaped `\i` in a pattern with an identifier pattern. */
 export function canonicalizeMatch(match: string | RegExp): string | RegExp {
-    if (typeof match === "string") return match;
-    const source = match.source.replace(/(\\*)\\i/g, (whole, slashes: string) =>
+    if (typeof match === "string") return expandIntl(match, false);
+    const source = expandIntl(match.source, true).replace(/(\\*)\\i/g, (whole, slashes: string) =>
         slashes.length % 2 === 0 ? `${slashes}${IDENTIFIER}` : whole,
     );
     return new RegExp(source, match.flags);
@@ -57,10 +58,11 @@ export function addSourcePatches(plugin: string, patches: readonly PatchDefiniti
             log.error(`Patch predicate of ${plugin} threw; skipping the patch`, error);
             continue;
         }
-        const status: PatchStatus = { plugin, find: patch.find, match: String(replacement.match), applied: [] };
+        const find = expandIntl(patch.find, false);
+        const status: PatchStatus = { plugin, find, match: String(replacement.match), applied: [] };
         registered.push({
             plugin,
-            find: patch.find,
+            find,
             match: canonicalizeMatch(replacement.match),
             replace: replacement.replace,
             all: replacement.all === true,

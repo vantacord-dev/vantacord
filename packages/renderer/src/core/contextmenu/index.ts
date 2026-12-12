@@ -43,7 +43,7 @@ export function addGlobalContextMenuPatch(patch: GlobalContextMenuPatchCallback)
     return () => void global.delete(patch);
 }
 
-type MenuChild = ReactElement<{ id?: string; children?: unknown }> | MenuChild[] | null | undefined;
+export type MenuChild = ReactElement | MenuChild[] | null | undefined;
 
 /**
  * Finds the array that contains the item with the given id (searching groups recursively), so a
@@ -58,8 +58,9 @@ export function findGroupChildrenByChildId(id: string | string[], children: Menu
             if (found) return found;
             continue;
         }
-        if (ids.includes(child.props?.id as string)) return children;
-        const nested = child.props?.children;
+        const props = child.props as { id?: string; children?: unknown } | undefined;
+        if (ids.includes(props?.id as string)) return children;
+        const nested = props?.children;
         if (nested != null) {
             const list = Array.isArray(nested) ? (nested as MenuChild[]) : [nested as MenuChild];
             const found = findGroupChildrenByChildId(ids, list);

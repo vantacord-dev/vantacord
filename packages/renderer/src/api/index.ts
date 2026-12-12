@@ -20,6 +20,7 @@ import {
 } from "../core/webpack";
 
 export * from "./types";
+export * from "./discord";
 export { definePlugin, definePluginSettings, getSettings, makeRange, useSettings } from "./plugin";
 export { copyToClipboard, debounce, openExternal, sleep } from "./utils";
 export { PatchHelper } from "../core/patcher";
@@ -38,6 +39,9 @@ export { pluginLogger } from "../core/plugins";
 export { openSettings } from "../core/ui";
 export type { SettingsTab } from "../core/ui";
 export { React } from "../core/ui/react";
+export { CopyIcon, ImageInvisible, ImageVisible } from "../components/icons";
+export type { IconProps } from "../components/icons";
+export type { MessageObject, SendMessageOptions } from "../core/messageEvents";
 export { Button, ErrorBoundary, Forms, Margins, Select, Slider, Switch, TextArea, TextInput } from "../components/ui";
 export { lazyWebpack };
 export { Common };

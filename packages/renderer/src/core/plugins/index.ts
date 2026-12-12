@@ -9,6 +9,7 @@ import type { Logger } from "@vantacord/shared";
 
 import type { PluginDefinition, SettingsSchema } from "../../api/types";
 import { addContextMenuPatch } from "../contextmenu";
+import { addMessageClickListener, addMessagePreEditListener, addMessagePreSendListener } from "../messageEvents";
 import { logger } from "../logger";
 import { PatchHelper } from "../patcher";
 import { addSourcePatches } from "../patcher/source";
@@ -62,6 +63,12 @@ export function validatePlugin(def: unknown): string[] {
         if (!value || typeof value !== "object" || !Object.values(value).every(v => typeof v === "function"))
             problems.push(`${field} must map names to functions`);
     }
+    const hooks = (["onBeforeMessageSend", "onBeforeMessageEdit", "onMessageClick"] as const).filter(
+        h => p[h] !== undefined,
+    );
+    for (const hook of hooks) if (typeof p[hook] !== "function") problems.push(`${hook} must be a function`);
+    if (hooks.length && Array.isArray(p.dependencies) && !p.dependencies.includes("MessageEventsAPI"))
+        problems.push(`${hooks.join(", ")} need the MessageEventsAPI dependency`);
     return problems;
 }
 
@@ -282,6 +289,9 @@ export class PluginManager {
         }
         for (const [navId, patch] of Object.entries(def.contextMenus ?? {}))
             entry.cleanup.push(addContextMenuPatch(navId, patch));
+        if (def.onBeforeMessageSend) entry.cleanup.push(addMessagePreSendListener(def.onBeforeMessageSend.bind(def)));
+        if (def.onBeforeMessageEdit) entry.cleanup.push(addMessagePreEditListener(def.onBeforeMessageEdit.bind(def)));
+        if (def.onMessageClick) entry.cleanup.push(addMessageClickListener(def.onMessageClick.bind(def)));
         entry.cleanup.push(() => PatchHelper.for(def.name).unpatchAll());
     }
 

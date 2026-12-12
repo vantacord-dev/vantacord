@@ -23,7 +23,7 @@ const RENDERER = join(import.meta.dirname, "..", "..", "..", "dist", "runtime", 
 interface Global {
     Vantacord?: {
         version: string;
-        manager: { status(): { name: string; started: boolean; error?: string }[] };
+        manager: { status(): { name: string; enabled: boolean; started: boolean; error?: string }[] };
         api: { addProfileBadge(b: object): () => void; showToast(m: string): unknown };
     };
 }
@@ -69,7 +69,9 @@ describe("built renderer bundle", () => {
             wreq("react");
             wreq("reactDomClient");
             wreq("flux");
-            await vi.waitFor(() => expect(g.Vantacord?.manager.status().every(p => p.started)).toBe(true));
+            await vi.waitFor(() =>
+                expect(g.Vantacord?.manager.status().every(p => p.started === p.enabled)).toBe(true),
+            );
         });
         // The bundle's own JSX rendered the toolbar with the page's React.
         await vi.waitFor(() => expect(document.querySelector("#vantacord-ui [role=toolbar]")).not.toBeNull());

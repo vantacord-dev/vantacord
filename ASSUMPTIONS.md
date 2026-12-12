@@ -5,21 +5,22 @@ are never deleted; superseded entries are marked as such.
 
 ## Decisions made by the project owner (2026-12-12)
 
-| #   | Topic             | Decision                                                                                                                                                                                                  |
-| --- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | License           | GPL-3.0-or-later. Code from other projects is reused only when its license permits it, with its copyright notice and attribution kept, and listed under "Third-party code" below.                         |
-| 2   | Reference code    | Vencord and Equicord are cloned for research into `../vantacord-refs/` (outside this repository, never committed). Nightcord: see "Nightcord" below.                                                      |
-| 3   | Test target       | Discord PTB. Discord Stable is never patched (it currently runs Vencord).                                                                                                                                 |
-| 4   | Discord internals | Discord's internal modules may be inspected through DevTools in the PTB test client. The owner logs in; tokens and credentials are never accessed or extracted.                                           |
-| 5   | pnpm              | Pinned in `packageManager` and run through Corepack.                                                                                                                                                      |
-| 6   | Git               | Local repository with one commit per phase. Nothing is pushed without the owner's permission.                                                                                                             |
-| 7   | Delivery          | Real files on disk, built and tested; results reported honestly.                                                                                                                                          |
-| 8   | Outside services  | ReviewDB and Decor server addresses are configurable; public community servers may reject clients other than Vencord. Translate supports Google's unofficial endpoint and DeepL with a user-provided key. |
-| 9   | AIAssistant       | OpenAI-compatible APIs and Anthropic's API directly; provider, model and endpoint are configurable; no API key is ever hardcoded.                                                                         |
-| 10  | GhostClient       | Starts with one account per installed Discord channel (Stable, PTB, Canary). More profiles only after they are tested against the current Discord version.                                                |
-| 11  | Web build         | Chrome Manifest V3 and Firefox extensions. No userscript in the initial release.                                                                                                                          |
-| 12  | Release signing   | No code-signing certificates. Releases are unsigned and the README explains the resulting warnings. Update manifests are still signed with a project key (see Security rules).                            |
-| 13  | Pacing            | Work stops after each phase for review.                                                                                                                                                                   |
+| #   | Topic             | Decision                                                                                                                                                                                                                                                     |
+| --- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | License           | GPL-3.0-or-later. Code from other projects is reused only when its license permits it, with its copyright notice and attribution kept, and listed under "Third-party code" below.                                                                            |
+| 2   | Reference code    | Vencord and Equicord are cloned for research into `../vantacord-refs/` (outside this repository, never committed). Nightcord: see "Nightcord" below.                                                                                                         |
+| 3   | Test target       | Discord PTB. Discord Stable is never patched (it currently runs Vencord).                                                                                                                                                                                    |
+| 4   | Discord internals | Discord's internal modules may be inspected through DevTools in the PTB test client. The owner logs in; tokens and credentials are never accessed or extracted.                                                                                              |
+| 5   | pnpm              | Pinned in `packageManager` and run through Corepack.                                                                                                                                                                                                         |
+| 6   | Git               | Local repository with one commit per phase. Nothing is pushed without the owner's permission.                                                                                                                                                                |
+| 7   | Delivery          | Real files on disk, built and tested; results reported honestly.                                                                                                                                                                                             |
+| 8   | Outside services  | ReviewDB and Decor server addresses are configurable; public community servers may reject clients other than Vencord. Translate supports Google's unofficial endpoint and DeepL with a user-provided key.                                                    |
+| 9   | AIAssistant       | OpenAI-compatible APIs and Anthropic's API directly; provider, model and endpoint are configurable; no API key is ever hardcoded.                                                                                                                            |
+| 10  | GhostClient       | Starts with one account per installed Discord channel (Stable, PTB, Canary). More profiles only after they are tested against the current Discord version.                                                                                                   |
+| 11  | Web build         | Chrome Manifest V3 and Firefox extensions. No userscript in the initial release.                                                                                                                                                                             |
+| 12  | Release signing   | No code-signing certificates. Releases are unsigned and the README explains the resulting warnings. Update manifests are still signed with a project key (see Security rules).                                                                               |
+| 13  | Pacing            | Work stops after each phase for review.                                                                                                                                                                                                                      |
+| 14  | Plugin sources    | From Phase 6, plugins are ported from Vencord (and from Equicord where Vencord has none) rather than rewritten. Both are GPL-3.0-or-later; each copied file keeps its copyright notice and is listed under "Third-party code". Nightcord code is never used. |
 
 ## Security rules
 
@@ -238,7 +239,7 @@ description of features, never as a source of code.
 
 ## Third-party code
 
-No source code is copied. For Phase 3, Vencord's main process (`src/main/patcher.ts`, `ipcMain.ts`, `settings.ts`,
+Up to Phase 5 no source code was copied. For Phase 3, Vencord's main process (`src/main/patcher.ts`, `ipcMain.ts`, `settings.ts`,
 `persistAfterDiscordUpdates.ts`, `csp/`) and preload were read for behavior. Vantacord's preload mechanism differs (see
 above); the update re-patch and the DevTools `appSettings` key follow the same idea, written independently. The
 injector's loader approach (`_app.asar` plus a loader that calls `app.setAppPath` and
@@ -248,5 +249,27 @@ after a build. For Phase 4, Vencord's `webpack/patchWebpack.ts`, `webpack/webpac
 `api/ContextMenu.ts`, `api/Badges.ts` and the `contextMenu` and `_api/badges` plugins (commit 7d6d15f,
 GPL-3.0-or-later) were read. Vantacord's code is written independently. Facts about Discord's code were taken from
 them: the `"/assets/"` public path, the common-module filters, and the `find` strings and regexes of the ContextMenuAPI
-and BadgeAPI patches. For Phase 5, Vencord's `plugins/_core/settings.tsx` (same commit and license) was read for the `.buildLayout().map` patch target, the `$Root` builder key and the shape of settings layout nodes; the UI is written independently. Every adapted file will be listed here with its source repository, path, commit, license and copyright
+and BadgeAPI patches. For Phase 5, Vencord's `plugins/_core/settings.tsx` (same commit and license) was read for the `.buildLayout().map` patch target, the `$Root` builder key and the shape of settings layout nodes; the UI is written independently. Every adapted file is listed here with its source repository, path, commit, license and copyright
 holder.
+
+### Copied and adapted files (Phase 6)
+
+All from Vencord (https://github.com/Vendicated/Vencord, commit 7d6d15f) unless noted, GPL-3.0-or-later, copyright
+Vendicated and contributors (year in each file's header). Each file's header names its source path and what changed;
+the common change is that imports point at Vantacord's API.
+
+| Vantacord file                                                 | Source                                                                                                      |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `packages/renderer/src/core/messageEvents/index.ts`            | `src/api/MessageEvents.ts`                                                                                  |
+| `packages/renderer/src/plugins/messageEventsApi/index.ts`      | `src/plugins/_api/messageEvents.ts`                                                                         |
+| `packages/renderer/src/api/discord.ts`                         | store names and filters from `src/webpack/common/`                                                          |
+| `packages/renderer/src/components/icons.tsx`                   | `src/components/Icons.tsx` (3 icons)                                                                        |
+| `packages/renderer/src/plugins/unindent/index.ts`              | `src/plugins/unindent/index.ts`                                                                             |
+| `packages/renderer/src/plugins/noReplyMention/index.ts`        | `src/plugins/noReplyMention/index.tsx`                                                                      |
+| `packages/renderer/src/plugins/unsuppressEmbeds/index.tsx`     | `src/plugins/unsuppressEmbeds/index.tsx`                                                                    |
+| `packages/renderer/src/plugins/revealAllSpoilers/index.ts`     | `src/plugins/revealAllSpoilers/index.ts`                                                                    |
+| `packages/renderer/src/plugins/copyEmojiMarkdown/index.tsx`    | `src/plugins/copyEmojiMarkdown/index.tsx`                                                                   |
+| `packages/renderer/src/plugins/normalizeMessageLinks/index.ts` | Equicord (https://github.com/Equicord/Equicord, commit 96c4bc8) `src/equicordplugins/normalizeMessageLinks` |
+
+`packages/renderer/src/core/patcher/intl.ts` is not copied: it computes Discord's translation-key hashes (xxHash64,
+written from the published algorithm) the way Discord's MIT-licensed discord-intl library does.
