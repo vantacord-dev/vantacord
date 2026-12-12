@@ -6,9 +6,13 @@ type Factory = (module: { exports: unknown }, exports: unknown, require: Webpack
 
 /**
  * A minimal webpack runtime in the shape Discord's has: `m` is assigned first (which the hook on
- * Function.prototype catches), then `c`, then the public path `p`.
+ * Function.prototype catches), then `c`, the chunk file names `u`, then the public path `p`.
  */
-export function makeRuntime(modules: Record<string, Factory>, publicPath = "/assets/"): WebpackRequire {
+export function makeRuntime(
+    modules: Record<string, Factory>,
+    publicPath = "/assets/",
+    chunkName: (id: unknown) => unknown = id => `${String(id)}.js`,
+): WebpackRequire {
     const cache: Record<string, { exports: unknown }> = {};
     const require = function (id: PropertyKey) {
         const key = String(id);
@@ -22,6 +26,7 @@ export function makeRuntime(modules: Record<string, Factory>, publicPath = "/ass
     } as WebpackRequire;
     require.m = modules as unknown as WebpackRequire["m"];
     require.c = cache;
+    require.u = chunkName;
     require.p = publicPath;
     return require;
 }

@@ -191,7 +191,7 @@ currently running` on start. An A/B run showed the same error on unmodified PTB,
   the public `ptb.discord.com/app` headers), so no CSP change is needed.
 - **Finding Discord's webpack.** A setter on `Function.prototype.m` catches each webpack runtime as it is set up. The
   one whose public path `p` is `"/assets/"` is Discord's; it is adopted and the hook removed. Factories are wrapped, and
-  later chunks are wrapped through a proxy on `m`.
+  later chunks are wrapped through a proxy on `m`. libdiscore's runtime also uses `/assets/` and loads first; it is skipped because its chunk-name function `u` returns one fixed file name (found by checking Discord's web bundle on 2026-12-12; Vencord skips it for the same reason).
 - **Plugin lifecycle.** Source patches of the plugins that will run are registered before Discord's modules load.
   Plugins start when React and the Flux dispatcher are found. Turning on or off a plugin that has source patches takes
   effect after a restart; other plugins start and stop at once. Flux handlers and context-menu patches declared in a

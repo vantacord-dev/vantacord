@@ -50,6 +50,14 @@ describe("webpack discovery", () => {
         expect(Object.getOwnPropertyDescriptor(Function.prototype, "m")).toBeUndefined();
     });
 
+    it("skips a runtime that maps every chunk to one file (libdiscore's) and adopts the next", () => {
+        const libdiscore = makeRuntime({}, "/assets/", () => "82c4e62d568909e1.js");
+        expect(getWebpackRequire()).toBeUndefined();
+        const discord = makeRuntime({});
+        expect(getWebpackRequire()).toBe(discord);
+        expect(libdiscore.p).toBe("/assets/");
+    });
+
     it("finds modules by props, code, component code and store name, and memoizes hits", () => {
         function Card() {
             return "vantacord-card-marker";

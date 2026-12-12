@@ -63,15 +63,11 @@ Items that belong to the current or a finished phase and are not done. Later-pha
     - `matches` URL filters for `registerPreloadScript` are not used, since Electron 44 may not support them. The
       preload checks the origin itself instead.
 - Phase 4:
-    - **Nothing in the renderer has run inside Discord yet** (same PTB blocker as Phase 3). Everything is tested
-      against a simulated webpack runtime, including the built `renderer.js` end to end. The Discord-specific facts
-      (the webpack hook's `p = "/assets/"` check, the common-module filters, and the ContextMenuAPI and BadgeAPI patch
-      targets) are learned from Vencord's current code and are **unverified against Discord's real bundle**. Each is
-      marked `FRAGILE`. They can be checked once PTB reaches its main window, or against Discord's public web bundle if
-      the owner allows downloading it.
-    - Plugin badge images: Discord's badge renderer must be patched to show `iconSrc` (Vencord patches the profile
-      badge component for this). Without that patch, added badges appear in the list but may render without an image.
-      The render patch needs the real bundle to write safely, so it waits for the live check.
+    - **Nothing in the renderer has run inside Discord yet** (same PTB blocker as Phase 3). The patches were checked
+      against Discord's public web bundle instead (see "Checked against Discord's web bundle" below), and everything is
+      tested against a simulated webpack runtime, including the built `renderer.js` end to end. Still unchecked on real
+      code: the React, ReactDOM, Flux and ComponentDispatch filters (they match by exports, which needs the code to
+      run), and whether the desktop client's bundle matches the web one.
     - Development hot reload is not implemented. Plugins can be reloaded (stop + start) at run time, but changed
       plugin code needs a rebuild and a Discord restart. Planned with the dev tooling in Phase 10.
     - `openSettings`, `Forms`, `Margins`, `Button`, `Switch` and `TextInput` from the spec's API list are Phase 5 (they
@@ -151,24 +147,41 @@ folder. Stable was not touched (its `app.asar` timestamp was checked before and 
 
 ## Phase 4 components
 
+### Checked against Discord's web bundle (2026-12-12)
+
+With the owner's permission, `https://discord.com/app` and its 381 entry scripts (19 MB, main bundle
+`web.7313b47fcaa51471.js`) were downloaded to a scratch folder outside the repository. A checker parsed them with
+acorn (nothing was executed), extracted 12,050 module factories, and applied Vantacord's patches the way the patcher
+does:
+
+- ContextMenuAPI `navId:` patch: 32 modules contain the find string, all 32 changed, all still parse.
+- ContextMenuAPI menu-component and item-naming patches: both hit the one menu module and still parse; all six item
+  types (item, separator, group, checkbox, radio, control) are named.
+- BadgeAPI patch: hits Discord's real `getBadges()` (user profile class) and still parses.
+- `path:["empty"]` (the Menu component filter) is in the menu component's own code.
+- Discord's badge renderer already uses `iconSrc` when a badge has one, so no render patch is needed.
+- **Bug found and fixed:** libdiscore's webpack runtime also uses the `/assets/` public path and loads before
+  Discord's. The hook would have adopted it and missed every Discord module. It now skips runtimes whose chunk-name
+  function returns one fixed file name (as libdiscore's does), with a test.
+
 No live run (see unfinished work). "Integration tested" means `runtime.test.ts`: the built `dist/runtime/renderer.js`
 runs in a simulated page with a fake bridge, adopts a simulated webpack runtime, finds React and Flux, starts both
 built-in plugins, and its BadgeAPI source patch changes a simulated profile module.
 
-| Component                                    | Implemented | Built | Unit tested | Integration tested | Verified | Notes                                            |
-| -------------------------------------------- | ----------- | ----- | ----------- | ------------------ | -------- | ------------------------------------------------ |
-| Webpack hook and module finder               | ✓           | ✓     | ✓           | ✓                  | –        | Simulated runtime; FRAGILE                       |
-| Common modules (React, Flux, ...)            | ✓           | ✓     | n/a         | ✓                  | –        | Filters unverified on the real bundle            |
-| Source patches (find/match/replace, `$self`) | ✓           | ✓     | ✓           | ✓                  | –        | Bad patches skipped one by one                   |
-| Runtime patches (`PatchHelper`)              | ✓           | ✓     | ✓           | n/a                | –        | before/instead/after, `$self`/`$args`, named     |
-| Settings store (schemas, migrations, saving) | ✓           | ✓     | ✓           | ✓                  | –        | All 8 option types                               |
-| Plugin manager                               | ✓           | ✓     | ✓           | ✓                  | –        | Dependencies, isolation, reload                  |
-| Toasts                                       | ✓           | ✓     | ✓ (DOM)     | n/a                | –        | Own DOM, `role="status"`                         |
-| QuickCSS                                     | ✓           | ✓     | ✓ (DOM)     | n/a                | –        | Constructed stylesheet                           |
-| Context-menu API and ContextMenuAPI plugin   | ✓           | ✓     | ✓           | n/a                | –        | Patch regexes tested on synthetic code only      |
-| Badge API and BadgeAPI plugin                | ✓           | ✓     | ✓           | ✓                  | –        | Image render patch missing (see unfinished work) |
-| Page compatibility check (`compat.ts`)       | ✓           | ✓     | n/a         | ✓                  | –        | eval, bridge, constructed stylesheets            |
-| Renderer build and `plugins.json` catalog    | ✓           | ✓     | n/a         | ✓                  | –        | Injector lists the catalog                       |
+| Component                                    | Implemented | Built | Unit tested | Integration tested | Verified | Notes                                             |
+| -------------------------------------------- | ----------- | ----- | ----------- | ------------------ | -------- | ------------------------------------------------- |
+| Webpack hook and module finder               | ✓           | ✓     | ✓           | ✓                  | –        | Runtime shape checked on the web bundle; FRAGILE  |
+| Common modules (React, Flux, ...)            | ✓           | ✓     | n/a         | ✓                  | –        | Menu filter checked on the web bundle; others not |
+| Source patches (find/match/replace, `$self`) | ✓           | ✓     | ✓           | ✓                  | –        | Bad patches skipped one by one                    |
+| Runtime patches (`PatchHelper`)              | ✓           | ✓     | ✓           | n/a                | –        | before/instead/after, `$self`/`$args`, named      |
+| Settings store (schemas, migrations, saving) | ✓           | ✓     | ✓           | ✓                  | –        | All 8 option types                                |
+| Plugin manager                               | ✓           | ✓     | ✓           | ✓                  | –        | Dependencies, isolation, reload                   |
+| Toasts                                       | ✓           | ✓     | ✓ (DOM)     | n/a                | –        | Own DOM, `role="status"`                          |
+| QuickCSS                                     | ✓           | ✓     | ✓ (DOM)     | n/a                | –        | Constructed stylesheet                            |
+| Context-menu API and ContextMenuAPI plugin   | ✓           | ✓     | ✓           | n/a                | –        | Patches apply to the real web bundle              |
+| Badge API and BadgeAPI plugin                | ✓           | ✓     | ✓           | ✓                  | –        | Patch applies to the real web bundle              |
+| Page compatibility check (`compat.ts`)       | ✓           | ✓     | n/a         | ✓                  | –        | eval, bridge, constructed stylesheets             |
+| Renderer build and `plugins.json` catalog    | ✓           | ✓     | n/a         | ✓                  | –        | Injector lists the catalog                        |
 
 ## Tier 1 — Core framework
 
@@ -184,7 +197,7 @@ built-in plugins, and its BadgeAPI source patch changes a simulated profile modu
 | Error isolation        | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                |
 | Toast system           | ✓          | ✓           | ✓     | ✓           | –                  | –        |                                |
 | Context-menu API       | ✓          | ✓           | ✓     | ✓           | –                  | –        |                                |
-| Profile badge API      | ✓          | ✓           | ✓     | ✓           | ✓                  | –        | Image render patch pending     |
+| Profile badge API      | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                |
 | Development hot reload | ✓          | –           | –     | –           | –                  | –        | Deferred (see unfinished work) |
 
 ## Tier 2 — Messaging and content

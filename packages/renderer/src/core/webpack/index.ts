@@ -22,6 +22,8 @@ export interface WebpackRequire {
     m: Record<PropertyKey, Factory>;
     c: Record<PropertyKey, WebpackModule | undefined>;
     p?: string;
+    /** Chunk id -> file name. */
+    u?: (chunkId: unknown) => unknown;
 }
 
 export type Filter = (value: unknown) => boolean;
@@ -29,6 +31,20 @@ export type ModuleCallback<T = unknown> = (value: T, moduleId: string) => void;
 
 /** Discord serves its bundle from here; other webpack instances on the page (libraries, extensions) do not. */
 export const DISCORD_BUNDLE_PATH = "/assets/";
+
+/**
+ * libdiscore's runtime also uses /assets/ and loads before Discord's, but it maps every chunk to one
+ * fixed file name (seen in Discord's web bundle, 2026-12-12). Discord's own maps ids to distinct files.
+ * FRAGILE.
+ */
+export function isDiscordRuntime(candidate: Pick<WebpackRequire, "c" | "u">): boolean {
+    if (typeof candidate.c !== "object" || typeof candidate.u !== "function") return false;
+    try {
+        return candidate.u(1) !== candidate.u(2);
+    } catch {
+        return false;
+    }
+}
 
 let wreq: WebpackRequire | undefined;
 const moduleListeners = new Set<(exports: unknown, id: string) => void>();
@@ -138,7 +154,7 @@ export function installWebpackHook(): () => void {
                         configurable: true,
                         enumerable: true,
                     });
-                    if (bundlePath !== DISCORD_BUNDLE_PATH || wreq || typeof this.c !== "object") return;
+                    if (bundlePath !== DISCORD_BUNDLE_PATH || wreq || !isDiscordRuntime(this)) return;
                     restore();
                     adoptWebpack(this);
                 },
