@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+release/
+*.tsbuildinfo
+.cache/
+
+# Test output
+coverage/
+
+# Logs
+*.log
+logs/
+
+# Local environment and secrets
+.env
+.env.*
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# User plugins are local and untrusted; only the placeholder is tracked
+userplugins/*
+!userplugins/.gitkeep

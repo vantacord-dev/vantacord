@@ -1,0 +1,6 @@
+packages:
+    - "packages/*"
+
+# esbuild's install script verifies its platform binary; no other dependency may run install scripts.
+allowBuilds:
+    esbuild: true

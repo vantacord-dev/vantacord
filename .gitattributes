@@ -1,0 +1,8 @@
+# Keep LF everywhere so Prettier's endOfLine check passes on every platform.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.icns binary
+*.woff2 binary
