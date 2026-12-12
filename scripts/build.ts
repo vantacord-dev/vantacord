@@ -27,7 +27,7 @@ export interface BuildTarget {
     assets?: { from: string; to: string }[];
 }
 
-/** Every bundle the repository produces. Later phases add the patcher, preload, renderer and web targets. */
+/** Every bundle the repository produces. Later phases add the renderer and web targets. */
 export const TARGETS: BuildTarget[] = [
     {
         name: "shared",
@@ -75,6 +75,25 @@ export const TARGETS: BuildTarget[] = [
         format: "iife",
         assets: [{ from: "src/ui/index.html", to: "dist/ui/index.html" }],
     },
+    // The runtime: what the injector deploys to <data>/dist and Discord's loader requires.
+    {
+        name: "patcher",
+        packageDir: "packages/patcher",
+        entryPoints: ["src/index.ts"],
+        outfile: "../../dist/runtime/patcher.js",
+        platform: "node",
+        format: "cjs",
+        external: ["electron", "original-fs"],
+    },
+    {
+        name: "preload",
+        packageDir: "packages/preload",
+        entryPoints: ["src/index.ts"],
+        outfile: "../../dist/runtime/preload.js",
+        platform: "node",
+        format: "cjs",
+        external: ["electron"],
+    },
 ];
 
 /** Package folders with build output, each once. */
@@ -120,8 +139,8 @@ export function copyAssets(target: BuildTarget): void {
 
 function hashOutputs(): BuildFile[] {
     const files: BuildFile[] = [];
-    for (const packageDir of PACKAGE_DIRS) {
-        for (const file of listFiles(join(ROOT, packageDir, "dist"), /\.tsbuildinfo$/)) {
+    for (const dir of [...PACKAGE_DIRS.map(p => join(ROOT, p, "dist")), join(ROOT, "dist", "runtime")]) {
+        for (const file of listFiles(dir, /\.tsbuildinfo$/)) {
             files.push({ path: toRepoPath(file), sha256: sha256(readFileSync(file)), size: statSync(file).size });
         }
     }

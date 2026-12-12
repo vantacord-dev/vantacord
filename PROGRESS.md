@@ -23,7 +23,7 @@ Each level means the check was actually performed, not that it should pass.
 | ----- | --------------------------- | ----------- | ----------- |
 | 1     | Monorepo foundation         | Complete    | see git log |
 | 2     | Desktop injector            | Complete    | see git log |
-| 3     | Main-process integration    | Not started |             |
+| 3     | Main-process integration    | Complete    | see git log |
 | 4     | Renderer core               | Not started |             |
 | 5     | Settings UI                 | Not started |             |
 | 6     | Initial Tier 2 plugins      | Not started |             |
@@ -34,9 +34,9 @@ Each level means the check was actually performed, not that it should pass.
 
 ## Resume point
 
-Phase 2 is complete. Next: **Phase 3 — Main-process integration** (`packages/patcher`): the runtime that the loader
-requires from `<data folder>/dist/patcher.js`, its build target writing `dist/runtime/`, booting the original
-`_app.asar`, and re-injection after Discord updates.
+Phase 3 is complete, with the open items below. Next: **Phase 4 — Renderer core** (`packages/renderer`): the
+`renderer.js` bundle that the preload already runs in Discord's page, the module finder and patcher, plugin manager,
+error isolation and runtime compatibility checks in the page.
 
 ## Unfinished work
 
@@ -51,6 +51,17 @@ Items that belong to the current or a finished phase and are not done. Later-pha
       directly). There is no runtime to deploy until Phase 3.
     - The window was checked by screenshots (`VANTACORD_INJECTOR_CAPTURE`). Install, uninstall and repair were driven
       through the CLI on real PTB, not by clicking in the window; both call the same `InjectorService`.
+- Phase 3:
+    - **The preload has not run in Discord's main window yet.** The test PTB (1.0.1239) never gets past its splash
+      screen: its updater fails on every start (`InconsistentInstallerState`, `hosts_req_modules_installed: false`) and
+      its `modules` folder does not exist, so Discord's main window is never created. This happens without Vantacord
+      too. Fix: reinstall PTB from discord.com (the owner's action), then rerun the live test. Until then the preload,
+      the `VantacordNative` bridge, QuickCSS push and the crash-loop reset are tested only in unit and integration
+      tests.
+    - Re-patching after a Discord update (`updater.ts`) is tested on fake Squirrel folders only; no PTB update came out
+      during the phase.
+    - `matches` URL filters for `registerPreloadScript` are not used, since Electron 44 may not support them. The
+      preload checks the origin itself instead.
 
 ## Phase 1 components
 
@@ -94,6 +105,34 @@ touched.
 | Electron window (7 pages)               | ✓           | ✓     | n/a         | ✓                  | n/a                     | All pages screenshot-checked against the real installs          |
 | CLI (`cli.ts`)                          | ✓           | ✓     | ✓ (args)    | ✓                  | ✓                       | Used for the live test                                          |
 | Build manager (`buildManager.ts`)       | ✓           | ✓     | –           | –                  | n/a                     | See unfinished work                                             |
+
+## Phase 3 components
+
+Live test on Discord PTB 1.0.1239 (Electron 44.12.1, Windows 11, 2026-12-12), installed through the CLI with a test data
+folder. Stable was not touched (its `app.asar` timestamp was checked before and after).
+
+1. Install deployed the runtime (`patcher.js`, `preload.js` and source maps); verify passed 8/8.
+2. First run: the BrowserWindow-replacement approach failed. On Electron 44, `require.cache["electron"].exports` is
+   getter-only. The error was caught, logged, and Discord started normally (the fail-safe worked as designed).
+3. Redesigned to Electron's `session.registerPreloadScript` (see ASSUMPTIONS.md). Second run: "Main-process integration
+   ready", and the preload registered on both of PTB's sessions with no preload errors. PTB stayed at its splash screen
+   (see unfinished work), so the main window never loaded.
+4. Uninstall restored `app.asar` byte-for-byte both times.
+
+| Component                                 | Implemented | Built | Unit tested | Integration tested | Verified (PTB 1.0.1239) | Notes                                                                           |
+| ----------------------------------------- | ----------- | ----- | ----------- | ------------------ | ----------------------- | ------------------------------------------------------------------------------- |
+| Boot and hand-over (`bootstrap.ts`)       | ✓           | ✓     | ✓           | ✓                  | ✓                       | Discord started through Vantacord                                               |
+| Runtime compatibility check               | ✓           | ✓     | ✓           | ✓                  | ✓                       | Electron 44 reported as supported                                               |
+| Crash-loop guard                          | ✓           | ✓     | ✓           | ✓                  | –                       | Needs a main window to reset                                                    |
+| Preload registration (`browserWindow.ts`) | ✓           | ✓     | ✓           | ✓                  | ✓                       | Registered on PTB's real sessions                                               |
+| Preload bridge (`window.VantacordNative`) | ✓           | ✓     | –           | –                  | –                       | Needs Electron's renderer; blocked by PTB's splash                              |
+| IPC handlers and validation (`ipc.ts`)    | ✓           | ✓     | ✓           | ✓                  | –                       | Registered live; not yet called from a page                                     |
+| Settings and QuickCSS storage             | ✓           | ✓     | ✓           | n/a                | –                       | Atomic writes; damaged files moved aside                                        |
+| Runtime log (`logs/vantacord.log`)        | ✓           | ✓     | ✓           | ✓                  | ✓                       |                                                                                 |
+| DevTools opt-in (`core.enableDevTools`)   | ✓           | ✓     | n/a         | ✓                  | –                       | Off by default                                                                  |
+| Re-patch after Discord update             | ✓           | ✓     | ✓           | ✓ (hook installed) | –                       | Fake Squirrel folders only                                                      |
+| Loader format 2 (`injector/loader.ts`)    | ✓           | ✓     | ✓           | ✓                  | ✓                       | Never starts Discord twice                                                      |
+| Runtime build (`dist/runtime/`)           | ✓           | ✓     | n/a         | ✓                  | ✓                       | `boot.test.ts` runs the built bundle through the real loader in Electron's Node |
 
 ## Tier 1 — Core framework
 

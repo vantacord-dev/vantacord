@@ -10,7 +10,7 @@ import { compareVersions, isReleaseChannel, RELEASE_CHANNEL_LABELS } from "@vant
 import type { ArchiveInfo } from "./asar";
 import { readArchive, readArchiveText } from "./asar";
 import { exists, isDirectory, isWritableDir, readJsonFile } from "./fsutil";
-import { identifyMod, parseLoaderInfo } from "./loader";
+import { identifyMod, LOADER_FORMAT, parseLoaderInfo } from "./loader";
 import type { Environment, InjectorPaths } from "./paths";
 import type { InstallState } from "./state";
 import type { DiscordInstallation, InstallationInfo, InstallationStatus } from "./types";
@@ -269,6 +269,15 @@ export async function evaluateStatus(
                     vantacordVersion,
                     status: "repair-required",
                     reason: "The loader points at a different Vantacord data folder.",
+                    compatibility: "compatible",
+                };
+            }
+            if (loader.format < LOADER_FORMAT) {
+                return {
+                    ...base,
+                    vantacordVersion,
+                    status: "outdated",
+                    reason: "The installed loader is an older format. Update rewrites it.",
                     compatibility: "compatible",
                 };
             }

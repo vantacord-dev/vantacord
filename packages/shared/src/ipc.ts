@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The contract between Discord's renderer (through the preload bridge) and Vantacord's code in
+// Discord's main process. Every channel is listed here; the main process validates each payload.
+
+import type { JsonValue, LogLevel, ReleaseChannel } from "./types";
+
+export const IPC_CHANNELS = {
+    /** sendSync → JsonObject. The renderer needs settings before plugins start. */
+    getSettings: "vantacord:settings:get",
+    /** invoke(JsonObject) → void */
+    setSettings: "vantacord:settings:set",
+    /** invoke → string */
+    getQuickCss: "vantacord:quickcss:get",
+    /** invoke(string) → void */
+    setQuickCss: "vantacord:quickcss:set",
+    /** main → renderer: string, when the QuickCSS file changes on disk */
+    quickCssChanged: "vantacord:quickcss:changed",
+    /** sendSync → RuntimeInfo */
+    getRuntimeInfo: "vantacord:runtime:info",
+    /** send(level, scope, message, data[]), fire and forget */
+    log: "vantacord:log",
+    /** invoke(url) → void */
+    openExternal: "vantacord:open-external",
+    /** sendSync → string | null. Preload only: the renderer bundle to run in the page. */
+    getRendererJs: "vantacord:renderer:js",
+    /** send(): the page loaded with Vantacord; clears the crash-loop counter */
+    rendererReady: "vantacord:renderer:ready",
+} as const;
+
+export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
+
+/** Upper bounds for renderer-supplied data, so a buggy or hostile page cannot fill the disk or the log. */
+export const IPC_LIMITS = {
+    settingsBytes: 1024 * 1024,
+    settingsDepth: 32,
+    quickCssBytes: 1024 * 1024,
+    logScopeLength: 120,
+    logMessageLength: 4000,
+    logDataItems: 8,
+    urlLength: 2048,
+} as const;
+
+/** Protocols openExternal accepts. Anything else (file:, javascript:, custom schemes) is refused. */
+export const EXTERNAL_URL_PROTOCOLS = ["https:", "http:", "mailto:"] as const;
+
+export type JsonObject = { [key: string]: JsonValue };
+
+export type CompatibilityLevel = "supported" | "untested" | "unsupported";
+
+export interface RuntimeInfo {
+    vantacordVersion: string;
+    platform: string;
+    electron: string;
+    chrome: string;
+    node: string;
+    discord: { channel: ReleaseChannel | null; version: string | null };
+    compatibility: { level: CompatibilityLevel; reasons: string[] };
+    /** True when Vantacord skipped its own setup this start (crash-loop guard). */
+    safeMode: boolean;
+}
+
+/** What the preload exposes to Discord's page as `window.VantacordNative`. */
+export interface VantacordNative {
+    settings: {
+        get(): JsonObject;
+        set(settings: JsonObject): Promise<void>;
+    };
+    quickCss: {
+        get(): Promise<string>;
+        set(css: string): Promise<void>;
+        /** Called with the new CSS when the file changes; returns an unsubscribe function. */
+        onChange(listener: (css: string) => void): () => void;
+    };
+    runtime: {
+        getVersion(): string;
+        getInfo(): RuntimeInfo;
+    };
+    log(level: LogLevel, scope: string, message: string, ...data: JsonValue[]): void;
+    openExternal(url: string): Promise<void>;
+}

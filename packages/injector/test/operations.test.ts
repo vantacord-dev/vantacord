@@ -6,10 +6,12 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { readArchiveText, writeArchive } from "../src/asar";
 import { listBackups } from "../src/backup";
 import { evaluateStatus, inspectResources } from "../src/detect";
 import { sha256File } from "../src/fsutil";
 import { install, update } from "../src/install";
+import { LOADER_FORMAT } from "../src/loader";
 import { backupNow, repair, restoreBackup, verify } from "../src/repair";
 import { uninstall } from "../src/uninstall";
 import type { TestContext } from "./helpers";
@@ -161,6 +163,19 @@ describe("runtime deployment and update", () => {
         expect(await status()).toBe("outdated");
         const result = await install(await installationAt(resources), ctx);
         expect(result.operation).toBe("update");
+        expect(await status()).toBe("installed");
+    });
+    it("reports an older loader format as outdated, and update rewrites it", async () => {
+        await install(await installationAt(resources), ctx);
+        const app = join(resources, "app.asar");
+        const files = JSON.parse(await readArchiveText(app, "package.json")) as { vantacord: { format: number } };
+        files.vantacord.format = LOADER_FORMAT - 1;
+        await writeArchive(app, {
+            "package.json": JSON.stringify(files),
+            "index.js": await readArchiveText(app, "index.js"),
+        });
+        expect(await status()).toBe("outdated");
+        expect((await update(await installationAt(resources), ctx)).ok).toBe(true);
         expect(await status()).toBe("installed");
     });
 });

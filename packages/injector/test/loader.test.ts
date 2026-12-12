@@ -75,6 +75,13 @@ describe("generated loader", () => {
         expect(log).toMatch(/Runtime failed to start.*boom/s);
     });
 
+    it("does not start Discord twice when Discord itself fails after the hand-over", async () => {
+        const source = `require("fs").appendFileSync(MARKER, "discord via patcher\\n"); global.__vantacordDiscordStarted = true; throw new Error("discord crashed");`;
+        await expect(runLoader(source)).rejects.toThrow(/discord crashed/);
+        const events = (await readFile(join(dir, "events.txt"), "utf8")).trim().split("\n");
+        expect(events).toEqual(["discord via patcher"]);
+    });
+
     it("skips the runtime when VANTACORD_DISABLE is set", async () => {
         const { events, log } = await runLoader(`require("fs").appendFileSync(MARKER, "patcher\\n");`, {
             VANTACORD_DISABLE: "1",
@@ -98,7 +105,7 @@ describe("loader metadata", () => {
         const pkg = JSON.parse(
             loaderFiles({ version: "1.2.3", patcherFile: "/p", loaderLog: "/l" })["package.json"] ?? "{}",
         ) as Record<string, unknown>;
-        expect(parseLoaderInfo(pkg)).toEqual({ format: 1, version: "1.2.3", patcherFile: "/p", loaderLog: "/l" });
+        expect(parseLoaderInfo(pkg)).toEqual({ format: 2, version: "1.2.3", patcherFile: "/p", loaderLog: "/l" });
         expect(parseLoaderInfo({ vantacord: { version: "1" } })).toBeNull();
         expect(parseLoaderInfo(null)).toBeNull();
         expect(pkg["name"]).toBe("discord");

@@ -123,8 +123,55 @@ auto-updated unsigned code. Vantacord must never contain those patterns.
   (`BrowserMemoryWatch`), with or without Vantacord. This was observed at 01:14 on a clean PTB and again during the
   live test. The owner allowed PTB in the guard on 2026-12-12. Vantacord never touches `.ldb` files.
 - **Discord updater error on PTB 1.0.1239.** PTB logs `InconsistentInstallerState: Attempt to install host that is
-currently running` on start. An A/B run showed the same error on unmodified PTB, so Vantacord does not cause it. It
-  is likely left over from the guard suspending `Update.exe` during PTB's first install.
+currently running` on start. An A/B run showed the same error on unmodified PTB, so Vantacord does not cause it. In
+  Phase 3 it turned out PTB never gets past its splash screen: the updater reports `hosts_req_modules_installed: false`
+  and `app-1.0.1239\modules` does not exist. The install is probably incomplete because the guard suspended PTB's
+  first start. Reinstalling PTB should fix it.
+
+## Main-process integration (Phase 3)
+
+- **Preload through the session, not by replacing BrowserWindow.** Vencord and Equicord swap the `BrowserWindow` that
+  `require("electron")` returns for a subclass that replaces Discord's preload and sets `sandbox: false`. On PTB's
+  Electron 44.12.1 that fails: `require.cache["electron"].exports` is getter-only (seen in the live test). Vantacord
+  uses Electron's supported `session.registerPreloadScript` on every session Discord creates. Electron runs it before
+  each page's own preload. Discord's window options, its preload, **its sandbox and context isolation stay as Discord
+  set them**, which is safer than turning the sandbox off.
+- **Where the bridge exists.** The preload only acts in the top frame of `https://discord.com`, `ptb.discord.com` and
+  `canary.discord.com`. The main process checks the same thing on every IPC message (sender's main frame, Discord
+  origin), so the splash screen, iframes and pages that navigated away get nothing.
+- **Bridge surface.** `window.VantacordNative` has settings get/set, QuickCSS get/set/onChange, runtime version and
+  info, log, and openExternal. Each is one fixed IPC channel from `packages/shared/src/ipc.ts`. Payloads are validated
+  in the main process: settings must be plain JSON objects (max 1 MiB, depth 32), CSS max 1 MiB, log entries trimmed,
+  URLs only `https:`, `http:` and `mailto:`. No Node API, file path or process reaches the page.
+- **Data stays outside the runtime.** Settings are in `<data>/settings/settings.json`, QuickCSS in
+  `<data>/settings/quickCss.css`, logs in `<data>/logs/vantacord.log`, and the boot state in `<data>/state/`. The runtime
+  in `<data>/dist` can be replaced or removed without touching them. A settings file that is not a JSON object is
+  renamed to `settings.json.corrupt-<time>` and kept, never overwritten.
+- **Data folder discovery.** The runtime derives the data folder from its own location (`<data>/dist/patcher.js`).
+  Nothing has to be passed through Discord's process.
+- **Loader format 2.** The patcher sets `global.__vantacordDiscordStarted` right before it hands over to Discord. If
+  Discord itself throws after that, the loader rethrows instead of starting Discord a second time. Format-1 loaders
+  show as "outdated", and Update rewrites them.
+- **Problems in Vantacord's setup never stop Discord.** Any error before the hand-over is logged and Discord starts.
+  Missing `_app.asar` or package.json throw early so the loader's fallback starts Discord.
+- **Compatibility check.** Electron 30 or newer is required. 44 is tested; other versions are allowed and logged as
+  untested.
+- **Crash-loop guard.** A start counts as failed until a Discord page reports ready and stays up 20 seconds. After 3
+  failed starts in a row, the next start runs Discord without Vantacord once, then tries again.
+- **DevTools.** Discord only opens DevTools when its `appSettings` key
+  `DANGEROUS_ENABLE_DEVTOOLS_ONLY_ENABLE_IF_YOU_KNOW_WHAT_YOURE_DOING` is set. Vantacord sets it only when the user
+  turns on `core.enableDevTools` (in `settings.json` until the Phase 5 settings UI). Off by default.
+- **Discord updates.** On Windows, at `before-quit`, the runtime checks for a newer `app-<version>` folder. If its
+  `app.asar` is an original Discord archive and nothing else is installed there, it moves it to `_app.asar` and copies
+  the loader in, undoing the move if the copy fails. Archives are read with `original-fs` and a small header reader,
+  because Electron's archive-aware fs caches old headers. The injector shows the new folder as needing Repair to
+  refresh its record and backup.
+- **No CSP changes and no custom protocol yet.** Vencord's main process rewrites Discord's Content-Security-Policy
+  headers and registers a `vencord://` protocol for themes. Neither is needed for Phase 3, and the spec asks not to
+  change unrelated Electron behavior. They will be added only when a feature needs them, with the reason recorded here.
+- **Renderer start.** The preload runs `renderer.js` (deployed from Phase 4) in the page with
+  `webFrame.executeJavaScript`, before Discord's scripts. Without it, the bridge still works and the preload logs that
+  no renderer is deployed.
 
 ## Nightcord
 
@@ -136,7 +183,10 @@ description of features, never as a source of code.
 
 ## Third-party code
 
-No source code is copied. The injector's loader approach (`_app.asar` plus a loader that calls `app.setAppPath` and
+No source code is copied. For Phase 3, Vencord's main process (`src/main/patcher.ts`, `ipcMain.ts`, `settings.ts`,
+`persistAfterDiscordUpdates.ts`, `csp/`) and preload were read for behavior. Vantacord's preload mechanism differs (see
+above); the update re-patch and the DevTools `appSettings` key follow the same idea, written independently. The
+injector's loader approach (`_app.asar` plus a loader that calls `app.setAppPath` and
 requires the original main) follows the technique Vencord (GPL-3.0-or-later) and Equicord use; the code is written
 independently. Runtime dependencies are listed with their licenses in `packages/injector/dist/ui/renderer.js.LEGAL.txt`
 after a build. Every adapted file will be listed here with its source repository, path, commit, license and copyright

@@ -3,6 +3,8 @@
     "references": [
         { "path": "packages/shared" },
         { "path": "packages/injector" },
-        { "path": "packages/injector/tsconfig.ui.json" }
+        { "path": "packages/injector/tsconfig.ui.json" },
+        { "path": "packages/patcher" },
+        { "path": "packages/preload" }
     ]
 }

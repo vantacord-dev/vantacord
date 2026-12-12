@@ -1,0 +1,20 @@
+{
+    "name": "@vantacord/patcher",
+    "version": "0.1.0",
+    "private": true,
+    "license": "GPL-3.0-or-later",
+    "type": "module",
+    "exports": {
+        ".": "./dist/types/index.d.ts"
+    },
+    "files": [
+        "dist"
+    ],
+    "dependencies": {
+        "@vantacord/shared": "workspace:*"
+    },
+    "devDependencies": {
+        "@electron/asar": "4.3.4",
+        "electron": "45.7.0"
+    }
+}

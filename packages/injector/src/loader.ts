@@ -4,7 +4,7 @@
 export const LOADER_MARKER = "vantacord";
 
 /** Bumped when the generated loader's behavior changes, so the injector can rewrite old loaders. */
-export const LOADER_FORMAT = 1;
+export const LOADER_FORMAT = 2;
 
 export interface LoaderInfo {
     format: number;
@@ -38,10 +38,12 @@ export function parseLoaderInfo(packageJson: Record<string, unknown> | null): Lo
 /**
  * The two files of the loader archive that replaces Discord's app.asar.
  *
- * Runtime contract with the patcher (Phase 3): requiring the patcher must either finish by
- * loading Discord's original archive itself, or throw before loading it. When the patcher is
- * missing, throws, or VANTACORD_DISABLE is set, the loader starts Discord unmodified, so a
- * broken Vantacord can never stop Discord from opening.
+ * Runtime contract with the patcher: requiring the patcher must either finish by loading
+ * Discord's original archive itself, or throw before loading it. The patcher sets
+ * global.__vantacordDiscordStarted just before handing over; an error after that point is
+ * Discord's own and is rethrown, so Discord is never started twice. When the patcher is missing,
+ * throws earlier, or VANTACORD_DISABLE is set, the loader starts Discord unmodified, so a broken
+ * Vantacord can never stop Discord from opening.
  */
 export function loaderFiles(info: Omit<LoaderInfo, "format">): Record<string, string> {
     const full: LoaderInfo = { format: LOADER_FORMAT, ...info };
@@ -73,6 +75,7 @@ if (process.env.VANTACORD_DISABLE) {
         require(PATCHER);
         started = true;
     } catch (error) {
+        if (global.__vantacordDiscordStarted) throw error;
         log("Runtime failed to start; starting Discord without Vantacord. " + (error && error.stack ? error.stack : String(error)));
     }
 }

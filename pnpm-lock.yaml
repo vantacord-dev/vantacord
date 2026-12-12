@@ -238,6 +238,29 @@ importers:
         specifier: 45.7.0
         version: 45.7.0
 
+  packages/patcher:
+    dependencies:
+      '@vantacord/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@electron/asar':
+        specifier: 4.3.4
+        version: 4.3.4
+      electron:
+        specifier: 45.7.0
+        version: 45.7.0
+
+  packages/preload:
+    dependencies:
+      '@vantacord/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      electron:
+        specifier: 45.7.0
+        version: 45.7.0
+
   packages/shared: {}
 
 packages:

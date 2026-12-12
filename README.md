@@ -65,6 +65,8 @@ pnpm validate
 packages/
   shared/      Types, constants, typed events and the redacting logger used by every package
   injector/    Installs Vantacord into Discord: Electron window, headless CLI, backups and repair
+  patcher/     Runs in Discord's main process: start-up, preload registration, IPC, settings, update re-patch
+  preload/     Runs before Discord's page: exposes window.VantacordNative and starts the renderer bundle
 scripts/
   build.ts     Build pipeline (tsc for declarations, esbuild for bundles, hashed manifest)
   dev.ts       Watch mode
@@ -73,7 +75,8 @@ scripts/
 userplugins/   Your own plugins (untracked by git; treated as untrusted code)
 ```
 
-The patcher, preload, renderer, web and supervisor packages are added in later phases.
+`pnpm build` writes the runtime (`patcher.js`, `preload.js`) to `dist/runtime/`, which the injector deploys. The
+renderer, web and supervisor packages are added in later phases.
 
 ## Installing into Discord
 
@@ -96,10 +99,13 @@ running Discord first. What the injector changes:
    it starts Discord unmodified and writes the reason to `logs/loader.log`.
 
 Every step is undone if a later one fails. Uninstall puts the original archive back byte-for-byte. Damaged or leftover
-files are moved to `quarantine/`, never deleted. Until Phase 3 there is no runtime yet, so Discord starts unmodified.
+files are moved to `quarantine/`, never deleted. Run `pnpm build` before installing, so there is a runtime to deploy.
 
-A Discord update installs a new `app-<version>` folder without the loader. The injector then reports "Repair required",
-and Repair installs again.
+Inside Discord, Vantacord keeps its settings in `settings/`, logs in `logs/vantacord.log` and nothing else outside the
+data folder. Set `"core": { "enableDevTools": true }` in `settings/settings.json` to let Discord open DevTools.
+
+A Discord update installs a new `app-<version>` folder without the loader. On Windows, Vantacord copies the loader into
+it when Discord quits. If that is not possible, the injector reports "Repair required", and Repair installs again.
 
 ## Unsigned releases
 
