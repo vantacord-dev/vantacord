@@ -7,6 +7,9 @@
         "sourceMap": false,
         "types": ["node"],
         "lib": ["ES2022", "DOM", "DOM.Iterable"],
+        "jsx": "react",
+        "jsxFactory": "React.createElement",
+        "jsxFragmentFactory": "React.Fragment",
         "paths": {
             "@vantacord/shared": ["./packages/shared/src/index.ts"]
         }

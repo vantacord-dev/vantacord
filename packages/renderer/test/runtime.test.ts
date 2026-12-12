@@ -3,12 +3,15 @@
 
 // End to end: runs the built dist/runtime/renderer.js the way the preload does (as page script),
 // with a fake bridge, then lets a simulated Discord webpack runtime load React, Flux and a user
-// profile module, and checks that plugins started and the BadgeAPI patch reached the profile.
+// profile module, and checks that plugins started, the toolbar and settings window render with the page's React, and
+// the BadgeAPI patch reached the profile.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import * as React from "react";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
 import type { JsonObject } from "@vantacord/shared";
@@ -47,15 +50,31 @@ describe("built renderer bundle", () => {
         const flux = { dispatch() {}, subscribe() {}, unsubscribe() {} };
         const wreq = makeRuntime({
             react: m => void (m.exports = React),
+            // Shaped like Discord's react-dom/client: its createRoot checks the container's nodeType.
+            reactDomClient: m =>
+                void (m.exports = {
+                    createRoot(container: Element) {
+                        if (container.nodeType !== 1) throw new Error("bad container");
+                        return createRoot(container);
+                    },
+                }),
             flux: m => void (m.exports = { default: flux }),
             profile: new Function(
                 "m",
                 "class Profile{constructor(u){this.userId=u}getLegacyUsername(){return null}getBadges(){return[{id:'own'}]}}m.exports={Profile}",
             ) as (m: { exports: unknown }) => void,
         });
-        wreq("react");
-        wreq("flux");
-        await vi.waitFor(() => expect(g.Vantacord?.manager.status().every(p => p.started)).toBe(true));
+        (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+        await act(async () => {
+            wreq("react");
+            wreq("reactDomClient");
+            wreq("flux");
+            await vi.waitFor(() => expect(g.Vantacord?.manager.status().every(p => p.started)).toBe(true));
+        });
+        // The bundle's own JSX rendered the toolbar with the page's React.
+        await vi.waitFor(() => expect(document.querySelector("#vantacord-ui [role=toolbar]")).not.toBeNull());
+        await act(async () => (document.querySelector("[aria-label='Vantacord settings']") as HTMLElement).click());
+        expect(document.querySelector("#vantacord-ui [role=dialog]")).not.toBeNull();
 
         const remove = g.Vantacord?.api.addProfileBadge({
             id: "t",
@@ -68,7 +87,7 @@ describe("built renderer bundle", () => {
         remove?.();
 
         expect(logs.some(l => l.includes("starting in the page"))).toBe(true);
-        expect(logs.some(l => l.includes("Started 2 plugins"))).toBe(true);
+        expect(logs.some(l => l.includes("Started 3 plugins"))).toBe(true);
         expect(logs.filter(l => l.startsWith("error"))).toEqual([]);
     });
 });

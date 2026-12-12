@@ -25,7 +25,7 @@ Each level means the check was actually performed, not that it should pass.
 | 2     | Desktop injector            | Complete    | see git log |
 | 3     | Main-process integration    | Complete    | see git log |
 | 4     | Renderer core               | Complete    | see git log |
-| 5     | Settings UI                 | Not started |             |
+| 5     | Settings UI                 | Complete    | see git log |
 | 6     | Initial Tier 2 plugins      | Not started |             |
 | 7     | Remaining Tier 2 and Tier 3 | Not started |             |
 | 8     | Advanced features (Tier 4)  | Not started |             |
@@ -34,9 +34,8 @@ Each level means the check was actually performed, not that it should pass.
 
 ## Resume point
 
-Phase 4 is complete, with the open items below. Next: **Phase 5 — Settings UI**: the in-Discord settings pages
-(plugin list and toggles, per-plugin settings for every option type, QuickCSS editor), plus the API pieces that need
-Discord's UI components (`openSettings`, `Forms`, `Margins`, `Button`, `Switch`, `TextInput`).
+Phase 5 is complete, with the open items below. Next: **Phase 6 — Initial plugin catalog**: the first Tier 2
+messaging and content plugins, each verified on its own before the next.
 
 ## Unfinished work
 
@@ -70,9 +69,20 @@ Items that belong to the current or a finished phase and are not done. Later-pha
       run), and whether the desktop client's bundle matches the web one.
     - Development hot reload is not implemented. Plugins can be reloaded (stop + start) at run time, but changed
       plugin code needs a rebuild and a Discord restart. Planned with the dev tooling in Phase 10.
-    - `openSettings`, `Forms`, `Margins`, `Button`, `Switch` and `TextInput` from the spec's API list are Phase 5 (they
-      are Discord UI components and the settings UI).
     - User plugins import the API as `@vantacord/renderer` (a build alias). No user plugin exists yet to try it.
+- Phase 5:
+    - **Not run inside Discord** (same PTB blocker). The UI is tested in a simulated page with a real React, and the
+      built `renderer.js` renders its toolbar and settings window through a simulated Discord React DOM.
+    - The section in Discord's own settings is **unverified**. The layout node types (SECTION 1, SIDEBAR_ITEM 2,
+      PANEL 3, CATEGORY 5, CUSTOM 19) and the section keys were found in Discord's web bundle, but the
+      `.buildLayout().map` patch target and the `$Root` builder key (learned from Vencord) are in a chunk Discord
+      loads on demand, which was not downloaded. If the patch finds nothing, the toolbar and `openSettings()` still
+      reach every page.
+    - No entry in the settings cog's context menu: its menu id (`user-settings-cog` in Vencord) is not in the code
+      that was checked.
+    - The spec lists `components/Toast.tsx`; toasts stay plain DOM (Phase 4 decision), so there is no React toast
+      component.
+    - The QuickCSS editor is a plain text area (no syntax highlighting or live preview while typing; saving applies).
 
 ## Phase 1 components
 
@@ -183,22 +193,36 @@ built-in plugins, and its BadgeAPI source patch changes a simulated profile modu
 | Page compatibility check (`compat.ts`)       | ✓           | ✓     | n/a         | ✓                  | –        | eval, bridge, constructed stylesheets             |
 | Renderer build and `plugins.json` catalog    | ✓           | ✓     | n/a         | ✓                  | –        | Injector lists the catalog                        |
 
+## Phase 5 components
+
+| Component                                       | Implemented | Built | Unit tested | Integration tested | Verified | Notes                                            |
+| ----------------------------------------------- | ----------- | ----- | ----------- | ------------------ | -------- | ------------------------------------------------ |
+| UI layer (own React root, layers)               | ✓           | ✓     | ✓ (DOM)     | ✓                  | –        | Built bundle renders through simulated React DOM |
+| Settings window (Plugins, QuickCSS, Vantacord)  | ✓           | ✓     | ✓ (DOM)     | ✓                  | –        | Dialog, Escape, focus return                     |
+| Searchable plugin catalog and toggles           | ✓           | ✓     | ✓ (DOM)     | n/a                | –        | Search, filters, reload banner                   |
+| Plugin settings panels (all 8 option types)     | ✓           | ✓     | ✓ (DOM)     | n/a                | –        | Validation errors shown per field                |
+| QuickCSS editor                                 | ✓           | ✓     | ✓ (DOM)     | n/a                | –        | Saves through the bridge                         |
+| Floating toolbar and quick-toggle panel         | ✓           | ✓     | ✓ (DOM)     | ✓                  | –        | Corner and visibility settings                   |
+| Section in Discord's settings (Settings plugin) | ✓           | ✓     | ✓           | –                  | –        | Patch target unverified (see unfinished work)    |
+| UI primitives (Forms, Button, Switch, ...)      | ✓           | ✓     | ✓ (DOM)     | n/a                | –        | Vantacord's own, Discord's CSS variables         |
+| Error boundaries around pages and fields        | ✓           | ✓     | ✓ (DOM)     | n/a                | –        |                                                  |
+
 ## Tier 1 — Core framework
 
-| Item                   | Researched | Implemented | Built | Unit tested | Integration tested | Verified | Notes                          |
-| ---------------------- | ---------- | ----------- | ----- | ----------- | ------------------ | -------- | ------------------------------ |
-| Settings UI            | –          | –           | –     | –           | –                  | –        |                                |
-| Plugin manager         | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                |
-| Per-plugin toggles     | ✓          | ✓           | ✓     | ✓           | –                  | –        | API only; UI is Phase 5        |
-| QuickCSS               | ✓          | ✓           | ✓     | ✓           | –                  | –        | Editor is Phase 5              |
-| Module finder          | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                |
-| Patcher                | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                |
-| Dependency resolver    | ✓          | ✓           | ✓     | ✓           | –                  | –        |                                |
-| Error isolation        | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                |
-| Toast system           | ✓          | ✓           | ✓     | ✓           | –                  | –        |                                |
-| Context-menu API       | ✓          | ✓           | ✓     | ✓           | –                  | –        |                                |
-| Profile badge API      | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                |
-| Development hot reload | ✓          | –           | –     | –           | –                  | –        | Deferred (see unfinished work) |
+| Item                   | Researched | Implemented | Built | Unit tested | Integration tested | Verified | Notes                               |
+| ---------------------- | ---------- | ----------- | ----- | ----------- | ------------------ | -------- | ----------------------------------- |
+| Settings UI            | ✓          | ✓           | ✓     | ✓           | ✓                  | –        | Discord settings section unverified |
+| Plugin manager         | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                     |
+| Per-plugin toggles     | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                     |
+| QuickCSS               | ✓          | ✓           | ✓     | ✓           | –                  | –        | Editor in the settings window       |
+| Module finder          | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                     |
+| Patcher                | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                     |
+| Dependency resolver    | ✓          | ✓           | ✓     | ✓           | –                  | –        |                                     |
+| Error isolation        | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                     |
+| Toast system           | ✓          | ✓           | ✓     | ✓           | –                  | –        |                                     |
+| Context-menu API       | ✓          | ✓           | ✓     | ✓           | –                  | –        |                                     |
+| Profile badge API      | ✓          | ✓           | ✓     | ✓           | ✓                  | –        |                                     |
+| Development hot reload | ✓          | –           | –     | –           | –                  | –        | Deferred (see unfinished work)      |
 
 ## Tier 2 — Messaging and content
 

@@ -207,6 +207,27 @@ currently running` on start. An A/B run showed the same error on unmodified PTB,
 - **Plugin catalog.** The build bundles the plugin definitions for Node, reads their name, description, authors and
   `required`, and writes `dist/runtime/plugins.json` for the injector. No plugin code is started for this.
 
+## Settings UI (Phase 5)
+
+- **Vantacord's own UI primitives.** `Forms`, `Margins`, `Button`, `Switch`, `TextInput` (plus `Select`, `Slider`,
+  `TextArea`, `ErrorBoundary`) are Vantacord components styled with Discord's CSS variables, not Discord's internal
+  components. Discord's components have no stable names; if one moved, every settings page would break. These follow
+  the user's theme and keep working whatever Discord changes.
+- **Discord's React, never bundled.** Components compile JSX to `React.createElement` against a binding to Discord's
+  React (`core/ui/react.ts`), so hooks share Discord's React instance. The UI mounts in its own container with
+  Discord's `createRoot` (react-dom/client, found by its `nodeType` check; seen in the web bundle, React DOM 19.2.3).
+- **Two ways in.** Vantacord's settings window (`openSettings()`, the floating toolbar) works without touching
+  Discord's UI code. The Settings plugin also adds a Vantacord section to Discord's own settings through its layout
+  builder; that patch is FRAGILE (see PROGRESS.md) and can be turned off with the "Not in Discord's settings" option.
+- **Reload instead of restart.** Plugins with source patches apply after "Reload Discord", which reloads the page and
+  so reruns the renderer. A full restart is only needed for main-process settings (DevTools).
+- **Setting types.** A setting's value type comes from its option type, not from its default: `default: true` still
+  allows `false`. SELECT values are the union of the option values (`definePluginSettings` uses a `const` type
+  parameter for this).
+- **Accessibility.** Switches are `role="switch"` buttons with labels; fields are labelled with help and errors linked
+  by `aria-describedby`; the settings window is a modal dialog that closes on Escape and returns focus; the result
+  count of a search is announced; motion is reduced when the system asks for it.
+
 ## Nightcord
 
 The official source repository is `https://source.nightcord.st/nightcord/nightcord`. This is confirmed by the release
@@ -227,5 +248,5 @@ after a build. For Phase 4, Vencord's `webpack/patchWebpack.ts`, `webpack/webpac
 `api/ContextMenu.ts`, `api/Badges.ts` and the `contextMenu` and `_api/badges` plugins (commit 7d6d15f,
 GPL-3.0-or-later) were read. Vantacord's code is written independently. Facts about Discord's code were taken from
 them: the `"/assets/"` public path, the common-module filters, and the `find` strings and regexes of the ContextMenuAPI
-and BadgeAPI patches. Every adapted file will be listed here with its source repository, path, commit, license and copyright
+and BadgeAPI patches. For Phase 5, Vencord's `plugins/_core/settings.tsx` (same commit and license) was read for the `.buildLayout().map` patch target, the `$Root` builder key and the shape of settings layout nodes; the UI is written independently. Every adapted file will be listed here with its source repository, path, commit, license and copyright
 holder.

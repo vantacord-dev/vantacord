@@ -18,8 +18,11 @@ import { PluginManager, setActivePlugins } from "./core/plugins";
 import { startQuickCss } from "./core/quickcss";
 import type { SettingsBackend } from "./core/settings";
 import { memoryBackend, setActiveSettings, SettingsStore } from "./core/settings";
+import { startUi } from "./core/ui";
 import { installWebpackHook } from "./core/webpack";
-import { commonsReady, watchCommons } from "./core/webpack/common";
+import { commonsReady, createRootReady, watchCommons } from "./core/webpack/common";
+// Registers the settings window with openSettings().
+import "./components/SettingsSection";
 
 /** How long after React and Flux load to report patches that found no module. */
 const PATCH_REPORT_DELAY_MS = 30_000;
@@ -69,6 +72,13 @@ function start(): void {
             for (const patch of unappliedPatches(patchStatuses()))
                 logger.warn(`Patch by ${patch.plugin} found no module (find: ${patch.find}); Discord may have changed`);
         }, PATCH_REPORT_DELAY_MS);
+    });
+
+    void Promise.all([commonsReady, createRootReady]).then(() => {
+        if (!capabilities.constructedStyles)
+            return logger.error("This page has no constructed stylesheets; the Vantacord UI is off");
+        if (document.body) startUi();
+        else document.addEventListener("DOMContentLoaded", () => startUi(), { once: true });
     });
 
     if (native && capabilities.constructedStyles) {

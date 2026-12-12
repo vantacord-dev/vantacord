@@ -30,9 +30,9 @@ export interface SettingDefinition<T extends SettingValue = SettingValue> {
     placeholder?: string;
     default?: T;
     /** SELECT only. Values must match T. */
-    options?: SelectOption<Extract<T, string | number>>[];
+    options?: readonly SelectOption<Extract<T, string | number>>[];
     /** [min, max, step] — SLIDER only. */
-    range?: [number, number, number];
+    range?: readonly [number, number, number];
     /** Component factory — COMPONENT only. */
     component?: ComponentType;
     // Method syntax on purpose: a CUSTOM option's own value type must fit the SettingValue schema.
@@ -46,8 +46,28 @@ export type SettingsSchema = Record<string, SettingDefinition<SettingValue>>;
 
 /** Resolves a schema to the runtime shape of its values. */
 export type SettingsOf<S extends SettingsSchema> = {
-    [K in keyof S]: S[K] extends SettingDefinition<infer T> ? T : never;
+    -readonly [K in keyof S]: ValueOf<S[K]>;
 };
+
+/**
+ * A setting's value type, from its option type rather than its default: `default: true` must still
+ * allow `false`. SELECT values are the union of its option values; CUSTOM is what toValue returns.
+ */
+export type ValueOf<D> = D extends { type: OptionType.BOOLEAN }
+    ? boolean
+    : D extends { type: OptionType.STRING }
+      ? string
+      : D extends { type: OptionType.NUMBER | OptionType.SLIDER }
+        ? number
+        : D extends { type: OptionType.BIGINT }
+          ? bigint
+          : D extends { type: OptionType.SELECT; options?: readonly (infer O)[] }
+            ? O extends { value: infer V }
+                ? V
+                : never
+            : D extends { type: OptionType.CUSTOM; toValue?(raw: string): infer T }
+              ? T
+              : undefined;
 
 export type PatchFn<TThis = unknown, TArgs extends unknown[] = unknown[]> = (this: TThis, ...args: TArgs) => unknown;
 

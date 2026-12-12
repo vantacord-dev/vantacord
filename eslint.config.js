@@ -17,4 +17,9 @@ export default defineConfig(
             "no-console": "off",
         },
     },
+    {
+        // Patch regexes use `\i` as Vantacord's identifier placeholder (see canonicalizeMatch).
+        files: ["packages/renderer/src/plugins/**", "userplugins/**", "packages/renderer/test/**"],
+        rules: { "no-useless-escape": "off" },
+    },
 );

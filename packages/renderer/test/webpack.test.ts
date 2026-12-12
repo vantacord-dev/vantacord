@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/* eslint-disable no-useless-escape -- `\i` in patch regexes is the identifier placeholder. */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { _resetSourcePatches, addSourcePatches, canonicalizeMatch, patchStatuses } from "../src/core/patcher/source";

@@ -132,3 +132,25 @@ describe("settings", () => {
         expect(() => makeRange(0, 1, 2)).toThrow(RangeError);
     });
 });
+
+it("types each setting by its option type (checked by tsc)", () => {
+    const typed = new SettingsStore(memoryBackend()).pluginSettings("T", {
+        on: { type: OptionType.BOOLEAN, description: "x", default: true },
+        pick: {
+            type: OptionType.SELECT,
+            description: "x",
+            options: [
+                { label: "A", value: "a" },
+                { label: "B", value: "b" },
+            ],
+        },
+        size: { type: OptionType.SLIDER, description: "x", range: makeRange(0, 4) },
+    });
+    typed.on = false satisfies boolean;
+    typed.pick = "b" satisfies "a" | "b";
+    typed.size = 2 satisfies number;
+    expect(() => {
+        // @ts-expect-error -- not one of the options
+        typed.pick = "c";
+    }).toThrow(TypeError);
+});

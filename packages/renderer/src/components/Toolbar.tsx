@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The floating toolbar: opens Vantacord's settings and a quick-toggle panel for plugins.
+
+import { openSettings, useVantacord } from "../core/ui";
+import { React } from "../core/ui/react";
+import { showToast } from "../core/toast";
+import { matchesSearch } from "./SettingsSection";
+import { Switch, TextInput } from "./ui";
+
+export type ToolbarCorner = "bottom-right" | "bottom-left" | "top-right" | "top-left";
+
+function GearIcon() {
+    return (
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+            <path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" />
+        </svg>
+    );
+}
+
+function TogglesIcon() {
+    return (
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+            <path d="M7 7h10a3 3 0 0 1 0 6H7a3 3 0 0 1 0-6zm10 1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM7 15h10a3 3 0 0 1 0 6H7a3 3 0 0 1 0-6zm0 1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z" />
+        </svg>
+    );
+}
+
+/** Switches for every plugin the user can turn on or off, with search. */
+export function QuickToggles({ id }: { id: string }) {
+    const { manager } = useVantacord();
+    const [query, setQuery] = React.useState("");
+    if (!manager) return null;
+    const plugins = manager
+        .status()
+        .filter(s => !s.required && matchesSearch(s, query))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    return (
+        <div id={id} className="vc-popover" role="dialog" aria-label="Quick plugin toggles">
+            <TextInput
+                type="search"
+                aria-label="Search plugins"
+                placeholder="Search"
+                value={query}
+                onChange={setQuery}
+                className="vc-mb8"
+            />
+            {plugins.length === 0 ? (
+                <p className="vc-text-muted">No plugins match.</p>
+            ) : (
+                <ul className="vc-list">
+                    {plugins.map(s => (
+                        <li key={s.name}>
+                            <Switch
+                                label={s.restartNeeded ? `${s.name} (reload needed)` : s.name}
+                                checked={s.enabled}
+                                onChange={enabled =>
+                                    void manager.setEnabled(s.name, enabled).then(result => {
+                                        if (result.error) showToast(`${s.name}: ${result.error}`, { type: "failure" });
+                                        else if (result.restartNeeded) showToast(`Reload Discord to apply ${s.name}.`);
+                                    })
+                                }
+                            />
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
+export function Toolbar({ corner }: { corner: ToolbarCorner }) {
+    const [open, setOpen] = React.useState(false);
+    const panelId = React.useId();
+    const rootRef = React.useRef<HTMLDivElement>(null);
+
+    React.useEffect(() => {
+        if (!open) return;
+        const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+        const onDown = (e: MouseEvent) => !rootRef.current?.contains(e.target as Node) && setOpen(false);
+        document.addEventListener("keydown", onKey);
+        document.addEventListener("mousedown", onDown);
+        return () => {
+            document.removeEventListener("keydown", onKey);
+            document.removeEventListener("mousedown", onDown);
+        };
+    }, [open]);
+
+    return (
+        <div ref={rootRef} className="vc-dock" data-corner={corner}>
+            {open && <QuickToggles id={panelId} />}
+            <div className="vc-dock-buttons" role="toolbar" aria-label="Vantacord">
+                <button
+                    type="button"
+                    className="vc-icon-button"
+                    aria-label="Quick plugin toggles"
+                    aria-expanded={open}
+                    aria-controls={open ? panelId : undefined}
+                    title="Quick plugin toggles"
+                    onClick={() => setOpen(o => !o)}
+                >
+                    <TogglesIcon />
+                </button>
+                <button
+                    type="button"
+                    className="vc-icon-button"
+                    aria-label="Vantacord settings"
+                    title="Vantacord settings"
+                    onClick={() => {
+                        setOpen(false);
+                        openSettings();
+                    }}
+                >
+                    <GearIcon />
+                </button>
+            </div>
+        </div>
+    );
+}

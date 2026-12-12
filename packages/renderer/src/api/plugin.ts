@@ -15,7 +15,7 @@ export function definePlugin<S extends SettingsSchema, E extends object = object
 }
 
 /** Declares a settings schema; keeps its exact type so values are inferred. */
-export function definePluginSettings<S extends SettingsSchema>(schema: S): S {
+export function definePluginSettings<const S extends SettingsSchema>(schema: S): S {
     return schema;
 }
 

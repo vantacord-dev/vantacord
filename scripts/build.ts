@@ -36,6 +36,8 @@ export interface BuildTarget {
     assets?: { from: string; to: string }[];
     /** Provides the generated `~plugins` module (every built-in and user plugin). */
     pluginIndex?: boolean;
+    /** JSX compiles to `React.createElement` with a React the code imports itself (Discord's), never bundled. */
+    classicJsx?: boolean;
 }
 
 /** Every bundle the repository produces. Phase 9 adds the web targets. */
@@ -113,6 +115,7 @@ export const TARGETS: BuildTarget[] = [
         platform: "browser",
         format: "iife",
         pluginIndex: true,
+        classicJsx: true,
     },
 ];
 
@@ -164,6 +167,12 @@ const CJS_IMPORT_META = {
     define: { "import.meta.url": "__vantacordImportMetaUrl" },
 };
 
+const CLASSIC_JSX: BuildOptions = {
+    jsx: "transform",
+    jsxFactory: "React.createElement",
+    jsxFragment: "React.Fragment",
+};
+
 export const MANIFEST_PATH = join(ROOT, "dist", "build-manifest.json");
 
 export function esbuildOptions(target: BuildTarget, mode: BuildMode): BuildOptions {
@@ -185,6 +194,7 @@ export function esbuildOptions(target: BuildTarget, mode: BuildMode): BuildOptio
         jsx: "automatic",
         ...(target.importMetaShim ? CJS_IMPORT_META : {}),
         ...(target.pluginIndex ? { plugins: [pluginIndexPlugin()], alias: API_ALIAS } : {}),
+        ...(target.classicJsx ? CLASSIC_JSX : {}),
     };
 }
 

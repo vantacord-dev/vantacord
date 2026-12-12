@@ -4,8 +4,6 @@
 // stable interface. Discord's modules (React, Flux, ...) are found at run time: reading one before
 // Discord has loaded it throws a clear error instead of returning undefined.
 
-import type * as ReactNamespace from "react";
-
 import { commonsReady, Common } from "../core/webpack/common";
 import type { ComponentDispatchApi, FluxDispatcherApi, MenuComponents, ReactDomApi } from "../core/webpack/common";
 import {
@@ -37,6 +35,10 @@ export type { ProfileBadge } from "../core/badges";
 export { showToast } from "../core/toast";
 export type { ToastHandle, ToastOptions, ToastType } from "../core/toast";
 export { pluginLogger } from "../core/plugins";
+export { openSettings } from "../core/ui";
+export type { SettingsTab } from "../core/ui";
+export { React } from "../core/ui/react";
+export { Button, ErrorBoundary, Forms, Margins, Select, Slider, Switch, TextArea, TextInput } from "../components/ui";
 export { lazyWebpack };
 export { Common };
 
@@ -55,7 +57,6 @@ export const Webpack = {
     onceReady: commonsReady,
 };
 
-export const React: typeof ReactNamespace = lazyWebpack(() => Common.React, "React");
 export const ReactDOM: ReactDomApi = lazyWebpack(() => Common.ReactDOM, "ReactDOM");
 export const FluxDispatcher: FluxDispatcherApi = lazyWebpack(() => Common.FluxDispatcher, "FluxDispatcher");
 export const ComponentDispatch: ComponentDispatchApi = lazyWebpack(() => Common.ComponentDispatch, "ComponentDispatch");

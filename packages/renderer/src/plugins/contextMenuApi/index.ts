@@ -4,8 +4,6 @@
 // learned from Vencord's ContextMenuAPI plugin (GPL-3.0-or-later); the code is written here.
 // FRAGILE: all three patches depend on Discord's current menu code.
 
-/* eslint-disable no-useless-escape -- `\i` in patch regexes is Vantacord's identifier placeholder (see canonicalizeMatch). */
-
 import { definePlugin } from "../../api/plugin";
 import type { MenuProps } from "../../core/contextmenu";
 import { patchMenuProps } from "../../core/contextmenu";

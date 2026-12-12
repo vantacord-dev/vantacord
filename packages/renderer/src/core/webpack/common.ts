@@ -41,9 +41,16 @@ export interface MenuComponents {
     [name: string]: ReactNamespace.ComponentType<Record<string, unknown>> | undefined;
 }
 
+export interface ReactRoot {
+    render(node: ReactNamespace.ReactNode): void;
+    unmount(): void;
+}
+
 export const Common: {
     React?: ReactApi;
     ReactDOM?: ReactDomApi;
+    /** react-dom/client's createRoot, for Vantacord's own UI layer. */
+    createRoot?: (container: Element) => ReactRoot;
     FluxDispatcher?: FluxDispatcherApi;
     ComponentDispatch?: ComponentDispatchApi;
     Menu: MenuComponents;
@@ -70,12 +77,27 @@ export function watchCommons(): void {
         log.info("Found the Flux dispatcher");
         checkReady();
     });
+    // react-dom/client; its createRoot checks the container's nodeType (seen in Discord's web bundle, React DOM 19.2.3).
+    waitFor<{ createRoot: NonNullable<(typeof Common)["createRoot"]> }>(
+        m =>
+            typeof (m as { createRoot?: unknown } | null)?.createRoot === "function" &&
+            filters.byCode("nodeType")((m as { createRoot: unknown }).createRoot),
+        client => {
+            Common.createRoot = client.createRoot;
+            resolveRoot();
+        },
+    );
     waitFor<ComponentDispatchApi>(["dispatchToLastSubscribed"], dispatch => (Common.ComponentDispatch = dispatch));
     waitFor<MenuComponents[string]>(filters.componentByCode('path:["empty"]'), menu => (Common.Menu.Menu = menu));
 }
+
+let resolveRoot!: () => void;
+/** Resolves once react-dom/client's createRoot is found: the point where Vantacord's UI can mount. */
+export const createRootReady = new Promise<void>(resolve => (resolveRoot = resolve));
 
 /** For tests: put modules in place without webpack. */
 export function _setCommon(values: Partial<typeof Common>): void {
     Object.assign(Common, values);
     checkReady();
+    if (values.createRoot) resolveRoot();
 }

@@ -92,9 +92,38 @@ export class PluginManager {
     /** Plugin objects by name; patched Discord code reaches them through `$self`. */
     readonly plugins: Record<string, PluginDefinition> = Object.create(null) as Record<string, PluginDefinition>;
     #patchesApplied = false;
+    readonly #listeners = new Set<() => void>();
+    #version = 0;
 
     constructor(settings: SettingsStore) {
         this.#settings = settings;
+    }
+
+    /** Bumped whenever a plugin starts, stops, fails or is turned on or off; lets the UI re-render. */
+    get version(): number {
+        return this.#version;
+    }
+
+    /** Calls `listener` after any plugin state change. Returns a function that unsubscribes. */
+    subscribe(listener: () => void): () => void {
+        this.#listeners.add(listener);
+        return () => void this.#listeners.delete(listener);
+    }
+
+    #emit(): void {
+        this.#version++;
+        for (const listener of this.#listeners) {
+            try {
+                listener();
+            } catch (error) {
+                log.error("Plugin state listener failed", error);
+            }
+        }
+    }
+
+    /** Whether a plugin has settings to show. */
+    definition(name: string): PluginDefinition | undefined {
+        return this.#entries.get(name)?.def;
     }
 
     /** Adds a plugin. Invalid or duplicate definitions are logged and refused. */
@@ -160,6 +189,7 @@ export class PluginManager {
         const entry = this.#entries.get(name);
         if (entry) entry.error = error;
         log.error(`Plugin ${name}: ${error}`);
+        this.#emit();
     }
 
     /** Registers the source patches of every plugin that will run. Call once, before Discord's modules load. */
@@ -197,6 +227,7 @@ export class PluginManager {
             this.#attach(entry);
             await def.start();
             entry.started = true;
+            this.#emit();
             return true;
         } catch (error) {
             this.#detach(entry);
@@ -223,6 +254,7 @@ export class PluginManager {
         // Clean up regardless, so a broken stop() leaves no hooks behind.
         this.#detach(entry);
         entry.started = false;
+        this.#emit();
         return ok;
     }
 
@@ -286,6 +318,7 @@ export class PluginManager {
         const hasPatches = !!entry.def.patches?.length;
         if (hasPatches && this.#patchesApplied) {
             entry.restartNeeded = !entry.restartNeeded;
+            this.#emit();
             if (!enabled) await this.stop(name);
             return { ok: true, restartNeeded: entry.restartNeeded };
         }

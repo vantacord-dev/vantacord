@@ -7,7 +7,10 @@
         "outDir": "dist/types",
         "tsBuildInfoFile": "dist/types/.tsbuildinfo",
         "lib": ["ES2022", "DOM", "DOM.Iterable"],
-        "types": []
+        "types": [],
+        "jsx": "react",
+        "jsxFactory": "React.createElement",
+        "jsxFragmentFactory": "React.Fragment"
     },
     "include": ["src"],
     "references": [{ "path": "../shared" }]

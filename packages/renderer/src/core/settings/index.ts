@@ -251,7 +251,7 @@ export class SettingsStore {
     }
 
     /** A live, typed view of a plugin's settings. Writing validates and saves (debounced). */
-    pluginSettings<S extends SettingsSchema>(name: string, schema: S): SettingsOf<S> {
+    pluginSettings<const S extends SettingsSchema>(name: string, schema: S): SettingsOf<S> {
         return new Proxy({} as SettingsOf<S>, {
             get: (_t, key) => {
                 if (typeof key !== "string") return undefined;
@@ -274,7 +274,7 @@ export class SettingsStore {
         });
     }
 
-    /** Calls `listener` after any change under `path` ("core", or "plugins.<Name>"). */
+    /** Calls `listener` after any change under `path` ("core", or "plugins.<Name>"), or after every change for "*". */
     subscribe(path: string, listener: Listener): () => void {
         let set = this.#listeners.get(path);
         if (!set) this.#listeners.set(path, (set = new Set()));
@@ -284,7 +284,7 @@ export class SettingsStore {
 
     #changed(path: string): void {
         this.#version++;
-        for (const listener of this.#listeners.get(path) ?? []) {
+        for (const listener of [...(this.#listeners.get(path) ?? []), ...(this.#listeners.get("*") ?? [])]) {
             try {
                 listener();
             } catch (error) {
