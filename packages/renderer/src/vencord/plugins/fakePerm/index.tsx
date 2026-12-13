@@ -10,13 +10,42 @@
 import definePlugin, { OptionType } from "@utils/types";
 import { FluxDispatcher, GuildMemberStore, GuildRoleStore, PermissionsBits, RestAPI, UserStore, VoiceStateStore } from "@webpack/common";
 import { findByPropsLazy, findStoreLazy } from "@webpack";
+import { SYM_LAZY_GET } from "@utils/lazy";
 
-const PermissionStore = findStoreLazy("PermissionStore") as any;
-const ChannelMemberStore = findStoreLazy("ChannelMemberStore") as any;
-const RolePermissionUtils1 = findByPropsLazy("isRoleHigher", "canManageRole") as any;
-const RolePermissionUtils2 = findByPropsLazy("canManageUserRole") as any;
-const RolePermissionUtils3 = findByPropsLazy("isRoleHigherThan") as any;
-const RolePermissionUtils4 = findByPropsLazy("getHighestRolePosition") as any;
+const lazies = {
+    PermissionStore: findStoreLazy("PermissionStore"),
+    ChannelMemberStore: findStoreLazy("ChannelMemberStore"),
+    RolePermissionUtils1: findByPropsLazy("isRoleHigher", "canManageRole"),
+    RolePermissionUtils2: findByPropsLazy("canManageUserRole"),
+    RolePermissionUtils3: findByPropsLazy("isRoleHigherThan"),
+    RolePermissionUtils4: findByPropsLazy("getHighestRolePosition"),
+};
+// Vantacord: a lazy proxy is always truthy, and touching one whose module Discord no longer has throws,
+// so each is resolved at start and kept only if it found a real object.
+let PermissionStore: any = null;
+let ChannelMemberStore: any = null;
+let RolePermissionUtils1: any = null;
+let RolePermissionUtils2: any = null;
+let RolePermissionUtils3: any = null;
+let RolePermissionUtils4: any = null;
+
+function resolveLazy(lazy: any): any {
+    try {
+        const value = lazy?.[SYM_LAZY_GET]?.();
+        return value && (typeof value === "object" || typeof value === "function") ? value : null;
+    } catch {
+        return null;
+    }
+}
+
+function resolveLazies() {
+    PermissionStore = resolveLazy(lazies.PermissionStore);
+    ChannelMemberStore = resolveLazy(lazies.ChannelMemberStore);
+    RolePermissionUtils1 = resolveLazy(lazies.RolePermissionUtils1);
+    RolePermissionUtils2 = resolveLazy(lazies.RolePermissionUtils2);
+    RolePermissionUtils3 = resolveLazy(lazies.RolePermissionUtils3);
+    RolePermissionUtils4 = resolveLazy(lazies.RolePermissionUtils4);
+}
 
 let cachedAllPermissions: bigint | null = null;
 function getAllPermissions() {
@@ -940,6 +969,7 @@ export default definePlugin({
 
         injectFakePermStyle(isEnabled);
         if (isEnabled) {
+            resolveLazies();
             this._patchPermissionStore();
             this._patchMemberStore();
             this._patchVoiceStore();
