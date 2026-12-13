@@ -218,6 +218,7 @@ const PLUGIN_HOSTS: Record<string, string[]> = {
     PasscodeLock: ["i.imgur.com"],
     // Both through fixed-host main-process helpers.
     ScamLinkDetector: ["raw.githubusercontent.com"],
+    WordBomb: ["raw.githubusercontent.com", "fr.wikipedia.org", "api.groq.com"],
     VoiceServerInfo: ["free.freeipapi.com"],
 };
 

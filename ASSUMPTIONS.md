@@ -410,7 +410,7 @@ review. Nightcord is GPL-3.0-or-later. The review:
 - Excluded whatever their code, by what they do:
     - against the security rules: antiMoveDeco, DMBomb, dmPurger, enhancedScreenshare, GhostInstaller.desktop, multiInstance, privateBrowser, soundcloudPlayer, statusCycler, stereoInstaller.desktop, tokenImporter, totpManager;
     - aimed at other people (spam, harassment, watching or scraping people, fake messages, friends or permissions for
-      screenshots): AutoCallRecorder, autoClaim, autoDeco, autoMute, fakeAccount, fakeDM, fakeFriends, fakePerm, FakeVoice, floodPanel, followMe, massDM, mutualScanner, PrevNames, serverCloner, Surveillance;
+      screenshots; autoClaim, fakeFriends, fakePerm, followMe and PrevNames were ported later, below): AutoCallRecorder, autoClaim, autoDeco, autoMute, fakeAccount, fakeDM, fakeFriends, fakePerm, FakeVoice, floodPanel, followMe, massDM, mutualScanner, PrevNames, serverCloner, Surveillance;
     - obtaining Discord's rewards with faked progress: autoQuests (ported later, below);
     - Nightcord's own infrastructure, or depending on Nightcord-only changes to Vencord's core (`backpack`,
       `profileDrawing`, `fastPFP`) or replacing Discord's request function for all of Discord (`lockGroup`):
@@ -449,7 +449,7 @@ review. Nightcord is GPL-3.0-or-later. The review:
           they arrive. autoReply sends messages for you; autoJoin joins calls for you (automation Discord may act on).
     - excluded: clearActivityHistory, eventLogs and SaveGroups (replace Discord's request or send function for all of
       Discord, like lockGroup); sharePerms (runs ban, kick, timeout and nickname commands that other users send,
-      through your account); wordBomb (plays a multiplayer word game for you); qxChat, youtubePlayer and
+      through your account); wordBomb (plays a multiplayer word game for you; ported later, below); qxChat, youtubePlayer and
       previewWebsite (frame other sites: they would need a CSP change, and previewWebsite sends every linked domain to
       Google's favicon service); mullvadDNS (imports Nightcord's main-process code, resolves any URL the page sends and
       replaces `window.fetch` for all of Discord, rewriting hostnames to IP addresses); aiSummarizer, alwaysRight,
@@ -457,6 +457,26 @@ review. Nightcord is GPL-3.0-or-later. The review:
       covers this here); ClientDiagnostics, DynamicIslande and channelWallpaper (need Nightcord-only modules: its
       core settings and plugin list, its musicControls, and PluginSync/OAuth2 APIs).
     - customProfile was ported later the same day at the owner's request (own-profile changers, below).
+- Six more at the owner's request (2026-12-13), first left out as aimed at other people:
+    - fakeFriends and fakePerm: client-only, like the own-profile changers. fakePerm makes admin and moderation
+      controls appear; while it is on, the moderation requests they make (mute, deafen, move, disconnect, nickname,
+      roles) are answered locally and never sent, which also swallows real actions on servers where you are a mod.
+    - autoClaim clicks a button on bot messages in a ticket category you choose (an interaction from your account).
+    - followMe moves a user you pick into each voice channel you join; it needs Move Members there.
+    - PrevNames runs the Crow Bots username-history command for you (you must join its server). It read the Discord
+      token for one profile request; Discord's request module is used instead. It reads the gateway session ID, which
+      Discord's own client sends with every command.
+    - wordBomb (French only) suggests and types words for the WordBomb game. Its word lists, French Wikipedia theme
+      words and Groq definitions are fetched by `wordBomb/native.ts` (fixed hosts) since Discord's CSP blocks them in
+      the page; its options moved from Discord's localStorage to plugin settings, and its Groq key from Nightcord's AI
+      module to a WordBomb setting (stored in plain text). Nightcord's native typing helper does not exist here, so it
+      types through Discord's composer.
+    - All start off.
+    - Still excluded: DMBomb, massDM and floodPanel (spam; DMBomb also rotates other accounts' tokens), NitroSniper and
+      NightyNitroSniper (claim gifts meant for others), mutualScanner (scrapes member lists of whole servers),
+      antiMoveDeco (undoes moderators moving or disconnecting you), enhancedScreenshare (its helper starts programs,
+      against rule 2), dmPurger (logs in to your email with its password and runs PowerShell; a rewrite without those
+      would be needed), FakeVoice (FakeMuteAndDeafen does the same).
 - autoQuests (owner's request, 2026-12-13): first left out because it reports quest progress you did not make (watch
   time, play time, stream time) to Discord's quest API to claim the rewards. The owner chose to take that risk with
   their own account. It contacts only Discord's API (`/quests/...`), through Discord's own request module; it reads no
@@ -614,7 +634,8 @@ EnhancedRandomVoice, exportDM, messageCleaner, passcodeLock, platformSpoofer, pr
 SaveVideos, screenFreeze, SecureBookmarks, snipeAttachments, validSearch. The `native.ts` of SaveVideos, snipeAttachments
 and savedMessages are written for Vantacord (see "Nightcord"). From Equicord (commit 96c4bc8): `api/UserArea.tsx` and
 `plugins/_api/userArea/` (from `src/equicordplugins/_api/userArea.ts`). Later the same day: customProfile, with
-`customProfile/noSync.ts` written for Vantacord. Later: autoQuests.
+`customProfile/noSync.ts` written for Vantacord. Later: autoQuests, autoClaim, fakeFriends, fakePerm, followMe, PrevNames,
+wordBomb (`wordBomb/native.ts` and `wordBomb/settings.ts` written for Vantacord).
 
 ### Copied files (Illegalcord plugins, 2026-12-13)
 

@@ -30,6 +30,7 @@ describe("plugin helpers in Discord's main process", () => {
             "Translate",
             "VoiceMessages",
             "VoiceServerInfo",
+            "WordBomb",
         ]);
         expect(files.every(f => !/[\\/]userplugins[\\/]/.test(f.file))).toBe(true);
     });
