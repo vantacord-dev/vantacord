@@ -3,14 +3,15 @@
 // Vantacord's SilentDelete, written for Vantacord (not in Vencord or Equicord; Nightcord's plugin of this name was
 // not used). Deletes one of your own messages after first editing it to a replacement text, so message loggers that
 // keep only a deleted message's last version record the replacement. Loggers that also keep edit history (such as
-// MessageLogger with "Log edits" on) still have the original text: nothing can take back what another client has seen.
+// MessageLogger with "Log edits" on, its default) still have the original text: nothing can take back what another
+// client has seen. Your own MessageLogger is told to forget the message, as its "Remove message history" does.
 
 import { findGroupChildrenByChildId, type NavContextMenuPatchCallback } from "@api/ContextMenu";
 import { definePluginSettings } from "@api/Settings";
 import { TrashIcon } from "@components/Icons";
 import { Logger } from "@utils/Logger";
 import definePlugin, { OptionType } from "@utils/types";
-import { Menu, MessageActions, showToast, UserStore } from "@webpack/common";
+import { FluxDispatcher, Menu, MessageActions, showToast, UserStore } from "@webpack/common";
 
 const logger = new Logger("SilentDelete");
 
@@ -46,6 +47,8 @@ async function silentDelete(message: OwnMessage) {
         await MessageActions.editMessage(message.channel_id, message.id, { content: replacementText });
         await new Promise(resolve => setTimeout(resolve, delay));
         await MessageActions.deleteMessage(message.channel_id, message.id);
+        // MessageLogger drops a message on a delete marked mlDeleted, edit history included; without it, it does nothing.
+        FluxDispatcher.dispatch({ type: "MESSAGE_DELETE", channelId: message.channel_id, id: message.id, mlDeleted: true });
     } catch (error) {
         logger.error("Could not delete the message", error);
         showToast({ text: "SilentDelete: the message could not be deleted", variant: "critical" });
@@ -63,7 +66,7 @@ const messageMenuPatch: NavContextMenuPatchCallback = (children, { message }: { 
 export default definePlugin({
     name: "SilentDelete",
     description:
-        "Adds Silent Delete to your own messages: edits the message to a replacement text, then deletes it, so message loggers that keep only the last version log the replacement. Loggers that keep edit history still see the original.",
+        "Adds Silent Delete to your own messages: edits the message to a replacement text, then deletes it, so message loggers that keep only the last version log the replacement. Your own MessageLogger forgets it. Other people's loggers that keep edit history (MessageLogger does by default) still see the original.",
     authors: [{ name: "Vantacord", id: 0n }],
     tags: ["Chat", "Privacy"],
     settings,
