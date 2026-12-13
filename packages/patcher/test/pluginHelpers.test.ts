@@ -16,6 +16,7 @@ describe("plugin helpers in Discord's main process", () => {
             "DirectFileDownload",
             "GhostClient",
             "GifProviderSwitcher",
+            "MacOsButtons",
             "OpenInApp",
             "ShikiCodeblocks",
             "Translate",

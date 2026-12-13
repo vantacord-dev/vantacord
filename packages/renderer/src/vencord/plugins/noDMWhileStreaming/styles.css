@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Vantacord: copied from Nightcord (https://source.nightcord.st/nightcord/nightcord) src/nightcordplugins/noDMWhileStreaming/styles.css at d3cca3f after review; its notice, if any, follows. */
+/* Styles for NoDMWhileStreaming plugin */
+
+/* Hide the entire row container of DM/Group items when streaming is active */
+.no-dm-while-streaming-active [class*="privateChannels_"] [class*="channel_"]:has(a[href^="/channels/@me/"]:not([href="/channels/@me"]):not([href="/channels/@me/message-requests"]):not([href="/channels/@me/store"]):not([href^="/channels/@me/ai"])),
+.no-dm-while-streaming-active [class*="privateChannels_"] [class*="interactive_"]:has(a[href^="/channels/@me/"]:not([href="/channels/@me"]):not([href="/channels/@me/message-requests"]):not([href="/channels/@me/store"]):not([href^="/channels/@me/ai"])),
+.no-dm-while-streaming-active [class*="privateChannels_"] a[href^="/channels/@me/"]:not([href="/channels/@me"]):not([href="/channels/@me/message-requests"]):not([href="/channels/@me/store"]):not([href^="/channels/@me/ai"]) {
+    display: none !important;
+}

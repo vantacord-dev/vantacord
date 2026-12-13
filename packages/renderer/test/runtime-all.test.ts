@@ -78,11 +78,14 @@ describe("built renderer bundle, every plugin enabled", () => {
         // the DeveloperMode setting, Constants, Discord's state library, Web Workers and main-process helpers);
         // everything else must start.
         expect(status.filter(p => p.enabled && !p.started).map(p => p.name)).toEqual([
+            "Abbreviation",
+            "AddNickname",
             "BetterRoleContext",
             "BetterSessions",
             "Decor",
             "DontRoundMyTimestamps",
             "EditUsers",
+            "FollowUser",
             "HideMedia",
             "ImplicitRelationships",
             "KeepCurrentChannel",

@@ -134,6 +134,12 @@ replacement text (default "."), wait (default 500 ms) and delete it, with Discor
 keep only a deleted message's last version record the replacement; loggers that keep edit history, such as
 MessageLogger with "Log edits" on, still have the original. Not yet checked in Discord.
 
+**Nightcord plugins (2026-12-13).** At the owner's request, Nightcord's 157 own plugins were reviewed (ASSUMPTIONS.md,
+"Nightcord"): 42 ported, 37 not yet reviewed, the rest excluded or already here. Two token fallbacks were removed.
+They run on Vantacord's newer Vencord base through a small compatibility module (older toasts, Button, Text, Forms,
+Flex and modals) and Equicord's header-bar button API, now part of the adapter. Translations (fr, es, ru, zh) were not
+copied; the plugins show English. Not yet checked in Discord.
+
 Still open from the run:
 
 - Individual features in use (beyond those listed above) are not checked one by one. PlatformIndicators' profile

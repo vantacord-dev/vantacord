@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Vantacord: copied from Nightcord (https://source.nightcord.st/nightcord/nightcord) src/nightcordplugins/quickMessages/components/ChatBarButton.tsx at d3cca3f
+// after review (see ASSUMPTIONS.md); its notice, if any, follows. Local changes are marked "Vantacord:".
+/*
+ * Nightcord, a Discord client mod
+ * Copyright (c) 2026 Vendicated and contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import { ChatBarButton, ChatBarButtonFactory } from "@api/ChatButtons";
+import { openModal } from "@utils/modal";
+
+import { QuickMessagesIcon } from "./Icons";
+import { QuickMessagesModal } from "./QuickMessagesModal";
+import { t } from "@api/pluginI18n" /* Vantacord: was ../../autoTranslateNightcord */;
+import { settings } from "../index";
+
+export const QuickMessagesChatBarButton: ChatBarButtonFactory = ({ isMainChat, channel }) => {
+    if (!isMainChat) return null;
+    if (!settings.store.showInChatBar) return null;
+
+    function handleOpen(e?: any) {
+        if (e) {
+            e.preventDefault?.();
+            e.stopPropagation?.();
+        }
+        openModal(props => (
+            <QuickMessagesModal
+                rootProps={props}
+                channel={channel}
+                autoCloseOnSend={settings.store.autoCloseOnSend}
+            />
+        ));
+    }
+
+    return (
+        <ChatBarButton
+            tooltip={t("Quick Messages")}
+            onClick={handleOpen}
+            onContextMenu={handleOpen}
+            buttonProps={{ "aria-haspopup": "dialog" }}
+        >
+            <QuickMessagesIcon width={20} height={20} />
+        </ChatBarButton>
+    );
+};

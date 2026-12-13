@@ -8,6 +8,7 @@
 
 import * as ChatButtons from "@api/ChatButtons";
 import * as Commands from "@api/Commands";
+import * as HeaderBar from "@api/HeaderBar";
 import * as MemberListDecorators from "@api/MemberListDecorators";
 import * as MessageAccessories from "@api/MessageAccessories";
 import * as MessageDecorations from "@api/MessageDecorations";
@@ -81,6 +82,7 @@ export function installVencordCompat(): void {
         Api: {
             ChatButtons,
             Commands,
+            HeaderBar,
             MemberListDecorators,
             MessageAccessories,
             MessageDecorations,

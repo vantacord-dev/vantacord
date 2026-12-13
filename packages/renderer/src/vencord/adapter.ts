@@ -7,6 +7,12 @@
 // src/api/PluginManager.ts (GPL-3.0-or-later, Copyright (c) 2022 Vendicated and contributors).
 
 import { addChatBarButton, removeChatBarButton } from "@api/ChatButtons";
+import {
+    addChannelToolbarButton,
+    addHeaderBarButton,
+    removeChannelToolbarButton,
+    removeHeaderBarButton,
+} from "@api/HeaderBar";
 import { registerCommand, unregisterCommand } from "@api/Commands";
 import { addMemberListDecorator, removeMemberListDecorator } from "@api/MemberListDecorators";
 import { addMessageAccessory, removeMessageAccessory } from "@api/MessageAccessories";
@@ -36,6 +42,7 @@ function neededApis(p: VencordPlugin): string[] {
     if (p.commands?.length) apis.push("CommandsAPI");
     if (p.onBeforeMessageEdit || p.onBeforeMessageSend || p.onMessageClick) apis.push("MessageEventsAPI");
     if (p.chatBarButton) apis.push("ChatInputButtonAPI");
+    if (p.headerBarButton) apis.push("HeaderBarAPI");
     if (p.renderMemberListDecorator) apis.push("MemberListDecoratorsAPI");
     if (p.renderMessageAccessory) apis.push("MessageAccessoriesAPI");
     if (p.renderMessageDecoration) apis.push("MessageDecorationsAPI");
@@ -273,6 +280,13 @@ export function fromVencord(plugin: PluginDef): PluginDefinition {
         if (p.managedStyle) enableStyle(p.managedStyle);
         if (p.userProfileBadge) addProfileBadge(p.userProfileBadge);
         if (p.chatBarButton) addChatBarButton(name, p.chatBarButton.render, p.chatBarButton.icon);
+        // Equicord's headerBarButton; some plugins give only an icon and add their buttons themselves.
+        if (p.headerBarButton?.render)
+            (p.headerBarButton.location === "channeltoolbar" ? addChannelToolbarButton : addHeaderBarButton)(
+                name,
+                p.headerBarButton.render,
+                p.headerBarButton.priority,
+            );
         if (p.renderMemberListDecorator) addMemberListDecorator(name, p.renderMemberListDecorator);
         if (p.renderMessageDecoration) addMessageDecoration(name, p.renderMessageDecoration);
         if (p.renderMessageAccessory) addMessageAccessory(name, p.renderMessageAccessory);
@@ -291,6 +305,10 @@ export function fromVencord(plugin: PluginDef): PluginDefinition {
             if (p.managedStyle) disableStyle(p.managedStyle);
             if (p.userProfileBadge) removeProfileBadge(p.userProfileBadge);
             if (p.chatBarButton) removeChatBarButton(name);
+            if (p.headerBarButton?.render)
+                (p.headerBarButton.location === "channeltoolbar" ? removeChannelToolbarButton : removeHeaderBarButton)(
+                    name,
+                );
             if (p.renderMemberListDecorator) removeMemberListDecorator(name);
             if (p.renderMessageDecoration) removeMessageDecoration(name);
             if (p.renderMessageAccessory) removeMessageAccessory(name);

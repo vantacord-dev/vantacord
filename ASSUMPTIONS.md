@@ -5,22 +5,22 @@ are never deleted; superseded entries are marked as such.
 
 ## Decisions made by the project owner (2026-12-12)
 
-| #   | Topic             | Decision                                                                                                                                                                                                                                                     |
-| --- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | License           | GPL-3.0-or-later. Code from other projects is reused only when its license permits it, with its copyright notice and attribution kept, and listed under "Third-party code" below.                                                                            |
-| 2   | Reference code    | Vencord and Equicord are cloned for research into `../vantacord-refs/` (outside this repository, never committed). Nightcord: see "Nightcord" below.                                                                                                         |
-| 3   | Test target       | Discord PTB. Stable was left alone until 2026-12-12, when the owner lifted that rule and Stable moved from Vencord to Vantacord.                                                                                                                             |
-| 4   | Discord internals | Discord's internal modules may be inspected through DevTools in the PTB test client. The owner logs in; tokens and credentials are never accessed or extracted.                                                                                              |
-| 5   | pnpm              | Pinned in `packageManager` and run through Corepack.                                                                                                                                                                                                         |
-| 6   | Git               | Local repository with one commit per phase. Nothing is pushed without the owner's permission.                                                                                                                                                                |
-| 7   | Delivery          | Real files on disk, built and tested; results reported honestly.                                                                                                                                                                                             |
-| 8   | Outside services  | ReviewDB and Decor server addresses are configurable; public community servers may reject clients other than Vencord. Translate supports Google's unofficial endpoint and DeepL with a user-provided key.                                                    |
-| 9   | AIAssistant       | OpenAI-compatible APIs and Anthropic's API directly; provider, model and endpoint are configurable; no API key is ever hardcoded.                                                                                                                            |
-| 10  | GhostClient       | Starts with one account per installed Discord channel (Stable, PTB, Canary). More profiles only after they are tested against the current Discord version.                                                                                                   |
-| 11  | Web build         | Chrome Manifest V3 and Firefox extensions. No userscript in the initial release.                                                                                                                                                                             |
-| 12  | Release signing   | No code-signing certificates. Releases are unsigned and the README explains the resulting warnings. Update manifests are still signed with a project key (see Security rules).                                                                               |
-| 13  | Pacing            | Work stops after each phase for review.                                                                                                                                                                                                                      |
-| 14  | Plugin sources    | From Phase 6, plugins are ported from Vencord (and from Equicord where Vencord has none) rather than rewritten. Both are GPL-3.0-or-later; each copied file keeps its copyright notice and is listed under "Third-party code". Nightcord code is never used. |
+| #   | Topic             | Decision                                                                                                                                                                                                                                                                                                                               |
+| --- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | License           | GPL-3.0-or-later. Code from other projects is reused only when its license permits it, with its copyright notice and attribution kept, and listed under "Third-party code" below.                                                                                                                                                      |
+| 2   | Reference code    | Vencord and Equicord are cloned for research into `../vantacord-refs/` (outside this repository, never committed). Nightcord: see "Nightcord" below.                                                                                                                                                                                   |
+| 3   | Test target       | Discord PTB. Stable was left alone until 2026-12-12, when the owner lifted that rule and Stable moved from Vencord to Vantacord.                                                                                                                                                                                                       |
+| 4   | Discord internals | Discord's internal modules may be inspected through DevTools in the PTB test client. The owner logs in; tokens and credentials are never accessed or extracted.                                                                                                                                                                        |
+| 5   | pnpm              | Pinned in `packageManager` and run through Corepack.                                                                                                                                                                                                                                                                                   |
+| 6   | Git               | Local repository with one commit per phase. Nothing is pushed without the owner's permission.                                                                                                                                                                                                                                          |
+| 7   | Delivery          | Real files on disk, built and tested; results reported honestly.                                                                                                                                                                                                                                                                       |
+| 8   | Outside services  | ReviewDB and Decor server addresses are configurable; public community servers may reject clients other than Vencord. Translate supports Google's unofficial endpoint and DeepL with a user-provided key.                                                                                                                              |
+| 9   | AIAssistant       | OpenAI-compatible APIs and Anthropic's API directly; provider, model and endpoint are configurable; no API key is ever hardcoded.                                                                                                                                                                                                      |
+| 10  | GhostClient       | Starts with one account per installed Discord channel (Stable, PTB, Canary). More profiles only after they are tested against the current Discord version.                                                                                                                                                                             |
+| 11  | Web build         | Chrome Manifest V3 and Firefox extensions. No userscript in the initial release.                                                                                                                                                                                                                                                       |
+| 12  | Release signing   | No code-signing certificates. Releases are unsigned and the README explains the resulting warnings. Update manifests are still signed with a project key (see Security rules).                                                                                                                                                         |
+| 13  | Pacing            | Work stops after each phase for review.                                                                                                                                                                                                                                                                                                |
+| 14  | Plugin sources    | From Phase 6, plugins are ported from Vencord (and from Equicord where Vencord has none) rather than rewritten. Both are GPL-3.0-or-later; each copied file keeps its copyright notice and is listed under "Third-party code". Nightcord code is used only after the review recorded under "Nightcord" (owner's decision, 2026-12-13). |
 
 ## Security rules
 
@@ -396,8 +396,30 @@ currently running` on start. An A/B run showed the same error on unmodified PTB,
 The official source repository is `https://source.nightcord.st/nightcord/nightcord`. This is confirmed by the release
 API URL hardcoded in Nightcord's own installer (`/api/v1/repos/nightcord/nightcord/releases/latest`). With the owner's
 go-ahead it was cloned on 2026-12-12 (commit d3cca3f, hooks and LFS disabled) into `../vantacord-refs/Nightcord`,
-outside this repository. Its code contains the patterns listed under Security rules, so it is used only as a
-description of features, never as a source of code.
+outside this repository. Its code contains the patterns listed under Security rules, so until 2026-12-13 it was used
+only as a description of features.
+
+On 2026-12-13 the owner asked for Nightcord's own plugins (`src/nightcordplugins`, 157 of them) to be ported after
+review. Nightcord is GPL-3.0-or-later. The review:
+
+- Every file was screened for token and credential access, cookies and other apps' storage, child processes and
+  PowerShell, `eval`, `new Function`, remote scripts, Mellowtel, encoded or obfuscated strings (every hit was an
+  image, an encryption helper or a decoder) and the hosts contacted.
+- Excluded whatever their code, by what they do:
+    - against the security rules: antiMoveDeco, DMBomb, dmPurger, enhancedScreenshare, GhostInstaller.desktop, multiInstance, privateBrowser, soundcloudPlayer, statusCycler, stereoInstaller.desktop, tokenImporter, totpManager;
+    - aimed at other people (spam, harassment, watching or scraping people, fake messages, friends or permissions for
+      screenshots): AutoCallRecorder, autoClaim, autoDeco, autoMute, fakeAccount, fakeDM, fakeFriends, fakePerm, FakeVoice, floodPanel, followMe, massDM, mutualScanner, PrevNames, serverCloner, Surveillance;
+    - obtaining Discord's rewards with faked progress: autoQuests;
+    - Nightcord's own infrastructure, or depending on Nightcord-only changes to Vencord's core (`backpack`,
+      `profileDrawing`, `fastPFP`) or replacing Discord's request function for all of Discord (`lockGroup`):
+      _kamidereCompat, _utils, autoTranslateNightcord, backpack, compactMode, fastPFP, lockGroup, nightcordAI, nightcordOfficialDM, nightcordUpdater, profileDrawing, stealthMode;
+    - already in Vantacord from Vencord or Equicord: _api, antiDeleteMessage, callTimer, crashHandler, disableCallIdle, ghostClient, hideAttachments, imageLink, imageZoom, memberCount, messageLogger, noUnblockToJump, optimisations, pinDms, platformIndicators, previewMessage, reverseImageSearch, showHiddenChannels, showHiddenThings, spotifyCrack, translate, unlockEmoji, userVoiceShow, validUser, voiceDownload, voiceMessages, VolumeBooster;
+    - Equicord's or Vencord's plugins under a Nightcord header, to be taken from the original if wanted: equicordHelper, equicordToolbox, iconViewer, ignoreCalls, messageLoggerEnhanced, musicControls, themeLibrary, unlimitedAccounts, viewIcons, whosWatching.
+- In the plugins ported (listed under "Third-party code"), every line that touches the network, storage, the keyboard,
+  the page's HTML, Electron or Discord's API, and every patch replacement, was read; the rest was not read line by
+  line. Two plugins read the Discord token as a fallback (`hypeSquadChanger`, `bulkFriendRemove`); the fallback was
+  removed and Discord's own modules are used. Plugins that Nightcord turned on by default, or required, start off.
+- Not yet reviewed: aiSummarizer, alwaysRight, antiDMAll, autoCorrect, autoJoin, autoReply, autoResponder, bigFileUpload, channelWallpaper, clearActivityHistory, ClientDiagnostics, customProfile, customStream, DynamicIslande, encryptedMessage, EnhancedRandomVoice, eventLogs, exportDM, messageCleaner, mullvadDNS, passcodeLock, platformSpoofer, previewHTML, previewWebsite, qxChat, savedMessages, SaveGroups, SaveThem, SaveVideos, screenFreeze, SecureBookmarks, sharePerms, snipeAttachments, validSearch, voiceDictation, wordBomb, youtubePlayer.
 
 ## Third-party code
 
@@ -471,3 +493,13 @@ the common change is that imports point at Vantacord's API.
 
 `packages/renderer/src/core/patcher/intl.ts` is not copied: it computes Discord's translation-key hashes (xxHash64,
 written from the published algorithm) the way Discord's MIT-licensed discord-intl library does.
+
+### Copied files (Nightcord plugins, 2026-12-13)
+
+From Nightcord (https://source.nightcord.st/nightcord/nightcord, commit d3cca3f, `src/nightcordplugins/`),
+GPL-3.0-or-later, copyright Vendicated and contributors and Nightcord contributors (as each file's header says), after
+the review described under "Nightcord": abreviation, addNickname, antiNickname, antiStereo, audioLimiter, autoAFK, autoUnmute, bulkFriendRemove, cancelFriendRequest, ClearDMs, ClearGroups, closeGroup, copyProfileId, doubleEmoji, fakeDeleteMessage, fastDiscord, fastPing, fixScreenshare, followUser, gifConvertor, hypeSquadChanger, lastSeen, leaveAllServers, lightcord, liveWallpaper, macOsButtons, muteAllServers, noCaps, noDMWhileStreaming, quickDM, quickMessages, realtimeTimestamps, SaveProfile, selfDestruct, serverFolderIcons, showID, smartPingFilters, SmoothType, streamProof, uncompressedImages, voiceChannelSearch, voiceIsolator (in `packages/renderer/src/vencord/plugins/`). Each
+file's header names its source path; local changes are marked "Vantacord:". Also copied for them: from Equicord
+(commit 96c4bc8) `api/HeaderBar.tsx` and `plugins/_api/headerBar/` (from `src/equicordplugins/_api/headerBar.ts`);
+from Vencord (commit 7d6d15f) `utils/modal.tsx` and `components/BaseText.tsx`. `api/nightcordCompat.tsx` follows
+Vencord's removed `ButtonCompat` and `TextCompat` (as kept in Nightcord); `api/pluginI18n.ts` is written for Vantacord.
