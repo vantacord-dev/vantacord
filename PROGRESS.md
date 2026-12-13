@@ -88,6 +88,26 @@ ContextMenuAPI cannot add the menu's arguments to Favorites' channel context men
 module 232210), whose code is in a class field where `arguments` is a syntax error. Plugins still add their items to
 that menu, without arguments. The report checks that patches apply, not that each feature then behaves right.
 
+**More Vencord plugins (2026-12-13).** 43 of the plugins the owner had enabled in Vencord were copied from Vencord
+(7d6d15f), with notices kept, into `packages/renderer/src/vencord/plugins`, and turned on in Stable with their Vencord
+options; the catalog now has 127 plugins. NoTrack, FixDiscordCss and ConcatenatedComponentExtractor are required, as in
+Vencord. Changes from upstream:
+
+- GifProviderSwitcher: no API keys are built in. Tenor and Giphy are used only with the owner's own key in the plugin's
+  settings; without one, Discord's own GIF search is used. It may contact `api.tenor.com` and `api.giphy.com`, and
+  ReverseImageSearch `icons.duckduckgo.com` (the engine icons); both are listed in `PLUGIN_HOSTS`.
+- DirectFileDownload's main-process helper is allowed in the helper list; it only fetches Discord CDN URLs over HTTPS.
+- Vencord plugins with the default `startAt` now start once Discord has connected (`CONNECTION_OPEN`), as in Vencord;
+  BetterSessions failed before, reading the current user too early. Starting happens in the background, so the login
+  screen and other plugins are not held up; a stop before then cancels it (`test/vencordStart.test.ts`).
+
+In Stable all 92 enabled plugins start and Discord connects; the patch report passes 352 patches with the same single
+skip. Not ported: ShikiCodeblocks (loads its worker and wasm from cdn.jsdelivr.net, which is remote code, and needs npm
+packages), oneko (fetches its script from GitHub at run time; it would need to be bundled), BetterYouTubeEmbeds and
+FixSpotifyEmbeds (their main-process code hooks every window and injects scripts into frames, which the helper model
+does not allow), and VencordToolbox (Vantacord's toolbar does the same). FixYoutubeEmbeds and YoutubeAdblock are not in
+Vencord or Equicord. Most of the new plugins' features have not been checked in use.
+
 Still open from the run:
 
 - Individual features in use (beyond those listed above) are not checked one by one. PlatformIndicators' profile

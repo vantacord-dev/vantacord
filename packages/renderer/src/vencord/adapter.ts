@@ -17,6 +17,7 @@ import { definePluginSettings, definitions } from "@api/Settings";
 import { disableStyle, enableStyle } from "@api/Styles";
 import type { Patch, PatchReplacement, PluginDef, PluginSettingDef as PluginOptionsItem } from "@utils/types";
 import { OptionType } from "@utils/types";
+import { onceReady } from "@webpack";
 
 import type { PatchDefinition, PluginDefinition, SettingDefinition, SettingsSchema } from "../api/types";
 import { logger } from "../core/logger";
@@ -200,7 +201,14 @@ const PLUGIN_HOSTS: Record<string, string[]> = {
     ReviewDB: ["manti.vendicated.dev"],
     MoreCommands: ["api.thecatapi.com", "api.thedogapi.com", "www.reddit.com", "nekos.best"],
     petpet: ["raw.githubusercontent.com"],
+    // Only with the user's own API key set (none is built in); otherwise Discord's own GIF search.
+    GifProviderSwitcher: ["api.tenor.com", "api.giphy.com"],
+    // The menu shows each search engine's icon; picking an engine opens it in the browser.
+    ReverseImageSearch: ["icons.duckduckgo.com"],
 };
+
+let connected = false;
+void onceReady.then(() => (connected = true));
 
 export function fromVencord(plugin: PluginDef): PluginDefinition {
     const p = plugin as VencordPlugin;
@@ -241,9 +249,23 @@ export function fromVencord(plugin: PluginDef): PluginDefinition {
     const start = p.start as (() => void) | undefined;
     const stop = p.stop as (() => void) | undefined;
     let unwatch = () => {};
+    // Vencord starts plugins with the default startAt (WebpackReady) once Discord has connected
+    // (CONNECTION_OPEN), so their start() may expect the current user. Waiting for that here would hold up
+    // every plugin after it, and all of them on the login screen, so it happens in the background; a stop
+    // before then cancels it, and its errors are logged, as the plugin already counts as started. Once Discord
+    // has connected, plugins start right away as usual.
+    const waitsForConnection = (p.startAt ?? "WebpackReady") === "WebpackReady";
+    let ticket = 0;
+    p.start = async function (this: VencordPlugin) {
+        if (!waitsForConnection || connected) return startNow();
+        const mine = ++ticket;
+        void onceReady
+            .then(() => (mine === ticket ? startNow() : undefined))
+            .catch(error => log.error(`${name}: start() threw`, error));
+    };
     // Async, so a failing async start() fails the plugin instead of becoming an unhandled rejection;
     // its features are only registered once start() has finished.
-    p.start = async function (this: VencordPlugin) {
+    async function startNow() {
         await start?.call(p);
         for (const command of p.commands ?? []) registerCommand(command, name);
         if (p.managedStyle) enableStyle(p.managedStyle);
@@ -256,10 +278,11 @@ export function fromVencord(plugin: PluginDef): PluginDefinition {
             addMessagePopoverButton(name, p.messagePopoverButton.render, p.messagePopoverButton.icon);
         if (defined) unwatch = watchOnChange(name, defined.def);
         p.started = true;
-    };
+    }
     p.stop = function (this: VencordPlugin) {
+        ticket++;
         try {
-            stop?.call(p);
+            if (p.started || !waitsForConnection) stop?.call(p);
         } finally {
             unwatch();
             for (const command of p.commands ?? []) unregisterCommand(command.name);

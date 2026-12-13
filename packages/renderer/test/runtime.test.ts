@@ -91,7 +91,8 @@ describe("built renderer bundle", () => {
 
         expect(logs.some(l => l.includes("starting in the page"))).toBe(true);
         // Required plugins plus those on by default: NoticesAPI (required) and CrashHandler joined in Phase 8.
-        expect(logs.some(l => l.includes("Started 5 plugins"))).toBe(true);
+        // The Vencord core ports NoTrack, FixDiscordCss and ConcatenatedComponentExtractor are required, as in Vencord.
+        expect(logs.some(l => l.includes("Started 8 plugins"))).toBe(true);
         expect(logs.filter(l => l.startsWith("error"))).toEqual([]);
     });
 });

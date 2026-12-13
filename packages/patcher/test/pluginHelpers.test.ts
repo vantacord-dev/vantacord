@@ -13,6 +13,7 @@ describe("plugin helpers in Discord's main process", () => {
         expect(files.map(f => f.name)).toEqual([
             "AIAssistant",
             "BetterAudioPlayer",
+            "DirectFileDownload",
             "GhostClient",
             "OpenInApp",
             "Translate",

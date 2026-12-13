@@ -4,7 +4,8 @@
 import { ChatBarButtonMap } from "@api/ChatButtons";
 import { definePluginSettings, migratePluginSettings, runPendingMigrations } from "@api/Settings";
 import { OptionType } from "@utils/types";
-import { afterEach, describe, expect, it } from "vitest";
+import { _resolveReady } from "@webpack";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import type { PluginDefinition } from "../src/api/types";
 import { validatePlugin } from "../src/core/plugins";
@@ -63,6 +64,12 @@ function demo(log: unknown[]) {
         },
     } as never) as Demo;
 }
+
+// Discord has connected: Vencord plugins start right away (see vencordStart.test.ts for before).
+beforeAll(async () => {
+    _resolveReady();
+    await Promise.resolve();
+});
 
 describe("Vencord plugins in Vantacord", () => {
     afterEach(() => setActiveSettings(undefined));

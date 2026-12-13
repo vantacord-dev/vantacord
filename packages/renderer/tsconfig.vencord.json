@@ -42,6 +42,7 @@
         // Checked here, with Vencord's aliases, instead of in tsconfig.check.json.
         "test/vencord.test.ts",
         "test/vencordMenu.test.ts",
+        "test/vencordStart.test.ts",
         "test/aiAssistant.test.ts",
         "test/ghostClient.test.ts"
     ],

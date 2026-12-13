@@ -54,7 +54,17 @@ describe("built renderer bundle, every plugin enabled", () => {
         const g = globalThis as Global;
         const wreq = makeRuntime({
             react: m => void (m.exports = React),
-            flux: m => void (m.exports = { default: { dispatch() {}, subscribe() {}, unsubscribe() {} } }),
+            // Reports Discord as connected at once, so Vencord ports' start() runs (Vencord waits for it).
+            flux: m =>
+                void (m.exports = {
+                    default: {
+                        dispatch() {},
+                        subscribe(event: string, callback: () => void) {
+                            if (event === "CONNECTION_OPEN") callback();
+                        },
+                        unsubscribe() {},
+                    },
+                }),
         });
         wreq("react");
         wreq("flux");
@@ -68,7 +78,10 @@ describe("built renderer bundle, every plugin enabled", () => {
         // the DeveloperMode setting, Constants, Discord's state library); everything else must start.
         expect(status.filter(p => p.enabled && !p.started).map(p => p.name)).toEqual([
             "BetterRoleContext",
+            "BetterSessions",
             "Decor",
+            "DontRoundMyTimestamps",
+            "EditUsers",
             "HideMedia",
             "ImplicitRelationships",
             "KeepCurrentChannel",
