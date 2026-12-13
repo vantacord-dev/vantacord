@@ -490,7 +490,7 @@ on disk) into `../vantacord-refs/Illegalcord` for review and screened like Night
       GhostSelfbot, MultiInstance, PrivateSearchEngine.desktop, RamOptimizer.desktop, SecureZipper,
       stereoInstaller.desktop, vencord-gpubinder-main, yMusicSync.desktop, SoundcloudRPC.desktop;
     - aimed at other people or at Discord's rules (spam, bypassing server moderation, faking mute, taking gifts,
-      watching or scraping people, detecting blocks): AutoModBypass, detectBlock, dontLimitMe, FakeMuteAndDeafen,
+      watching or scraping people, detecting blocks; FakeMuteAndDeafen and serverCloner were ported later, below): AutoModBypass, detectBlock, dontLimitMe, FakeMuteAndDeafen,
       MassMention, mutualScanner, NightyNitroSniper, NitroSniper, OSINTToolkit, presenceLab, serverCloner, stalker,
       statusCycler, Surveillance;
     - replacing Discord's request function for all of Discord: Silentcall;
@@ -511,6 +511,17 @@ on disk) into `../vantacord-refs/Illegalcord` for review and screened like Night
   other Nightcord users to see; `customProfile/noSync.ts` (written for Vantacord) replaces Nightcord's PluginSync and
   OAuth2 modules, so sharing and seeing others' shared profiles are always off. Still excluded: Nightcord's fakeAccount
   (copies a real person's profile onto yours), fakeDM (fake messages from real people), fakeFriends and fakePerm.
+- FakeMuteAndDeafen and serverCloner (owner's request, 2026-12-13), first left out as aimed at other people:
+    - FakeMuteAndDeafen tells Discord's server you are muted or deafened (so others see the icon) while your client keeps
+      sending your microphone or playing their voices. It changes only your own voice state and local audio; it
+      contacts nothing. Its `/fakemute` and `/fakedeafen` commands only reply locally.
+    - serverCloner (Illegalcord's, not Nightcord's, which reads the Discord token) copies a server you can see (channels,
+      roles, emoji, stickers, soundboard, onboarding, settings) into a new server or one you own, through Discord's own
+      request module and its CDN. Before it overwrites a server you own it asks; it then deletes that server's channels
+      and roles. The source server is only read. Removed: its version display and update check against the cloner's
+      GitHub repository (`components/VersionDisplay.tsx`, `components/UpdateModal.tsx`, `constants.ts`), which also
+      opened a browser link.
+    - Both start off.
 - Not reviewed yet: DiscordHardened (4,500 lines), IGP (bundles a minified OpenPGP.js build that could not be checked
   against its source; keyserver lookups would also need a helper), AnonLiDrop (an anon.li uploader; BigFileUpload
   covers uploads).
@@ -612,5 +623,5 @@ copyright Vendicated and contributors, Equicord contributors and Illegalcord con
 says), after the review under "Illegalcord": boosterCount, clanSwitcher, consoleCleaner, disableAnimations,
 embeddedURLs, expandedWidgets, fastGifPicker, hisakosOptimizations, openOptimizer, opSec, scamLinkDetector,
 screenShareAlert, silentEdit, soundPad, staffDetector, stereoScreenshareAudio, twoFaHider, typingFriends,
-voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer, and later badgesSelector, larpCord, serverBadges (folder names in `packages/renderer/src/vencord/plugins/`; each
+voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer, and later badgesSelector, larpCord, serverBadges, fakeMuteAndDeafen, serverCloner (folder names in `packages/renderer/src/vencord/plugins/`; each
 header names the source path). `scamLinkDetector/native.ts` is written for Vantacord.
