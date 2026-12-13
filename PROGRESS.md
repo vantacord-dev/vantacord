@@ -128,6 +128,12 @@ In Stable 96 plugins start, Discord connects, and the patch report passes 355 pa
 shows the frame source added. Not checked in use: Shiki highlighting a code block, the cat, embeds playing, GIF search
 with a key, and most of the earlier 43 plugins' features.
 
+**SilentDelete (same day).** Written for Vantacord at the owner's request (the plugin of that name exists only in
+Nightcord, whose code is not used). On your own messages, a menu item and a hover button edit the message to a
+replacement text (default "."), wait (default 500 ms) and delete it, with Discord's own message actions. Loggers that
+keep only a deleted message's last version record the replacement; loggers that keep edit history, such as
+MessageLogger with "Log edits" on, still have the original. Not yet checked in Discord.
+
 Still open from the run:
 
 - Individual features in use (beyond those listed above) are not checked one by one. PlatformIndicators' profile
