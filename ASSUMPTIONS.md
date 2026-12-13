@@ -9,7 +9,7 @@ are never deleted; superseded entries are marked as such.
 | --- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | License           | GPL-3.0-or-later. Code from other projects is reused only when its license permits it, with its copyright notice and attribution kept, and listed under "Third-party code" below.                                                                            |
 | 2   | Reference code    | Vencord and Equicord are cloned for research into `../vantacord-refs/` (outside this repository, never committed). Nightcord: see "Nightcord" below.                                                                                                         |
-| 3   | Test target       | Discord PTB. Discord Stable is never patched (it currently runs Vencord).                                                                                                                                                                                    |
+| 3   | Test target       | Discord PTB. Stable was left alone until 2026-12-12, when the owner lifted that rule and Stable moved from Vencord to Vantacord.                                                                                                                             |
 | 4   | Discord internals | Discord's internal modules may be inspected through DevTools in the PTB test client. The owner logs in; tokens and credentials are never accessed or extracted.                                                                                              |
 | 5   | pnpm              | Pinned in `packageManager` and run through Corepack.                                                                                                                                                                                                         |
 | 6   | Git               | Local repository with one commit per phase. Nothing is pushed without the owner's permission.                                                                                                                                                                |
@@ -294,7 +294,7 @@ currently running` on start. An A/B run showed the same error on unmodified PTB,
   expire after 30 seconds. The microphone rule: an instance that joins voice or unmutes takes the microphone; any
   other live instance that sees the newer claim mutes itself. GhostClient starts no processes and opens no
   connections: restart uses Discord's own relaunch, and starting a stopped instance is left to the injector's
-  Start button. Stable stays unpatched (owner's rule), so it is listed as installed without controls.
+  Start button. An installed Discord without Vantacord (Stable, until 2026-12-12) is listed without controls.
   A file-based exchange was chosen over a named pipe: no listening socket, no shared secret to protect, and
   folder permissions already limit it to this user.
 - **PluginInstaller.** Lives in the injector, not in Discord: it copies plugin source into `userplugins/` for the

@@ -76,6 +76,12 @@ throwaway profile, starts on discord.com: Discord loads and works, and Vantacord
 Discord's webpack to have been found. Not checked: the settings screens and plugin effects on the web (browsers are
 view-only to the assistant's tools, so nothing could be clicked), and Firefox.
 
+**Stable (same day).** At the owner's request Stable (1.0.9273) moved from Vencord to Vantacord. The 50 plugins
+enabled in Vencord that Vantacord has were turned on with their Vencord options; the other 50 enabled in Vencord are
+not ported yet (Vencord's data folder is kept, so they can be imported later). Vencord was removed by restoring
+Discord's `_app.asar` (Vencord's loader is kept outside the repository), then Vantacord installed. Stable starts with
+50 plugins, connects normally, and the patch report passes there too (same single skip).
+
 **Patch report (same day).** With all of Discord's code loaded (7,081 chunks, 22,601 modules), every one of the
 245 patches of all 84 plugins finds its code and changes it to code that still compiles. One place is skipped:
 ContextMenuAPI cannot add the menu's arguments to Favorites' channel context menu (`favorites-channel-list-context`,
