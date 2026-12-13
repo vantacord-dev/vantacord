@@ -6,7 +6,7 @@ import { openSettings, useVantacord } from "../core/ui";
 import { React } from "../core/ui/react";
 import { showToast } from "../core/toast";
 import { matchesSearch } from "./SettingsSection";
-import { Switch, TextInput } from "./ui";
+import { EXIT_MS, prefersReducedMotion, Switch, TextInput } from "./ui";
 
 export type ToolbarCorner = "bottom-right" | "bottom-left" | "top-right" | "top-left";
 
@@ -27,7 +27,7 @@ export function TogglesIcon() {
 }
 
 /** Switches for every plugin the user can turn on or off, with search. */
-export function QuickToggles({ id }: { id: string }) {
+export function QuickToggles({ id, closing }: { id: string; closing?: boolean }) {
     const { manager } = useVantacord();
     const [query, setQuery] = React.useState("");
     if (!manager) return null;
@@ -36,7 +36,13 @@ export function QuickToggles({ id }: { id: string }) {
         .filter(s => !s.required && matchesSearch(s, query))
         .sort((a, b) => a.name.localeCompare(b.name));
     return (
-        <div id={id} className="vc-popover" role="dialog" aria-label="Quick plugin toggles">
+        <div
+            id={id}
+            className="vc-popover"
+            role="dialog"
+            aria-label="Quick plugin toggles"
+            data-closing={closing || undefined}
+        >
             <TextInput
                 type="search"
                 aria-label="Search plugins"
@@ -70,9 +76,30 @@ export function QuickToggles({ id }: { id: string }) {
 }
 
 export function Toolbar({ corner }: { corner: ToolbarCorner }) {
-    const [open, setOpen] = React.useState(false);
+    const [open, setOpenState] = React.useState(false);
+    const [closing, setClosing] = React.useState(false);
     const panelId = React.useId();
     const rootRef = React.useRef<HTMLDivElement>(null);
+    // Closing plays the popover's exit animation first (instant with reduced motion).
+    const setOpen = React.useCallback((next: boolean | ((open: boolean) => boolean)) => {
+        setOpenState(current => {
+            const want = typeof next === "function" ? next(current) : next;
+            if (want || !current || prefersReducedMotion()) {
+                setClosing(false);
+                return want;
+            }
+            setClosing(true);
+            return current;
+        });
+    }, []);
+    React.useEffect(() => {
+        if (!closing) return;
+        const timer = setTimeout(() => {
+            setClosing(false);
+            setOpenState(false);
+        }, EXIT_MS);
+        return () => clearTimeout(timer);
+    }, [closing]);
 
     React.useEffect(() => {
         if (!open) return;
@@ -84,20 +111,20 @@ export function Toolbar({ corner }: { corner: ToolbarCorner }) {
             document.removeEventListener("keydown", onKey);
             document.removeEventListener("mousedown", onDown);
         };
-    }, [open]);
+    }, [open, setOpen]);
 
     return (
         <div ref={rootRef} className="vc-dock" data-corner={corner}>
-            {open && <QuickToggles id={panelId} />}
+            {open && <QuickToggles id={panelId} closing={closing} />}
             <div className="vc-dock-buttons" role="toolbar" aria-label="Vantacord">
                 <button
                     type="button"
                     className="vc-icon-button"
                     aria-label="Quick plugin toggles"
-                    aria-expanded={open}
+                    aria-expanded={open && !closing}
                     aria-controls={open ? panelId : undefined}
                     title="Quick plugin toggles"
-                    onClick={() => setOpen(o => !o)}
+                    onClick={() => setOpen(!(open && !closing))}
                 >
                     <TogglesIcon />
                 </button>

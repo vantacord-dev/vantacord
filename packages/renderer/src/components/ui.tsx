@@ -24,6 +24,29 @@ export const Margins = {
     bottom20: "vc-mb20",
 } as const;
 
+/** How long closing animations run (see .vc-backdrop[data-closing] and .vc-popover[data-closing] in styles). */
+export const EXIT_MS = 200;
+
+/** True when the system asks for less motion, or cannot say (then closing is instant). */
+export function prefersReducedMotion(): boolean {
+    return typeof matchMedia !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * For something that animates out before it goes: `close()` marks it closing (render `data-closing`),
+ * then calls `onClosed` once the animation has run. With reduced motion it closes at once.
+ */
+export function useClosing(onClosed: () => void): [closing: boolean, close: () => void] {
+    const [closing, setClosing] = React.useState(false);
+    const close = React.useCallback(() => (prefersReducedMotion() ? onClosed() : setClosing(true)), [onClosed]);
+    React.useEffect(() => {
+        if (!closing) return;
+        const timer = setTimeout(onClosed, EXIT_MS);
+        return () => clearTimeout(timer);
+    }, [closing, onClosed]);
+    return [closing, close];
+}
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     variant?: "primary" | "secondary" | "danger" | "ghost";
     size?: "medium" | "small";

@@ -10,6 +10,7 @@ import type { PluginDefinition } from "../src/api/types";
 import { OptionType } from "../src/api/types";
 import { QuickCssTab, debugInfo, matchesSearch } from "../src/components/SettingsSection";
 import { Toolbar } from "../src/components/Toolbar";
+import { EXIT_MS } from "../src/components/ui";
 import { PluginManager, setActivePlugins } from "../src/core/plugins";
 import { memoryBackend, setActiveSettings, SettingsStore } from "../src/core/settings";
 import { HOST_ID, openSettings, setLayer, startUi, stopUi } from "../src/core/ui";
@@ -90,7 +91,7 @@ afterEach(() => {
 });
 
 describe("settings window", () => {
-    it("opens as a labelled dialog, switches tabs and closes on Escape", () => {
+    it("opens as a labelled dialog, switches tabs and closes on Escape after its exit animation", async () => {
         expect(document.getElementById(HOST_ID)).not.toBeNull();
         act(() => openSettings());
         const dialog = $("[role=dialog]");
@@ -101,6 +102,8 @@ describe("settings window", () => {
         act(() => {
             document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         });
+        expect($(".vc-backdrop")?.getAttribute("data-closing")).toBe("true");
+        await act(() => new Promise(resolve => setTimeout(resolve, EXIT_MS + 20)));
         expect($("[role=dialog]")).toBeNull();
     });
 

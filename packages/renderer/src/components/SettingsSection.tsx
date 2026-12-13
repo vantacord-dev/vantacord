@@ -17,7 +17,7 @@ import { React } from "../core/ui/react";
 import { showToast } from "../core/toast";
 import { PluginCard } from "./PluginCard";
 import { hasSettings, PluginSettings } from "./PluginSettings";
-import { Button, ErrorBoundary, Forms, Select, Switch, TextArea, TextInput } from "./ui";
+import { Button, ErrorBoundary, Forms, Select, Switch, TextArea, TextInput, useClosing } from "./ui";
 
 export const DEVTOOLS_SETTING = "enableDevTools";
 
@@ -329,6 +329,7 @@ export function SettingsWindow({
     onClose(): void;
 }) {
     const [tab, setTab] = React.useState(initialTab);
+    const [closing, close] = useClosing(onClose);
     const dialogRef = React.useRef<HTMLDivElement>(null);
     const titleId = React.useId();
 
@@ -338,7 +339,7 @@ export function SettingsWindow({
         const onKey = (e: KeyboardEvent) => {
             if (e.key === "Escape") {
                 e.stopPropagation();
-                onClose();
+                close();
             }
         };
         document.addEventListener("keydown", onKey, true);
@@ -346,10 +347,14 @@ export function SettingsWindow({
             document.removeEventListener("keydown", onKey, true);
             previous?.focus?.();
         };
-    }, [onClose]);
+    }, [close]);
 
     return (
-        <div className="vc-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+        <div
+            className="vc-backdrop"
+            data-closing={closing || undefined}
+            onMouseDown={e => e.target === e.currentTarget && close()}
+        >
             <div ref={dialogRef} className="vc-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
                 <nav className="vc-nav" aria-label="Vantacord settings">
                     <h2 id={titleId} className="vc-title vc-nav-title">
@@ -376,12 +381,14 @@ export function SettingsWindow({
                         variant="ghost"
                         size="small"
                         className="vc-close"
-                        onClick={onClose}
+                        onClick={close}
                         aria-label="Close settings"
                     >
                         ✕
                     </Button>
-                    <SettingsTabContent tab={tab} {...(plugin && tab === initialTab ? { plugin } : {})} />
+                    <div key={tab} className="vc-tab-panel">
+                        <SettingsTabContent tab={tab} {...(plugin && tab === initialTab ? { plugin } : {})} />
+                    </div>
                 </div>
             </div>
         </div>
