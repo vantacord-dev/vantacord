@@ -18,6 +18,7 @@
     "include": ["scripts/**/*.ts", "packages/*/test/**/*.ts", "*.config.ts"],
     "exclude": [
         "packages/renderer/test/vencord.test.ts",
+        "packages/renderer/test/vencordMenu.test.ts",
         "packages/renderer/test/aiAssistant.test.ts",
         "packages/renderer/test/ghostClient.test.ts",
         "packages/injector/test/pluginsPage.test.ts"

@@ -89,6 +89,8 @@ export interface MenuProps {
 
 /** Called from Discord's menu component (via the ContextMenuAPI patch) with its props. */
 export function patchMenuProps(props: MenuProps): MenuProps {
+    // React calls components without props while building an error's component stack.
+    if (props == null) return props;
     const patches = byNavId.get(props.navId);
     if (!patches?.size && !global.size) return props;
     if (!Common.React) return props;

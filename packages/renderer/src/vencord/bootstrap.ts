@@ -21,6 +21,8 @@ import * as Webpack from "@webpack";
 import * as Common from "@webpack/common";
 
 import { logger } from "../core/logger";
+import { Common as VantacordCommon } from "../core/webpack/common";
+import { MENU_ITEM_NAMES } from "../plugins/contextMenuApi";
 import { onModuleLoad, webpackFound } from "../core/webpack";
 
 const log = logger.child("Vencord");
@@ -91,6 +93,16 @@ export function installVencordCompat(): void {
         Webpack: { ...Webpack, Common },
         Settings,
     });
+
+    // Vencord's ContextMenuAPI fills Vencord's Menu with Discord's menu item components; Vantacord's fills
+    // its own. Without this, Menu.MenuItem and the rest stay undefined in copied plugins, and Discord's
+    // menu throws ("only allows Items") on the first plugin item, crashing the whole menu.
+    for (const name of new Set(Object.values(MENU_ITEM_NAMES)))
+        Object.defineProperty(Common.Menu, name, {
+            get: () => (VantacordCommon.Menu as Record<string, unknown>)[name],
+            configurable: true,
+            enumerable: true,
+        });
 
     void webpackFound.then(wreq => {
         Webpack._initWebpack(wreq as never);
