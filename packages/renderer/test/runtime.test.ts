@@ -34,7 +34,11 @@ describe("built renderer bundle", () => {
         const logs: string[] = [];
         const saved: JsonObject[] = [];
         window.VantacordNative = {
-            settings: { get: () => ({ version: 1, core: {}, plugins: {} }), set: async s => void saved.push(s) },
+            settings: {
+                get: () => ({ version: 1, core: {}, plugins: {} }),
+                set: async s => void saved.push(s),
+                onChange: () => () => {},
+            },
             quickCss: { get: async () => "", set: async () => {}, onChange: () => () => {} },
             runtime: { getVersion: () => "test", getInfo: () => ({}) as never },
             log: (level, scope, message) => void logs.push(`${level} [${scope}] ${message}`),

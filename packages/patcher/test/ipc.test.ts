@@ -159,7 +159,7 @@ describe("registerIpc", () => {
         const { ipc } = setUp();
         const registered = new Set([...ipc.on.keys(), ...ipc.handlers.keys()]);
         for (const channel of Object.values(IPC_CHANNELS)) {
-            if (channel === IPC_CHANNELS.quickCssChanged) continue; // main → renderer only
+            if (channel === IPC_CHANNELS.quickCssChanged || channel === IPC_CHANNELS.settingsChanged) continue; // main → renderer only
             expect(registered.has(channel), channel).toBe(true);
         }
     });
@@ -192,6 +192,23 @@ describe("registerIpc", () => {
 
         t.sync(IPC_CHANNELS.rendererReady, event());
         expect(t.ready).toEqual([7]);
+    });
+
+    it("tells the other Discord windows when one saves settings", async () => {
+        const t = setUp();
+        const window = (id: number) => {
+            const event = fakeEvent(id, "https://discord.com/app");
+            const received: unknown[] = [];
+            event.sender.send = (channel, value) =>
+                void (channel === IPC_CHANNELS.settingsChanged && received.push(value));
+            t.sync(IPC_CHANNELS.rendererReady, event);
+            return { event, received };
+        };
+        const main = window(1);
+        const popout = window(2);
+        await t.invoke(IPC_CHANNELS.setSettings, popout.event, { plugins: { A: { enabled: true } } });
+        expect(main.received).toEqual([{ plugins: { A: { enabled: true } } }]);
+        expect(popout.received).toEqual([]);
     });
 
     it("refuses other pages and subframes", async () => {

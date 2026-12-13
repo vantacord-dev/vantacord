@@ -20,8 +20,8 @@ import type { SettingsBackend } from "./core/settings";
 import { memoryBackend, setActiveSettings, SettingsStore } from "./core/settings";
 import { startUi } from "./core/ui";
 import { runPatchReport } from "./core/patcher/report";
-import { getWebpackRequire, installWebpackHook, seenRuntimes } from "./core/webpack";
-import { commonsReady, createRootReady, watchCommons } from "./core/webpack/common";
+import { getWebpackRequire, installWebpackHook, seenRuntimes, webpackFound } from "./core/webpack";
+import { Common, commonsReady, createRootReady, recheckCommons, watchCommons } from "./core/webpack/common";
 // Registers the settings window with openSettings().
 import "./components/SettingsSection";
 
@@ -44,6 +44,8 @@ declare global {
 }
 
 const WEBPACK_REPORT_DELAY_MS = 10_000;
+/** After webpack is found, how long React and the Flux dispatcher may take before the start counts as stalled. */
+const COMMONS_REPORT_DELAY_MS = 15_000;
 
 /** Webpack chunk arrays on the page (`webpackChunk<name>`), with how many chunks each holds. */
 function webpackChunkGlobals(): Record<string, number> {
@@ -67,7 +69,11 @@ function start(): void {
     });
 
     const backend: SettingsBackend = native
-        ? { load: () => native.settings.get(), save: (s: JsonObject) => native.settings.set(s) }
+        ? {
+              load: () => native.settings.get(),
+              save: (s: JsonObject) => native.settings.set(s),
+              onExternalChange: listener => void native.settings.onChange(listener),
+          }
         : memoryBackend();
     if (!native) logger.warn("No desktop bridge: settings last only until the page reloads");
     const settings = new SettingsStore(backend);
@@ -98,6 +104,22 @@ function start(): void {
             runtimes: seenRuntimes,
         });
     }, WEBPACK_REPORT_DELAY_MS);
+
+    // A start that found webpack but never React or the Flux dispatcher used to stop without a word.
+    void webpackFound.then(wreq =>
+        setTimeout(() => {
+            if (Common.React && Common.FluxDispatcher) return;
+            const { foundLate, missing } = recheckCommons();
+            const details = {
+                foundLate,
+                missing,
+                modulesRun: Object.keys(wreq.c ?? {}).length,
+                factories: Object.keys(wreq.m).length,
+            };
+            if (missing.length) logger.error("Plugins cannot start: Discord's shared modules were not found", details);
+            else logger.warn("Found Discord's shared modules only in webpack's cache; starting plugins late", details);
+        }, COMMONS_REPORT_DELAY_MS),
+    );
 
     void commonsReady.then(async () => {
         await manager.startAll();

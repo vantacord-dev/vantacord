@@ -147,6 +147,15 @@ previewHTML's sandbox no longer gives a sent file Discord's origin, and exportDM
 3 left for a later pass, the rest excluded or already here (ASSUMPTIONS.md, "Illegalcord"). All start off. Not yet
 checked in Discord.
 
+**Audit fixes (2026-12-13).** A bug-hunting pass found and fixed: SnipeAttachments saving outside its folder for a
+server or channel named `..`; SaveVideos and SnipeAttachments forgetting picked folders on restart; BetterAudioPlayer
+allowing `http:` and redirects; patches with a RegExp `find` being skipped (six plugins); two Discord windows
+overwriting each other's settings (saves now reach the other windows, which keep their own unsaved sections); a
+wrong claim that user plugins cannot call helpers; CustomProfile's unreachable sharing code. A start that finds
+webpack but not React or the Flux dispatcher now looks in webpack's cache after 15 s and logs what is missing.
+Builds 738bd47 and later stalled at that point in Discord Stable (6c4802e did not); the same bundle starts fully
+against Discord's web code in a local test page, so the cause is in the desktop app's page and still unconfirmed.
+
 Still open from the run:
 
 - Individual features in use (beyond those listed above) are not checked one by one. PlatformIndicators' profile

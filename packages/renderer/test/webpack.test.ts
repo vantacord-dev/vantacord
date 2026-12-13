@@ -143,6 +143,25 @@ describe("webpack discovery", () => {
     });
 });
 
+describe("stalled start", () => {
+    it("finds React and the Flux dispatcher in the cache when their modules were never seen loading", async () => {
+        const { Common, commonsReady, recheckCommons, watchCommons } = await import("../src/core/webpack/common");
+        watchCommons();
+        const wreq = makeRuntime({ 1: m => void (m.exports = { other: 1 }) });
+        wreq("1");
+        // Modules that ran outside Vantacord's wrapper: in the cache, never announced.
+        const react = { createElement() {}, useEffect() {}, useState() {}, version: "19" };
+        const flux = { dispatch() {}, subscribe() {}, unsubscribe() {} };
+        must(wreq.c)["7"] = { exports: { default: react } } as never;
+        expect(Common.React).toBeUndefined();
+        expect(recheckCommons()).toEqual({ foundLate: ["React"], missing: ["FluxDispatcher"] });
+        must(wreq.c)["8"] = { exports: flux } as never;
+        expect(recheckCommons()).toEqual({ foundLate: ["FluxDispatcher"], missing: [] });
+        expect(Common.React).toBe(react);
+        await commonsReady;
+    });
+});
+
 describe("source patches", () => {
     it("replaces text in the matching module, with \\i and $self", () => {
         globalThis.Vantacord = { plugins: { Test: { suffix: () => "-patched" } } };
@@ -196,6 +215,22 @@ describe("source patches", () => {
         expect(wreq("2")).toEqual(["a.b(c)[d]*", "X"]);
         expect(wreq("3")).toEqual(["a.b(c)[d]*", "x"]);
         expect(wreq("4")).toEqual(["marker-later", "Y"]);
+    });
+
+    it("finds modules by a regular expression, with \\i and any flags, alongside text finds", () => {
+        addSourcePatches("Pattern", [{ find: /marker-\d+-\i/g, replacement: { match: /"x"/, replace: '"X"' } }]);
+        addSourcePatches("Caseless", [{ find: /CASELESS/i, replacement: { match: /"y"/, replace: '"Y"' } }]);
+        addSourcePatches("Text", [{ find: "plain-text", replacement: { match: /"z"/, replace: '"Z"' } }]);
+        const wreq = makeRuntime({
+            1: m => void (m.exports = ["marker-x-y", "x"]),
+            2: m => void (m.exports = ["marker-12-abc", "x"]),
+            3: m => void (m.exports = ["caseless", "y"]),
+            4: m => void (m.exports = ["plain-text", "z"]),
+        });
+        expect(wreq("1")).toEqual(["marker-x-y", "x"]);
+        expect(wreq("2")).toEqual(["marker-12-abc", "X"]);
+        expect(wreq("3")).toEqual(["caseless", "Y"]);
+        expect(wreq("4")).toEqual(["plain-text", "Z"]);
     });
 
     it("keeps the places of a multi-place patch that compile when another place breaks the module", () => {

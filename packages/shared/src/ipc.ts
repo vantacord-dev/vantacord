@@ -10,6 +10,8 @@ export const IPC_CHANNELS = {
     getSettings: "vantacord:settings:get",
     /** invoke(JsonObject) → void */
     setSettings: "vantacord:settings:set",
+    /** main → renderer: JsonObject, when another Discord window saved the settings */
+    settingsChanged: "vantacord:settings:changed",
     /** invoke → string */
     getQuickCss: "vantacord:quickcss:get",
     /** invoke(string) → void */
@@ -71,6 +73,8 @@ export interface VantacordNative {
     settings: {
         get(): JsonObject;
         set(settings: JsonObject): Promise<void>;
+        /** Called with the whole settings when another Discord window saved them; returns an unsubscribe function. */
+        onChange(listener: (settings: JsonObject) => void): () => void;
     };
     quickCss: {
         get(): Promise<string>;

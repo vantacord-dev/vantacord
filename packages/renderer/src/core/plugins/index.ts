@@ -52,7 +52,8 @@ export function validatePlugin(def: unknown): string[] {
         else
             p.patches.forEach((patch, i) => {
                 const r = patch?.replacement;
-                if (typeof patch?.find !== "string" || !patch.find) problems.push(`patch ${i} needs find`);
+                if (!(patch?.find instanceof RegExp) && (typeof patch?.find !== "string" || !patch.find))
+                    problems.push(`patch ${i} needs find`);
                 if (!r || !(typeof r.match === "string" || r.match instanceof RegExp))
                     problems.push(`patch ${i} needs match`);
                 if (!r || !(typeof r.replace === "string" || typeof r.replace === "function"))

@@ -39,6 +39,7 @@ describe("built renderer bundle, every plugin enabled", () => {
                     plugins: Object.fromEntries(catalog.map(p => [p.name, { enabled: p.name !== "GifCollections" }])),
                 }),
                 set: async () => {},
+                onChange: () => () => {},
             },
             quickCss: { get: async () => "", set: async () => {}, onChange: () => () => {} },
             runtime: { getVersion: () => "test", getInfo: () => ({}) as never },

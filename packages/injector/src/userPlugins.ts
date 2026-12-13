@@ -2,8 +2,9 @@
 
 // PluginInstaller: puts a plugin the user picked into <repo>/userplugins, where the next build
 // compiles it into the runtime. User plugins are untrusted (ASSUMPTIONS.md, rule 7): the user sees
-// every file and the full source before anything is copied, user plugins get no main-process
-// helpers, and nothing is downloaded or evaluated here.
+// every file and the full source before anything is copied, user plugins cannot bring main-process
+// helpers of their own, and nothing is downloaded or evaluated here. They run in Discord's page like
+// every plugin, so they can call the built-in plugins' helpers; reading the source is the protection.
 
 import { lstat, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, extname, join, relative } from "node:path";
@@ -23,7 +24,7 @@ const FLAGS: [RegExp, string][] = [
     [/\beval\s*\(|new Function\s*\(|import\s*\(\s*["'`]https?:/, "Runs code from text or from the internet."],
     [
         /\bDiscordNative\b|\bVencordNative\b|\bVantacordNative\b/,
-        "Uses the desktop bridge (files, windows, plugin helpers).",
+        "Uses the desktop bridge: it can call any built-in plugin's helpers (saving files, downloads, saved messages).",
     ],
     [/child_process|\brequire\s*\(\s*["'](fs|net|os|electron)["']/, "Asks for Node.js or Electron modules."],
 ];

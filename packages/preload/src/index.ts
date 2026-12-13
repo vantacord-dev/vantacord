@@ -28,6 +28,14 @@ const native: VantacordNative = {
     settings: {
         get: () => (ipcRenderer.sendSync(IPC_CHANNELS.getSettings) as JsonObject | null) ?? {},
         set: settings => ipcRenderer.invoke(IPC_CHANNELS.setSettings, settings),
+        onChange: listener => {
+            const wrapped = (_event: unknown, settings: unknown) => {
+                if (settings && typeof settings === "object" && !Array.isArray(settings))
+                    listener(settings as JsonObject);
+            };
+            ipcRenderer.on(IPC_CHANNELS.settingsChanged, wrapped);
+            return () => void ipcRenderer.removeListener(IPC_CHANNELS.settingsChanged, wrapped);
+        },
     },
     quickCss: {
         get: () => ipcRenderer.invoke(IPC_CHANNELS.getQuickCss),

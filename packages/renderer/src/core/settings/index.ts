@@ -21,6 +21,8 @@ export const SAVE_DELAY_MS = 300;
 export interface SettingsBackend {
     load(): JsonObject;
     save(settings: JsonObject): Promise<void>;
+    /** Optional: calls `listener` with the whole settings when another window saved them. */
+    onExternalChange?(listener: (settings: JsonObject) => void): void;
 }
 
 export function memoryBackend(initial: JsonObject = {}): SettingsBackend & { saved: JsonObject[] } {
@@ -34,6 +36,16 @@ export function memoryBackend(initial: JsonObject = {}): SettingsBackend & { sav
             saved.push(settings);
         },
     };
+}
+
+/** Makes `target` equal `source` while keeping `target`'s nested objects, which plugins may hold on to. */
+function syncInPlace(target: JsonObject, source: JsonObject): void {
+    for (const key of Object.keys(target)) if (!(key in source)) Reflect.deleteProperty(target, key);
+    for (const [key, value] of Object.entries(source)) {
+        const current = target[key];
+        if (isObject(current) && isObject(value)) syncInPlace(current, value);
+        else target[key] = value;
+    }
 }
 
 function isObject(value: unknown): value is JsonObject {
@@ -191,6 +203,8 @@ export class SettingsStore {
     readonly #listeners = new Map<string, Set<Listener>>();
     #timer: ReturnType<typeof setTimeout> | undefined;
     #version = 0;
+    /** Paths ("core", "plugins.<Name>") changed here and not yet saved. */
+    readonly #unsaved = new Set<string>();
 
     constructor(backend: SettingsBackend) {
         this.#backend = backend;
@@ -201,6 +215,33 @@ export class SettingsStore {
             log.error("Could not load settings; using defaults", error);
         }
         this.#doc = migrate(isObject(raw) ? raw : {});
+        backend.onExternalChange?.(settings => this.applyExternal(settings));
+    }
+
+    /**
+     * Takes in settings another Discord window saved, so this window's next save does not put back its old
+     * copy. Sections changed here and not saved yet keep this window's values.
+     */
+    applyExternal(raw: JsonObject): void {
+        const next = migrate(isObject(raw) ? (JSON.parse(JSON.stringify(raw)) as JsonObject) : {});
+        const changed: string[] = [];
+        const sync = (path: string, target: JsonObject, source: JsonObject) => {
+            if (this.#unsaved.has(path) || JSON.stringify(target) === JSON.stringify(source)) return;
+            syncInPlace(target, source);
+            changed.push(path);
+        };
+        sync("core", this.#section("core"), isObject(next["core"]) ? next["core"] : {});
+        const plugins = this.#section("plugins");
+        const incoming = isObject(next["plugins"]) ? next["plugins"] : {};
+        for (const name of new Set([...Object.keys(plugins), ...Object.keys(incoming)])) {
+            const source = incoming[name];
+            sync(`plugins.${name}`, this.#plugin(name), isObject(source) ? source : {});
+        }
+        for (const [key, value] of Object.entries(next))
+            if (key !== "core" && key !== "plugins") this.#doc[key] = value;
+        if (!changed.length) return;
+        this.#version++;
+        for (const path of changed) this.#notify(path);
     }
 
     /** Bumped on every change; lets React hooks detect updates cheaply. */
@@ -294,8 +335,7 @@ export class SettingsStore {
         return () => void set.delete(listener);
     }
 
-    #changed(path: string): void {
-        this.#version++;
+    #notify(path: string): void {
         for (const listener of [...(this.#listeners.get(path) ?? []), ...(this.#listeners.get("*") ?? [])]) {
             try {
                 listener();
@@ -303,6 +343,12 @@ export class SettingsStore {
                 log.error("Settings listener failed", error);
             }
         }
+    }
+
+    #changed(path: string): void {
+        this.#version++;
+        this.#unsaved.add(path);
+        this.#notify(path);
         clearTimeout(this.#timer);
         this.#timer = setTimeout(() => void this.flush(), SAVE_DELAY_MS);
     }
@@ -311,6 +357,7 @@ export class SettingsStore {
     async flush(): Promise<void> {
         clearTimeout(this.#timer);
         this.#timer = undefined;
+        this.#unsaved.clear();
         try {
             await this.#backend.save(JSON.parse(JSON.stringify(this.#doc)) as JsonObject);
         } catch (error) {

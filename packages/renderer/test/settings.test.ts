@@ -2,6 +2,8 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { JsonObject } from "@vantacord/shared";
+
 import { definePluginSettings, makeRange } from "../src/api/plugin";
 import { OptionType } from "../src/api/types";
 import {
@@ -88,6 +90,35 @@ describe("settings", () => {
         await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
         expect(backend.saved).toHaveLength(1);
         expect(backend.saved[0]?.["plugins"]).toEqual({ P: { big: "99", mode: "a", tags: "x,x" } });
+    });
+
+    it("takes in another window's save in place, keeping its own unsaved sections", async () => {
+        vi.useFakeTimers();
+        let push: (settings: JsonObject) => void = () => {};
+        const backend = {
+            ...memoryBackend({ version: 1, core: {}, plugins: { A: { x: 1 }, B: { y: 1 } } }),
+            onExternalChange: (listener: typeof push) => void (push = listener),
+        };
+        const store = new SettingsStore(backend);
+        const heldByPlugin = store.pluginData("A");
+        const changedA = vi.fn();
+        store.subscribe("plugins.A", changedA);
+
+        store.setPluginEnabled("B", true); // changed here, not saved yet
+        push({ version: 1, core: { theme: "dark" }, plugins: { A: { x: 2 }, B: { y: 2 }, C: { enabled: true } } });
+
+        expect(heldByPlugin).toEqual({ x: 2 }); // the same object, updated
+        expect(changedA).toHaveBeenCalledTimes(1);
+        expect(store.getCore("theme", "")).toBe("dark");
+        expect(store.getPluginEnabled("C")).toBe(true);
+        expect(store.pluginData("B")).toEqual({ y: 1, enabled: true }); // this window's change wins
+
+        await vi.advanceTimersByTimeAsync(SAVE_DELAY_MS);
+        expect(backend.saved.at(-1)?.["plugins"]).toEqual({
+            A: { x: 2 },
+            B: { y: 1, enabled: true },
+            C: { enabled: true },
+        });
     });
 
     it("stores enabled state and core values", () => {

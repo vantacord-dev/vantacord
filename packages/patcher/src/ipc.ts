@@ -164,8 +164,17 @@ export function registerIpc(deps: IpcDeps): { broadcastQuickCss: () => Promise<v
             return handler(...args);
         });
 
+    // Discord windows with Vantacord (the main window and popouts), told of each other's settings saves.
+    const subscribers = new Set<WebContents>();
+
     sync(IPC_CHANNELS.getSettings, () => settings.get());
-    handle(IPC_CHANNELS.setSettings, value => settings.set(validateSettings(value)));
+    ipcMain.handle(IPC_CHANNELS.setSettings, (event, value: unknown) => {
+        if (!isTrustedSender(event)) throw new Error(`Refused ${IPC_CHANNELS.setSettings} from an untrusted sender`);
+        const next = validateSettings(value);
+        settings.set(next);
+        for (const contents of subscribers)
+            if (contents !== event.sender && !contents.isDestroyed()) contents.send(IPC_CHANNELS.settingsChanged, next);
+    });
     handle(IPC_CHANNELS.getQuickCss, () => readFile(paths.quickCssFile, "utf8").catch(() => ""));
     handle(IPC_CHANNELS.setQuickCss, value => writeFileAtomicSync(paths.quickCssFile, validateCss(value)));
     sync(IPC_CHANNELS.getRuntimeInfo, () => deps.runtimeInfo);
@@ -193,7 +202,6 @@ export function registerIpc(deps: IpcDeps): { broadcastQuickCss: () => Promise<v
     });
 
     // Push QuickCSS edits made on disk (any editor) to every injected window.
-    const subscribers = new Set<WebContents>();
     const broadcastQuickCss = async () => {
         const css = await readFile(paths.quickCssFile, "utf8").catch(() => "");
         for (const contents of subscribers)

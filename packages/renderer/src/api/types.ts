@@ -93,9 +93,10 @@ export interface PatchReplacement<TThis = unknown, TArgs extends unknown[] = unk
 export interface PatchDefinition<TThis = unknown, TArgs extends unknown[] = unknown[]> {
     /**
      * Text that identifies the target module: a string that occurs in the source of that webpack
-     * module (see ASSUMPTIONS.md for why this is a source search, not a property path).
+     * module (see ASSUMPTIONS.md for why this is a source search, not a property path), or a regular
+     * expression that matches it.
      */
-    find: string;
+    find: string | RegExp;
     replacement: PatchReplacement<TThis, TArgs>;
 }
 

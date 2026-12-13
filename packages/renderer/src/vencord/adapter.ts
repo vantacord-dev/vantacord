@@ -76,10 +76,6 @@ const WHOLE_MODULE = /^[\s\S]*$/;
 function flattenPatches(p: VencordPlugin): PatchDefinition[] {
     const out: PatchDefinition[] = [];
     for (const patch of (p.patches ?? []) as Patch[]) {
-        if (typeof patch.find !== "string") {
-            log.warn(`${p.name}: a patch with a RegExp find is not supported; skipped`);
-            continue;
-        }
         const replacements: PatchReplacement[] = Array.isArray(patch.replacement)
             ? patch.replacement
             : [patch.replacement];

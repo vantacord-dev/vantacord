@@ -17,10 +17,10 @@ import { addHeaderBarButton, HeaderBarButton, removeHeaderBarButton } from "@api
 import { DataStore } from "@api/index";
 import { ModalCloseButton, ModalContent, ModalFooter, ModalHeader, ModalRoot, openModal } from "@utils/modal";
 import definePlugin from "@utils/types";
-import { AuthenticationStore, FluxDispatcher, GuildMemberStore, IconUtils, Menu, OAuth2AuthorizeModal, React, Select, SettingsRouter, SnowflakeUtils, UserProfileStore, UserStore } from "@webpack/common";
+import { AuthenticationStore, FluxDispatcher, GuildMemberStore, IconUtils, Menu, React, Select, SettingsRouter, SnowflakeUtils, UserProfileStore, UserStore } from "@webpack/common";
 import { Settings } from "@api/Settings";
 import { getPublicPluginConfig, saveOwnPluginConfig } from "./noSync"; // Vantacord: was Nightcord's api/PluginSync
-import { API_BASE, beginDiscordOAuth, getStoredToken, storeToken, syncFlags } from "./noSync"; // Vantacord: was Nightcord's api/OAuth2
+import { getStoredToken, syncFlags } from "./noSync"; // Vantacord: was Nightcord's api/OAuth2
 function cleanMerge(original: any, overrides: any) {
     if (!original) return original;
     const clone = Object.create(Object.getPrototypeOf(original));
@@ -1850,92 +1850,6 @@ function CustomProfileModal({ rootProps }: { rootProps: any; }) {
     const customIds = data.customBadgeIds ?? [];
     const oldName = data.oldName ?? "";
     const levelReached = data.levelReached ?? 1;
-    const [shareEnabled, setShareEnabled] = React.useState(!!syncFlags.syncOwnCustomProfile);
-
-    async function toggleShareProfile(v: boolean) {
-        if (v) {
-            try {
-                const oauthData = await beginDiscordOAuth();
-                const clientId = new URL(oauthData.url).searchParams.get("client_id") ?? "";
-                openModal((p: any) => <OAuth2AuthorizeModal
-                    {...p}
-                    scopes={oauthData.scopes}
-                    responseType="code"
-                    redirectUri={oauthData.redirectUri}
-                    permissions={0n}
-                    clientId={clientId}
-                    cancelCompletesFlow={false}
-                    callback={async ({ location }: { location: string; }) => {
-                        if (!location) return;
-                        try {
-                            const res = await fetch(location, { headers: { Accept: "application/json" } });
-                            const json = await res.json();
-                            if (json?.token) {
-                                await storeToken(json.token);
-                                syncFlags.syncOwnCustomProfile = true;
-                                syncFlags.seeAllCustomProfile = true;
-                                setShareEnabled(true);
-
-                                // Push what is currently in the form right away instead of
-                                // waiting for the user to remember to hit "Save" afterwards.
-                                // Enabling sync should sync immediately, not on a later click,
-                                // otherwise anyone who already had edits pending loses them
-                                // (they stay local-only until a Save that may never happen).
-                                const currentData = { ...data };
-                                if (selectedAccountId === myId) {
-                                    allAccountsData[myId] = currentData;
-                                    allAccountsEnabled[myId] = true;
-                                    storedData = currentData;
-                                    isEnabled = true;
-                                    saveDataSync(storedData, true);
-                                    saveAllDataSync();
-                                    DataStore.set(DS_ALL_DATA, allAccountsData).catch(() => { });
-                                    DataStore.set(DS_ALL_ENABLED, allAccountsEnabled).catch(() => { });
-                                    cachedFakeUser = null;
-                                    cachedOriginalUser = null;
-                                    leCacheU = null;
-                                    leCacheI = null;
-                                    cacheDatesR = [];
-                                    cacheDatesF = [];
-                                    _dataVersion++;
-                                    forceAccountPanelRerender();
-                                }
-
-                                const dataToSync = { ...currentData };
-                                delete dataToSync.username;
-                                delete dataToSync.globalName;
-                                delete dataToSync.avatar;
-                                delete dataToSync.bio;
-                                delete dataToSync.pronouns;
-                                delete dataToSync.email;
-                                delete dataToSync.phone;
-                                delete dataToSync.copiedUserId;
-                                saveOwnPluginConfig("customProfile", json.token, { ...dataToSync, private: false }).then(() => {
-                                    publicProfilesCache.delete(myId);
-                                }).catch(e => {
-                                    console.error("[CustomProfile] Immediate sync after enabling failed:", e);
-                                });
-                            }
-                        } catch (e) {
-                            console.error("[CustomProfile] OAuth callback error:", e);
-                        }
-                    }}
-                />);
-            } catch (e) {
-                console.error("[CustomProfile] OAuth initiation failed:", e);
-            }
-        } else {
-            syncFlags.syncOwnCustomProfile = false;
-            syncFlags.seeAllCustomProfile = false;
-            setShareEnabled(false);
-            getStoredToken().then(token => {
-                if (token) {
-                    saveOwnPluginConfig("customProfile", token, { private: true }).catch(() => { });
-                    publicProfilesCache.delete(myId);
-                }
-            });
-        }
-    }
 
     // Retrieve all connected accounts
     const accounts = React.useMemo(() => {
@@ -1993,57 +1907,6 @@ function CustomProfileModal({ rootProps }: { rootProps: any; }) {
                 cacheDatesF = [];
                 _dataVersion++;
 
-                if (syncFlags.syncOwnCustomProfile) {
-                    const dataToSync = { ...savedData };
-                    delete dataToSync.username;
-                    delete dataToSync.globalName;
-                    delete dataToSync.avatar;
-                    delete dataToSync.bio;
-                    delete dataToSync.pronouns;
-                    delete dataToSync.email;
-                    delete dataToSync.phone;
-                    delete dataToSync.copiedUserId;
-
-                    getStoredToken().then(token => {
-                        if (token) {
-                            // private: false ensures others can fetch it via /public endpoint
-                            saveOwnPluginConfig("customProfile", token, { ...dataToSync, private: false }).then(() => {
-                                // Invalidate our own cache so others see updated data immediately
-                                publicProfilesCache.delete(myId);
-                            }).catch(e => {
-                                console.error("[CustomProfile] Failed to sync to cloud:", e);
-                            });
-                        } else {
-                            // No token yet — open OAuth to get one, then sync
-                            beginDiscordOAuth().then(oauthData => {
-                                const clientId = new URL(oauthData.url).searchParams.get("client_id") ?? "";
-                                openModal((p: any) => <OAuth2AuthorizeModal
-                                    {...p}
-                                    scopes={oauthData.scopes}
-                                    responseType="code"
-                                    redirectUri={oauthData.redirectUri}
-                                    permissions={0n}
-                                    clientId={clientId}
-                                    cancelCompletesFlow={false}
-                                    callback={async ({ location }: { location: string }) => {
-                                        try {
-                                            const res = await fetch(location);
-                                            const json = await res.json();
-                                            if (json?.token) {
-                                                await storeToken(json.token);
-                                                saveOwnPluginConfig("customProfile", json.token, { ...dataToSync, private: false }).then(() => {
-                                                    publicProfilesCache.delete(myId);
-                                                }).catch(e => console.error("[CustomProfile] Failed to sync after OAuth:", e));
-                                            }
-                                        } catch (e) {
-                                            console.error("[CustomProfile] OAuth callback error:", e);
-                                        }
-                                    }}
-                                />);
-                            }).catch(e => console.error("[CustomProfile] OAuth initiation failed:", e));
-                        }
-                    });
-                }
             }
 
             // Save all in localStorage + IndexedDB
@@ -2078,16 +1941,6 @@ function CustomProfileModal({ rootProps }: { rootProps: any; }) {
             cacheDatesF = [];
             _dataVersion++;
 
-            // Push private:true to server so others immediately stop seeing the profile
-            if (syncFlags.syncOwnCustomProfile) {
-                getStoredToken().then(token => {
-                    if (token) {
-                        saveOwnPluginConfig("customProfile", token, { private: true }).catch(() => {});
-                        // Also clear our own entry from public cache
-                        publicProfilesCache.delete(myId);
-                    }
-                });
-            }
         }
 
         saveAllDataSync();
@@ -2168,12 +2021,7 @@ function CustomProfileModal({ rootProps }: { rootProps: any; }) {
                     <div className="cp-settings-content">
                         {activeTab === 'general' && (
                             <>
-                                <Toggle
-                                    label={t("Share my Custom Profile")}
-                                    sublabel={t("Lets other Nightcord users see your Custom Profile, and lets you see theirs")}
-                                    checked={shareEnabled}
-                                    onChange={toggleShareProfile}
-                                />
+                                {/* Vantacord: the "Share my Custom Profile" toggle was removed; sharing needs Nightcord's server (see noSync.ts). */}
                                 <div style={{
                                     padding: "16px", background: "rgba(250, 166, 26, 0.05)",
                                     border: "1px solid rgba(250, 166, 26, 0.15)", borderRadius: 12, display: "flex", gap: 16, marginBottom: 24

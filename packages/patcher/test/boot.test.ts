@@ -131,7 +131,8 @@ describe("built runtime, started by the loader", () => {
             },
         ]);
         for (const channel of Object.values(IPC_CHANNELS)) {
-            if (channel !== IPC_CHANNELS.quickCssChanged) expect(record.channels).toContain(channel);
+            if (channel !== IPC_CHANNELS.quickCssChanged && channel !== IPC_CHANNELS.settingsChanged)
+                expect(record.channels).toContain(channel);
         }
         expect(record.quitHooks).toBe(process.platform === "win32" ? 1 : 0);
         expect(JSON.parse(readFileSync(join(dir, "appSettings.json"), "utf8"))).toEqual([

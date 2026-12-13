@@ -38,7 +38,8 @@ export interface PatchStatus {
 
 interface RegisteredPatch {
     plugin: string;
-    find: string;
+    /** Text, or a pattern without the g and y flags (so testing it keeps no state). */
+    find: string | RegExp;
     match: string | RegExp;
     replace: PatchReplacement["replace"];
     all: boolean;
@@ -58,11 +59,26 @@ let pendingFilter: RegExp | null | undefined;
 function filter(): RegExp | null {
     if (pendingFilter === undefined) {
         const finds = [...new Set(registered.filter(p => !p.done).map(p => p.find))];
-        pendingFilter = finds.length
-            ? new RegExp(finds.map(f => f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"))
-            : null;
+        // A pattern with flags of its own (i, s, m, u), back references or named groups cannot join the
+        // others; then every module is looked at.
+        const part = (f: string | RegExp) =>
+            typeof f === "string"
+                ? f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+                : f.flags || /\\[1-9k]|\(\?</.test(f.source)
+                  ? "[\\s\\S]"
+                  : `(?:${f.source})`;
+        pendingFilter = finds.length ? new RegExp(finds.map(part).join("|")) : null;
     }
     return pendingFilter;
+}
+
+function withoutStatefulFlags(pattern: RegExp): RegExp {
+    return new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, ""));
+}
+
+/** Whether a module's source holds a patch's find. */
+function contains(source: string, find: string | RegExp): boolean {
+    return typeof find === "string" ? source.includes(find) : find.test(source);
 }
 
 /** A plugin's patches in the form the patcher applies, leaving out those whose predicate says no. */
@@ -76,8 +92,11 @@ function prepare(plugin: string, patches: readonly PatchDefinition[]): Registere
             log.error(`Patch predicate of ${plugin} threw; skipping the patch`, error);
             continue;
         }
-        const find = expandIntl(patch.find, false);
-        const status: PatchStatus = { plugin, find, match: String(replacement.match), applied: [] };
+        const find =
+            typeof patch.find === "string"
+                ? expandIntl(patch.find, false)
+                : withoutStatefulFlags(canonicalizeMatch(patch.find) as RegExp);
+        const status: PatchStatus = { plugin, find: String(find), match: String(replacement.match), applied: [] };
         out.push({
             plugin,
             find,
@@ -181,7 +200,7 @@ export function patchFactory(id: string, original: Factory): Factory {
     let code = originalSource;
     let factory = original;
     for (const patch of registered) {
-        if (patch.done || !originalSource.includes(patch.find)) continue;
+        if (patch.done || !contains(originalSource, patch.find)) continue;
         let next: string;
         try {
             next = replaceWith(code, patch);
@@ -221,7 +240,11 @@ export function patchFactory(id: string, original: Factory): Factory {
                 continue;
             }
             patch.status.error = String(error);
-            log.error(`Patch by ${patch.plugin} broke module ${id}; skipped: ${String(patch.match)}`, error);
+            // A patch meant for every module that has its find (`all`) is expected not to fit some of them.
+            log[patch.all ? "warn" : "error"](
+                `Patch by ${patch.plugin} broke module ${id}; skipped: ${String(patch.match)}`,
+                error,
+            );
         }
     }
     return factory;
@@ -258,8 +281,8 @@ export function dryRunPatches(
 ): DryRunResult[] {
     const patches = plugins ? [...plugins].flatMap(p => prepare(p.name, p.patches ?? [])) : registered;
     return patches.map(patch => {
-        const base = { plugin: patch.plugin, find: patch.find, match: String(patch.match) };
-        const candidates = [...sources].filter(([, source]) => source.includes(patch.find));
+        const base = { plugin: patch.plugin, find: String(patch.find), match: String(patch.match) };
+        const candidates = [...sources].filter(([, source]) => contains(source, patch.find));
         if (candidates.length === 0) return { ...base, outcome: "noModule" };
         const changed: string[] = [];
         let error: string | undefined;

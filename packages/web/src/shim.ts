@@ -69,6 +69,20 @@ export function createWebNative(storage = captureStorage(), location: Location =
                 if (byteLength(text) > IPC_LIMITS.settingsBytes) throw new Error("Settings are too large to save");
                 write(SETTINGS_KEY, text);
             },
+            // Other tabs' saves arrive as storage events, so one tab does not put back its old copy.
+            onChange(listener: (settings: JsonObject) => void) {
+                const onStorage = (event: StorageEvent) => {
+                    if (event.key !== SETTINGS_KEY || !event.newValue) return;
+                    try {
+                        const value: unknown = JSON.parse(event.newValue);
+                        if (value && typeof value === "object" && !Array.isArray(value)) listener(value as JsonObject);
+                    } catch {
+                        // A damaged value is ignored; this tab keeps its settings.
+                    }
+                };
+                window.addEventListener("storage", onStorage);
+                return () => window.removeEventListener("storage", onStorage);
+            },
         },
         quickCss: {
             async get() {

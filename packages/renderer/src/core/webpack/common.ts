@@ -7,7 +7,7 @@
 import type * as ReactNamespace from "react";
 
 import { logger } from "../logger";
-import { filters, waitFor } from "./index";
+import { filters, find, waitFor } from "./index";
 
 const log = logger.child("Common");
 
@@ -89,6 +89,32 @@ export function watchCommons(): void {
     );
     waitFor<ComponentDispatchApi>(["dispatchToLastSubscribed"], dispatch => (Common.ComponentDispatch = dispatch));
     waitFor<MenuComponents[string]>(filters.componentByCode('path:["empty"]'), menu => (Common.Menu.Menu = menu));
+}
+
+/**
+ * For a start that stalled: looks for React and the Flux dispatcher in webpack's module cache, in case they
+ * loaded without being seen (a module that ran outside Vantacord's wrapper). Returns what it found this way
+ * and what is still missing, for the log.
+ */
+export function recheckCommons(): { foundLate: string[]; missing: string[] } {
+    const foundLate: string[] = [];
+    if (!Common.React) {
+        const react = find<ReactApi>(filters.byProps("createElement", "useEffect", "useState"));
+        if (react) {
+            Common.React = react;
+            foundLate.push("React");
+        }
+    }
+    if (!Common.FluxDispatcher) {
+        const flux = find<FluxDispatcherApi>(filters.byProps("dispatch", "subscribe", "unsubscribe"));
+        if (flux) {
+            Common.FluxDispatcher = flux;
+            foundLate.push("FluxDispatcher");
+        }
+    }
+    checkReady();
+    const missing = (["React", "FluxDispatcher"] as const).filter(name => !Common[name]);
+    return { foundLate, missing };
 }
 
 let resolveRoot!: () => void;

@@ -200,7 +200,7 @@ describe("QuickCSS editor", () => {
         let stored = "a{}";
         const set = vi.fn(async (css: string) => void (stored = css));
         window.VantacordNative = {
-            settings: { get: () => ({}), set: async () => {} },
+            settings: { get: () => ({}), set: async () => {}, onChange: () => () => {} },
             quickCss: { get: async () => stored, set, onChange: () => () => {} },
             runtime: { getVersion: () => "t", getInfo: () => ({}) as never },
             log: () => {},
