@@ -65,8 +65,9 @@ function filter(): RegExp | null {
     return pendingFilter;
 }
 
-/** Adds a plugin's patches. Call before Discord's modules load; later patches only reach modules not yet run. */
-export function addSourcePatches(plugin: string, patches: readonly PatchDefinition[]): void {
+/** A plugin's patches in the form the patcher applies, leaving out those whose predicate says no. */
+function prepare(plugin: string, patches: readonly PatchDefinition[]): RegisteredPatch[] {
+    const out: RegisteredPatch[] = [];
     for (const patch of patches) {
         const { replacement } = patch;
         try {
@@ -77,7 +78,7 @@ export function addSourcePatches(plugin: string, patches: readonly PatchDefiniti
         }
         const find = expandIntl(patch.find, false);
         const status: PatchStatus = { plugin, find, match: String(replacement.match), applied: [] };
-        registered.push({
+        out.push({
             plugin,
             find,
             match: canonicalizeMatch(replacement.match),
@@ -87,6 +88,12 @@ export function addSourcePatches(plugin: string, patches: readonly PatchDefiniti
             done: false,
         });
     }
+    return out;
+}
+
+/** Adds a plugin's patches. Call before Discord's modules load; later patches only reach modules not yet run. */
+export function addSourcePatches(plugin: string, patches: readonly PatchDefinition[]): void {
+    registered.push(...prepare(plugin, patches));
     pendingFilter = undefined;
 }
 
@@ -218,6 +225,65 @@ export function patchFactory(id: string, original: Factory): Factory {
         }
     }
     return factory;
+}
+
+/** About 160 characters of `source` around the first match, for reports. */
+function snippet(source: string, match: RegExp | string): string {
+    const at =
+        typeof match === "string"
+            ? source.indexOf(match)
+            : source.search(new RegExp(match.source, match.flags.replace(/[gy]/g, "")));
+    return JSON.stringify(source.slice(Math.max(0, at - 100), at + 60));
+}
+
+export interface DryRunResult {
+    plugin: string;
+    find: string;
+    match: string;
+    outcome: "applies" | "noModule" | "noEffect" | "breaks";
+    /** Module ids it changes, or the first compile error. */
+    detail?: string;
+    /** When it applies elsewhere: the first module it would break. */
+    broken?: string;
+}
+
+/**
+ * Checks every registered patch against module sources without running them: whether some module
+ * contains its find, whether the replacement changes it, and whether the result still compiles.
+ * Compiling only creates the factory function; Discord's code does not run.
+ */
+export function dryRunPatches(
+    sources: ReadonlyMap<string, string>,
+    plugins?: Iterable<{ name: string; patches?: readonly PatchDefinition[] }>,
+): DryRunResult[] {
+    const patches = plugins ? [...plugins].flatMap(p => prepare(p.name, p.patches ?? [])) : registered;
+    return patches.map(patch => {
+        const base = { plugin: patch.plugin, find: patch.find, match: String(patch.match) };
+        const candidates = [...sources].filter(([, source]) => source.includes(patch.find));
+        if (candidates.length === 0) return { ...base, outcome: "noModule" };
+        const changed: string[] = [];
+        let error: string | undefined;
+        for (const [id, source] of candidates) {
+            let next: string;
+            try {
+                next = replaceWith(source, patch);
+            } catch (e) {
+                error ??= `${id}: ${String(e)}`;
+                continue;
+            }
+            if (next === source) continue;
+            try {
+                compile(next, id);
+                changed.push(id);
+            } catch (e) {
+                error ??= `${id}: ${String(e)} near ${snippet(source, patch.match)}`;
+            }
+            if (changed.length && !patch.all) break;
+        }
+        if (changed.length)
+            return { ...base, outcome: "applies", detail: changed.join(","), ...(error ? { broken: error } : {}) };
+        return error ? { ...base, outcome: "breaks", detail: error } : { ...base, outcome: "noEffect" };
+    });
 }
 
 /** For tests: forget every patch. */

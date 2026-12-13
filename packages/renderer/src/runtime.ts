@@ -19,6 +19,7 @@ import { startQuickCss } from "./core/quickcss";
 import type { SettingsBackend } from "./core/settings";
 import { memoryBackend, setActiveSettings, SettingsStore } from "./core/settings";
 import { startUi } from "./core/ui";
+import { runPatchReport } from "./core/patcher/report";
 import { getWebpackRequire, installWebpackHook, seenRuntimes } from "./core/webpack";
 import { commonsReady, createRootReady, watchCommons } from "./core/webpack/common";
 // Registers the settings window with openSettings().
@@ -100,6 +101,14 @@ function start(): void {
 
     void commonsReady.then(async () => {
         await manager.startAll();
+        // Development: a one-off report on every patch (see core/patcher/report.ts).
+        if (settings.getCore("patchReportOnStart", false)) {
+            settings.setCore("patchReportOnStart", false);
+            setTimeout(() => {
+                const wreq = getWebpackRequire();
+                if (wreq) void runPatchReport(wreq, Object.values(manager.plugins));
+            }, PATCH_REPORT_DELAY_MS / 3);
+        }
         setTimeout(() => {
             for (const patch of unappliedPatches(patchStatuses()))
                 logger.warn(

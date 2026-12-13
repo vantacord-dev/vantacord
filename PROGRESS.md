@@ -71,12 +71,16 @@ Found and fixed during the run (each with a test):
 - The Vencord theme-store hook (Vencord theme links, not part of Vantacord) was removed; popout windows no longer
   report a missing webpack; the 30-second patch report no longer claims Discord changed for code not loaded yet.
 
+**Patch report (same day).** With all of Discord's code loaded (7,081 chunks, 22,601 modules), every one of the
+245 patches of all 84 plugins finds its code and changes it to code that still compiles. One place is skipped:
+ContextMenuAPI cannot add the menu's arguments to Favorites' channel context menu (`favorites-channel-list-context`,
+module 232210), whose code is in a class field where `arguments` is a syntax error. Plugins still add their items to
+that menu, without arguments. The report checks that patches apply, not that each feature then behaves right.
+
 Still open from the run:
 
-- ContextMenuAPI's patch cannot reach module 232210: its only menu object is in a class field, where `arguments`
-  is a syntax error. Which menu that is was not identified.
-- Many patches target code Discord loads only when a feature is opened; whether they apply was not checked
-  feature by feature. PlatformIndicators' profile badge kind is not supported (logged).
+- Individual features in use (beyond those listed above) are not checked one by one. PlatformIndicators' profile
+  badge kind is not supported (logged).
 - Discord's own changelog request fails with a CORS error (duplicate header from Discord's CDN, not Vantacord).
 
 ## Unfinished work

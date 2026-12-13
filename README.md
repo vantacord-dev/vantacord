@@ -135,6 +135,12 @@ Required plugins, and plugins another included plugin depends on, are always kep
 page load, so press Ctrl+R in Discord to load renderer changes; changes to the patcher or preload need a restart.
 The plugin list is read once at start, so restart `pnpm dev:deploy` after adding a plugin folder.
 
+To check every plugin's patches against the Discord you have installed, set `"patchReportOnStart": true` under
+`"core"` in the data folder's `settings/settings.json` (with Discord closed) and start Discord. About ten seconds
+after start-up Vantacord loads all of Discord's code, as if every feature had been opened, checks each patch of every
+plugin (enabled or not) without running any of it, and writes the result to `logs/vantacord.log`. The setting turns
+itself off after one run. Loading everything takes about 40 seconds and a lot of memory, so it is not for daily use.
+
 ## Using Vantacord in the browser
 
 Build first, then load the unpacked extension:

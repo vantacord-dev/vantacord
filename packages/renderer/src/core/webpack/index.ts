@@ -61,6 +61,11 @@ export function getWebpackRequire(): WebpackRequire | undefined {
 const ORIGINAL = Symbol("vantacord.originalFactory");
 type WrappedFactory = Factory & { [ORIGINAL]?: Factory };
 
+/** Discord's own source of a factory, through Vantacord's wrapper when there is one. */
+export function factorySource(factory: Factory): string {
+    return Function.prototype.toString.call((factory as WrappedFactory)[ORIGINAL] ?? factory);
+}
+
 /** Wraps a factory: apply source patches, run it, then announce the module's exports. */
 export function wrapFactory(id: PropertyKey, original: Factory): Factory {
     if ((original as WrappedFactory)[ORIGINAL]) return original;
