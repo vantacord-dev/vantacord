@@ -419,7 +419,81 @@ review. Nightcord is GPL-3.0-or-later. The review:
   the page's HTML, Electron or Discord's API, and every patch replacement, was read; the rest was not read line by
   line. Two plugins read the Discord token as a fallback (`hypeSquadChanger`, `bulkFriendRemove`); the fallback was
   removed and Discord's own modules are used. Plugins that Nightcord turned on by default, or required, start off.
-- Not yet reviewed: aiSummarizer, alwaysRight, antiDMAll, autoCorrect, autoJoin, autoReply, autoResponder, bigFileUpload, channelWallpaper, clearActivityHistory, ClientDiagnostics, customProfile, customStream, DynamicIslande, encryptedMessage, EnhancedRandomVoice, eventLogs, exportDM, messageCleaner, mullvadDNS, passcodeLock, platformSpoofer, previewHTML, previewWebsite, qxChat, savedMessages, SaveGroups, SaveThem, SaveVideos, screenFreeze, SecureBookmarks, sharePerms, snipeAttachments, validSearch, voiceDictation, wordBomb, youtubePlayer.
+- Second pass (the other 37, 2026-12-13), screened the same way:
+    - ported with changes: antiDMAll, autoJoin, autoReply, bigFileUpload, customStream, encryptedMessage,
+      EnhancedRandomVoice, exportDM, messageCleaner, passcodeLock, platformSpoofer, previewHTML, savedMessages,
+      SaveThem, SaveVideos, screenFreeze, SecureBookmarks, snipeAttachments, validSearch. The changes:
+        - exportDM read the Discord token for direct API calls; Discord's own request module is used instead. Its HTML
+          export, when opened in a browser, loads a component script and styles from cdn.jsdelivr.net and emoji from
+          cdnjs (left as is: it runs in the browser that opens the file, not in Discord).
+        - The main-process helpers of SaveVideos, snipeAttachments and savedMessages wrote, read, deleted or opened any
+          path the page sent. They were rewritten for Vantacord with the same functions, limited to the plugin's own
+          folder or one chosen in the folder dialog, plain file names and Discord's media servers (HTTPS, no
+          redirects); opening folders in Explorer was removed (rule 2). The rule-2 test now also forbids
+          `shell.openPath`, `shell.showItemInFolder` and `shell.openExternal` in helpers.
+        - previewHTML rendered a sent HTML file with `allow-same-origin` (with scripts allowed, that file got Discord's
+          page and login); it now runs scripts only in an empty origin, or none.
+        - bigFileUpload's helper uploads only to gofile.io, catbox.moe (and litterbox), or over HTTPS to a custom
+          uploader you set; the page-side gofile server lookup (blocked by Discord's CSP) was removed.
+        - passcodeLock fetched six imgur GIFs at load, even with the plugin off; that preload was removed. Its passcode
+          hash is PBKDF2-SHA-1 with 4,000 iterations, weak against someone with the settings file; it is a screen
+          lock, not encryption. encryptedMessage and SecureBookmarks use PBKDF2 and AES-256-GCM with random salts
+          and IVs; their passwords are stored in the settings file in plain text.
+        - encryptedMessage replaces Discord's event dispatcher while on (restored on stop), to decrypt messages as
+          they arrive. autoReply sends messages for you; autoJoin joins calls for you (automation Discord may act on).
+    - excluded: clearActivityHistory, eventLogs and SaveGroups (replace Discord's request or send function for all of
+      Discord, like lockGroup); sharePerms (runs ban, kick, timeout and nickname commands that other users send,
+      through your account); wordBomb (plays a multiplayer word game for you); qxChat, youtubePlayer and
+      previewWebsite (frame other sites: they would need a CSP change, and previewWebsite sends every linked domain to
+      Google's favicon service); mullvadDNS (imports Nightcord's main-process code, resolves any URL the page sends and
+      replaces `window.fetch` for all of Discord, rewriting hostnames to IP addresses); aiSummarizer, alwaysRight,
+      autoCorrect, autoResponder and voiceDictation (need Nightcord's AI module and its Groq and Gemini keys; AIAssistant
+      covers this here); ClientDiagnostics, DynamicIslande and channelWallpaper (need Nightcord-only modules: its
+      core settings and plugin list, its musicControls, and PluginSync/OAuth2 APIs); customProfile (changes only what
+      you see on your own profile; not ported, low value for its 3,000 lines).
+    - Equicord's user-area button API (`api/UserArea.tsx`, `plugins/_api/userArea/`) was copied for customStream and
+      EnhancedRandomVoice and wired into the adapter.
+
+## Illegalcord
+
+Illegalcord (https://github.com/ImHisako/Illegalcord) is a fork of Equicord, GPL-3.0 (its LICENSE), with 83 plugins of
+its own in `src/illegalcordplugins`. At the owner's request (2026-12-13) it was shallow-cloned (commit 36c7015, 26 MB
+on disk) into `../vantacord-refs/Illegalcord` for review and screened like Nightcord:
+
+- Ported: 2FA HIder (as twoFaHider), BoosterCount, ClanSwitcher, ConsoleCleaner, DisableAnimations, EmbeddedURLs,
+  ExpandedWidgets, FastGifPicker, Hisako's Optimizations (as HisakosOptimizations), OpenOptimizer, OpSec, ScamLinkDetector, ScreenShareAlert,
+  SilentEdit, SoundPad, StaffDetector, StereoScreenshareAudio, TypingFriends, VoiceServerInfo, WebRTCLeakPrevent,
+  ZeroWidthSanitizer. Changes:
+    - BoosterCount and ClanSwitcher read the Discord token for direct requests (BoosterCount with copied browser
+      headers); Discord's own request module is used instead. ClanSwitcher changed your clan tag every 5 seconds by
+      default (floor 1 s); the default and floor are now 60 seconds.
+    - ScamLinkDetector's "delete the message" option was removed (its request had no login, so it never worked). Its
+      blocklist download and VoiceServerInfo's IP location lookup moved into main-process helpers with fixed hosts,
+      since Discord's CSP blocks them in the page.
+    - StaffDetector's built-in sounds (clips from games and anime, loaded from jsdelivr) were not copied; it plays only
+      sounds you add.
+- Excluded:
+    - against the security rules (start programs, edit files outside Vantacord, the registry or Discord's install):
+      ClientIcon.desktop, configEditor.desktop, CustomDNS, DiscordCleaner.desktop, FloeP2PService.desktop,
+      GhostSelfbot, MultiInstance, PrivateSearchEngine.desktop, RamOptimizer.desktop, SecureZipper,
+      stereoInstaller.desktop, vencord-gpubinder-main, yMusicSync.desktop, SoundcloudRPC.desktop;
+    - aimed at other people or at Discord's rules (spam, bypassing server moderation, faking mute, taking gifts,
+      watching or scraping people, detecting blocks): AutoModBypass, detectBlock, dontLimitMe, FakeMuteAndDeafen,
+      MassMention, mutualScanner, NightyNitroSniper, NitroSniper, OSINTToolkit, presenceLab, serverCloner, stalker,
+      statusCycler, Surveillance;
+    - fake staff or partner badges and identities: BadgesSelector, LarpCord, ServerBadges;
+    - replacing Discord's request function for all of Discord: Silentcall;
+    - Illegalcord's own infrastructure: _kamidereCompat, ghostClient, IllegalcordAnnouncements,
+      IllegalcordDynamicIsland, illegalcordEasterEgg, IllegalcordTutorial, legalWarnings, NightcordPort, PluginStars,
+      shareClientConfig;
+    - logging gateway payloads to the console (may include private data): gatewayLogger;
+    - already here, or Equicord's and taken from there if wanted: ClientDiagnostics, crashHandlerEnhanched,
+      customStream, DiscordLock, FollowUser, illegalMessageLogger, philsPluginLibrary, betterMicrophone.desktop,
+      betterScreenshare.desktop, platformSpoofer, SecureBookmarks, Securecord, SecurecordOpossum, sendTrail,
+      SilentDelete, StreamProof.
+- Not reviewed yet: DiscordHardened (4,500 lines), IGP (bundles a minified OpenPGP.js build that could not be checked
+  against its source; keyserver lookups would also need a helper), AnonLiDrop (an anon.li uploader; BigFileUpload
+  covers uploads).
 
 ## Third-party code
 
@@ -503,3 +577,19 @@ file's header names its source path; local changes are marked "Vantacord:". Also
 (commit 96c4bc8) `api/HeaderBar.tsx` and `plugins/_api/headerBar/` (from `src/equicordplugins/_api/headerBar.ts`);
 from Vencord (commit 7d6d15f) `utils/modal.tsx` and `components/BaseText.tsx`. `api/nightcordCompat.tsx` follows
 Vencord's removed `ButtonCompat` and `TextCompat` (as kept in Nightcord); `api/pluginI18n.ts` is written for Vantacord.
+
+Second pass, same source and terms: antiDMAll, autoJoin, autoReply, bigFileUpload, customStream, encryptedMessage,
+EnhancedRandomVoice, exportDM, messageCleaner, passcodeLock, platformSpoofer, previewHTML, savedMessages, SaveThem,
+SaveVideos, screenFreeze, SecureBookmarks, snipeAttachments, validSearch. The `native.ts` of SaveVideos, snipeAttachments
+and savedMessages are written for Vantacord (see "Nightcord"). From Equicord (commit 96c4bc8): `api/UserArea.tsx` and
+`plugins/_api/userArea/` (from `src/equicordplugins/_api/userArea.ts`).
+
+### Copied files (Illegalcord plugins, 2026-12-13)
+
+From Illegalcord (https://github.com/ImHisako/Illegalcord, commit 36c7015, `src/illegalcordplugins/`), GPL-3.0,
+copyright Vendicated and contributors, Equicord contributors and Illegalcord contributors (as each file's header
+says), after the review under "Illegalcord": boosterCount, clanSwitcher, consoleCleaner, disableAnimations,
+embeddedURLs, expandedWidgets, fastGifPicker, hisakosOptimizations, openOptimizer, opSec, scamLinkDetector,
+screenShareAlert, silentEdit, soundPad, staffDetector, stereoScreenshareAudio, twoFaHider, typingFriends,
+voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer (folder names in `packages/renderer/src/vencord/plugins/`; each
+header names the source path). `scamLinkDetector/native.ts` is written for Vantacord.

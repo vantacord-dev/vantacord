@@ -13,6 +13,7 @@ import {
     removeChannelToolbarButton,
     removeHeaderBarButton,
 } from "@api/HeaderBar";
+import { addUserAreaButton, removeUserAreaButton } from "@api/UserArea";
 import { registerCommand, unregisterCommand } from "@api/Commands";
 import { addMemberListDecorator, removeMemberListDecorator } from "@api/MemberListDecorators";
 import { addMessageAccessory, removeMessageAccessory } from "@api/MessageAccessories";
@@ -43,6 +44,7 @@ function neededApis(p: VencordPlugin): string[] {
     if (p.onBeforeMessageEdit || p.onBeforeMessageSend || p.onMessageClick) apis.push("MessageEventsAPI");
     if (p.chatBarButton) apis.push("ChatInputButtonAPI");
     if (p.headerBarButton) apis.push("HeaderBarAPI");
+    if (p.userAreaButton) apis.push("UserAreaAPI");
     if (p.renderMemberListDecorator) apis.push("MemberListDecoratorsAPI");
     if (p.renderMessageAccessory) apis.push("MessageAccessoriesAPI");
     if (p.renderMessageDecoration) apis.push("MessageDecorationsAPI");
@@ -214,6 +216,13 @@ const PLUGIN_HOSTS: Record<string, string[]> = {
     GifProviderSwitcher: ["api.tenor.com", "api.giphy.com"],
     // Theme and grammar files (data; the highlighter's code is bundled), through its main-process helper.
     ShikiCodeblocks: ["cdn.jsdelivr.net", "raw.githubusercontent.com"],
+    // Uploads through its main-process helper, which allows only these hosts, or HTTPS to a custom uploader you set.
+    BigFileUpload: ["gofile.io", "catbox.moe", "litterbox.catbox.moe"],
+    // Its lock-screen animations, shown only while locked or in its settings.
+    PasscodeLock: ["i.imgur.com"],
+    // Both through fixed-host main-process helpers.
+    ScamLinkDetector: ["raw.githubusercontent.com"],
+    VoiceServerInfo: ["free.freeipapi.com"],
 };
 
 let connected = false;
@@ -287,6 +296,7 @@ export function fromVencord(plugin: PluginDef): PluginDefinition {
                 p.headerBarButton.render,
                 p.headerBarButton.priority,
             );
+        if (p.userAreaButton) addUserAreaButton(name, p.userAreaButton.render, p.userAreaButton.priority);
         if (p.renderMemberListDecorator) addMemberListDecorator(name, p.renderMemberListDecorator);
         if (p.renderMessageDecoration) addMessageDecoration(name, p.renderMessageDecoration);
         if (p.renderMessageAccessory) addMessageAccessory(name, p.renderMessageAccessory);
@@ -309,6 +319,7 @@ export function fromVencord(plugin: PluginDef): PluginDefinition {
                 (p.headerBarButton.location === "channeltoolbar" ? removeChannelToolbarButton : removeHeaderBarButton)(
                     name,
                 );
+            if (p.userAreaButton) removeUserAreaButton(name);
             if (p.renderMemberListDecorator) removeMemberListDecorator(name);
             if (p.renderMessageDecoration) removeMessageDecoration(name);
             if (p.renderMessageAccessory) removeMessageAccessory(name);

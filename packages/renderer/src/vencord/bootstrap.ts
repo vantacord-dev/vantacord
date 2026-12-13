@@ -18,6 +18,7 @@ import * as PluginManager from "@api/PluginManager";
 import * as ServerList from "@api/ServerList";
 import { runPendingMigrations, Settings } from "@api/Settings";
 import * as Styles from "@api/Styles";
+import * as UserArea from "@api/UserArea";
 import * as Webpack from "@webpack";
 import * as Common from "@webpack/common";
 
@@ -91,6 +92,7 @@ export function installVencordCompat(): void {
             PluginManager,
             ServerList,
             Styles,
+            UserArea,
         },
         Webpack: { ...Webpack, Common },
         Settings,

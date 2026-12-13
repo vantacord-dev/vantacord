@@ -11,7 +11,9 @@ import { Flex as NewFlex, type FlexProps as NewFlexProps } from "@components/Fle
 import { Heading } from "@components/Heading";
 import { Paragraph } from "@components/Paragraph";
 import { Text as NewText, type TextProps, type TextSize, type TextWeight } from "@components/Text";
-import { showToast as showNewToast } from "@webpack/common";
+import { FormSwitch } from "@components/FormSwitch";
+import { findByPropsLazy, findStoreLazy } from "@webpack";
+import { Modal as NewModal, showToast as showNewToast } from "@webpack/common";
 import type { CSSProperties, ReactNode } from "react";
 
 // #region Toasts
@@ -28,6 +30,7 @@ export const ToastType = {
     CLOCK: "clock",
     // Names some Nightcord plugins use; shown as the closest current variant.
     INFO: "message",
+    NORMAL: "message",
     WARNING: "message",
     DANGER: "failure",
 } as const;
@@ -159,5 +162,19 @@ Flex.Direction = FlexDirection;
 Flex.Align = FlexAlign;
 Flex.Justify = FlexJustify;
 Flex.Wrap = FlexWrap;
+
+/** Discord's old Switch: a FormSwitch whose children are the title and `note` the description. */
+export function Switch({ children, note, value, onChange, disabled, hideBorder }: { children?: ReactNode; note?: ReactNode; value: boolean; onChange(value: boolean): void; disabled?: boolean; hideBorder?: boolean; }) {
+    return <FormSwitch title={children} description={note} value={value} onChange={onChange} disabled={disabled} hideBorder={hideBorder} />;
+}
+
+/** Discord's Modal, as Nightcord's `@utils/modal` exported it. */
+export const Modal = NewModal as any;
+
+// Discord modules Nightcord's common modules export and this Vencord base does not (same finders as Nightcord).
+export const ChannelActions: any = findByPropsLazy("selectChannel", "preload");
+export const VoiceActions: any = findByPropsLazy("toggleSelfMute");
+export const UserProfileActions: any = findByPropsLazy("openUserProfileModal", "closeUserProfileModal");
+export const GatewayConnectionStore: any = findStoreLazy("GatewayConnectionStore");
 
 // #endregion

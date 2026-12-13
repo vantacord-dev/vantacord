@@ -140,6 +140,13 @@ They run on Vantacord's newer Vencord base through a small compatibility module 
 Flex and modals) and Equicord's header-bar button API, now part of the adapter. Translations (fr, es, ru, zh) were not
 copied; the plugins show English. Not yet checked in Discord.
 
+**Nightcord, second pass, and Illegalcord (2026-12-13).** The other 37 Nightcord plugins were reviewed: 19 ported, 18
+excluded (ASSUMPTIONS.md, "Nightcord"). Three main-process file helpers were rewritten to stay inside their own folders,
+previewHTML's sandbox no longer gives a sent file Discord's origin, and exportDM no longer reads the token. Illegalcord's
+83 own plugins were reviewed: 21 ported (two token reads removed, two CSP-blocked lookups moved into fixed-host helpers),
+3 left for a later pass, the rest excluded or already here (ASSUMPTIONS.md, "Illegalcord"). All start off. Not yet
+checked in Discord.
+
 Still open from the run:
 
 - Individual features in use (beyond those listed above) are not checked one by one. PlatformIndicators' profile
