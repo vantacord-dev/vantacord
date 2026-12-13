@@ -411,7 +411,7 @@ review. Nightcord is GPL-3.0-or-later. The review:
     - against the security rules: antiMoveDeco, DMBomb, dmPurger, enhancedScreenshare, GhostInstaller.desktop, multiInstance, privateBrowser, soundcloudPlayer, statusCycler, stereoInstaller.desktop, tokenImporter, totpManager;
     - aimed at other people (spam, harassment, watching or scraping people, fake messages, friends or permissions for
       screenshots): AutoCallRecorder, autoClaim, autoDeco, autoMute, fakeAccount, fakeDM, fakeFriends, fakePerm, FakeVoice, floodPanel, followMe, massDM, mutualScanner, PrevNames, serverCloner, Surveillance;
-    - obtaining Discord's rewards with faked progress: autoQuests;
+    - obtaining Discord's rewards with faked progress: autoQuests (ported later, below);
     - Nightcord's own infrastructure, or depending on Nightcord-only changes to Vencord's core (`backpack`,
       `profileDrawing`, `fastPFP`) or replacing Discord's request function for all of Discord (`lockGroup`):
       _kamidereCompat, _utils, autoTranslateNightcord, backpack, compactMode, fastPFP, lockGroup, nightcordAI, nightcordOfficialDM, nightcordUpdater, profileDrawing, stealthMode;
@@ -457,6 +457,12 @@ review. Nightcord is GPL-3.0-or-later. The review:
       covers this here); ClientDiagnostics, DynamicIslande and channelWallpaper (need Nightcord-only modules: its
       core settings and plugin list, its musicControls, and PluginSync/OAuth2 APIs).
     - customProfile was ported later the same day at the owner's request (own-profile changers, below).
+- autoQuests (owner's request, 2026-12-13): first left out because it reports quest progress you did not make (watch
+  time, play time, stream time) to Discord's quest API to claim the rewards. The owner chose to take that risk with
+  their own account. It contacts only Discord's API (`/quests/...`), through Discord's own request module; it reads no
+  token and starts no programs. While on it wraps `history.pushState`/`replaceState` (restored on stop) to notice
+  when the Quests page opens. Changes: "Open Quests Page" uses Discord's router instead of reloading the page. Starts
+  off; once on, its own defaults resume quests in progress and enroll in new ones.
     - Equicord's user-area button API (`api/UserArea.tsx`, `plugins/_api/userArea/`) was copied for customStream and
       EnhancedRandomVoice and wired into the adapter.
 
@@ -597,7 +603,7 @@ EnhancedRandomVoice, exportDM, messageCleaner, passcodeLock, platformSpoofer, pr
 SaveVideos, screenFreeze, SecureBookmarks, snipeAttachments, validSearch. The `native.ts` of SaveVideos, snipeAttachments
 and savedMessages are written for Vantacord (see "Nightcord"). From Equicord (commit 96c4bc8): `api/UserArea.tsx` and
 `plugins/_api/userArea/` (from `src/equicordplugins/_api/userArea.ts`). Later the same day: customProfile, with
-`customProfile/noSync.ts` written for Vantacord.
+`customProfile/noSync.ts` written for Vantacord. Later: autoQuests.
 
 ### Copied files (Illegalcord plugins, 2026-12-13)
 

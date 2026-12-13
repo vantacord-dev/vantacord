@@ -83,6 +83,7 @@ describe("built renderer bundle, every plugin enabled", () => {
             "Abbreviation",
             "AddNickname",
             "AutoJoin",
+            "AutoQuests",
             "BadgeSelector",
             "BetterRoleContext",
             "BetterSessions",
