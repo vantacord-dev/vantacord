@@ -6,8 +6,8 @@ patches the client you already have; it is not a separate Discord client.
 > **Status: all 10 phases built; first run inside Discord PTB on 2026-12-12.** Installs into Discord with a plugin
 > framework, settings UI and 68 feature plugins (ported from Vencord and Equicord, plus AIAssistant, GhostClient and
 > SupportHelper), has a browser extension for Discord's web app, and packs signed releases. In PTB the core, the
-> settings section and 75 plugins load and Discord connects normally; most plugin features, and the browser
-> extension, have not been checked in use yet. See [PROGRESS.md](PROGRESS.md) for exactly what is implemented, built,
+> settings section and 75 plugins load and Discord connects normally, and the browser extension starts on
+> discord.com in Edge; most plugin features, and the extension's settings screens, have not been checked in use yet. See [PROGRESS.md](PROGRESS.md) for exactly what is implemented, built,
 > tested and verified, and [SECURITY.md](SECURITY.md) for the security review.
 
 ## Why Vantacord exists

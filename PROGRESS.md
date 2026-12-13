@@ -71,6 +71,11 @@ Found and fixed during the run (each with a test):
 - The Vencord theme-store hook (Vencord theme links, not part of Vantacord) was removed; popout windows no longer
   report a missing webpack; the 30-second patch report no longer claims Discord changed for code not loaded yet.
 
+**Browser extension (same day).** The Chrome build, loaded with `--load-extension` into Edge 159 with a fresh
+throwaway profile, starts on discord.com: Discord loads and works, and Vantacord's toolbar appears, which needs
+Discord's webpack to have been found. Not checked: the settings screens and plugin effects on the web (browsers are
+view-only to the assistant's tools, so nothing could be clicked), and Firefox.
+
 **Patch report (same day).** With all of Discord's code loaded (7,081 chunks, 22,601 modules), every one of the
 245 patches of all 84 plugins finds its code and changes it to code that still compiles. One place is skipped:
 ContextMenuAPI cannot add the menu's arguments to Favorites' channel context menu (`favorites-channel-list-context`,
@@ -243,8 +248,8 @@ Items that belong to the current or a finished phase and are not done. Later-pha
 | Component                                    | Implemented | Built | Unit tested  | Integration tested | Verified | Notes                                           |
 | -------------------------------------------- | ----------- | ----- | ------------ | ------------------ | -------- | ----------------------------------------------- |
 | Web bridge (`packages/web/src/shim.ts`)      | ✓           | ✓     | ✓            | ✓                  | –        | localStorage under Vantacord's keys; no helpers |
-| Web page script (`dist/web/vantacord.js`)    | ✓           | ✓     | n/a          | ✓ (simulated page) | –        | Same renderer core as desktop                   |
-| Chrome and Firefox MV3 extensions            | ✓           | ✓     | ✓ (manifest) | –                  | –        | No permissions, no background script; unpacked  |
+| Web page script (`dist/web/vantacord.js`)    | ✓           | ✓     | n/a          | ✓ (simulated page) | partly   | Starts on discord.com (Edge 159, 2026-12-12)    |
+| Chrome and Firefox MV3 extensions            | ✓           | ✓     | ✓ (manifest) | –                  | Chromium | No permissions, no background script; unpacked  |
 | Per-host plugin sets (`.desktop`, `.web`)    | ✓           | ✓     | n/a          | ✓                  | –        | 82 plugins on the web, 83 on desktop            |
 | Host in runtime info (desktop-only settings) | ✓           | ✓     | ✓            | n/a                | –        | DevTools switch hidden on the web               |
 
