@@ -12,6 +12,7 @@ import { isNonNullish } from "@utils/guards";
 import { GIFPickerViewStore, LocaleStore } from "@webpack/common";
 
 import { DiscordGif, settings, TrendingCategoriesData } from ".";
+import { Native } from "./native-client";
 
 // Vantacord: the key comes from the plugin's settings instead of being built in.
 
@@ -33,17 +34,16 @@ interface TenorCategoryTag {
 }
 
 async function fetchApi<TResult>(path: string, params: Record<string, string>) {
-    const url = `https://api.tenor.com/v1${path}?` + new URLSearchParams({
+    // Vantacord: through the main-process helper (native.ts), since Discord's CSP blocks api.tenor.com.
+    const res = await Native.fetchApi("tenor", path, {
         key: settings.store.tenorKey,
         locale: LocaleStore.locale.replace("-", "_").toLowerCase(),
         ...params
     });
-
-    const res = await fetch(url);
-    if (!res.ok)
+    if (res.status !== 200)
         throw new Error(`GET ${path}: Tenor API request failed with status ${res.status}`);
 
-    return res.json() as Promise<TResult>;
+    return res.data as TResult;
 }
 
 async function fetchTenorResults(path: string, limit: number, extra: Record<string, string> = {}) {

@@ -5,6 +5,19 @@
 // ships its own moment, lodash and ts-pattern; Vencord's common modules find them at run time.
 
 declare module "*.css" {}
+// Bundled file contents (scripts/build.ts, assetImportsPlugin).
+declare module "*?raw" {
+    const text: string;
+    export default text;
+}
+declare module "*?binary" {
+    const bytes: Uint8Array;
+    export default bytes;
+}
+declare module "*?dataurl" {
+    const url: string;
+    export default url;
+}
 declare module "*.css?managed" {
     const name: string;
     export default name;

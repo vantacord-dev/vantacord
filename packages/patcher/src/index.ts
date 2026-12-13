@@ -7,7 +7,7 @@
 import { join } from "node:path";
 
 import type { WebContents } from "electron";
-import { app, ipcMain, shell } from "electron";
+import { app, ipcMain, session, shell, webFrameMain } from "electron";
 import originalFs from "original-fs";
 
 import type { RuntimeInfo } from "@vantacord/shared";
@@ -24,6 +24,7 @@ import {
     writeBootState,
 } from "./bootstrap";
 import { onceGlobalDefined, preloadEverySession, watchDiscordPages } from "./browserWindow";
+import { watchEmbedFrames } from "./embedFrames";
 import { createFileSink } from "./files";
 import { registerIpc } from "./ipc";
 import { runtimePaths } from "./paths";
@@ -96,6 +97,7 @@ function setUp(): void {
 
     preloadEverySession(app, paths.preloadFile, log.child("Window"));
     watchDiscordPages(app, log.child("Window"));
+    watchEmbedFrames(app, webFrameMain, () => session.defaultSession, settings, log.child("Embeds"));
 
     if (coreFlag(settings.get(), "enableDevTools")) {
         // FRAGILE: Discord's desktop core only opens DevTools when this appSettings key is set.

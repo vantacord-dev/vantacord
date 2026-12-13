@@ -13,6 +13,8 @@ export default defineConfig(
         ".cache/**",
         // Copied from Vencord and kept as upstream wrote it (checked by tsconfig.vencord.json instead).
         "packages/renderer/vendor/**",
+        // Vencord's scripts for YouTube embed frames, run in those frames, kept as upstream wrote them.
+        "packages/patcher/src/embeds/**",
         // Files, never folders: ESLint cannot re-include files inside an ignored folder.
         "packages/renderer/src/vencord/**/*.{ts,tsx,js,mjs}",
         "!packages/renderer/src/vencord/adapter.ts",

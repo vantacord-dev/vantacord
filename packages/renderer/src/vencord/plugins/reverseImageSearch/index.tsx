@@ -55,7 +55,7 @@ function makeSearchItem(src: string) {
                         key={key}
                         id={key}
                         label={engine}
-                        leadingAccessory={{ type: "image", src: `https://icons.duckduckgo.com/ip3/${new URL(Engines[engine]).host}.ico` }}
+                        // Vantacord: no engine icons; they came from icons.duckduckgo.com, which Discord's CSP blocks.
                         action={() => search(src, Engines[engine])}
                     />
                 );

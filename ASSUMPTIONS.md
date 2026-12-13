@@ -173,6 +173,10 @@ currently running` on start. An A/B run showed the same error on unmodified PTB,
 - **No CSP changes and no custom protocol yet.** Vencord's main process rewrites Discord's Content-Security-Policy
   headers and registers a `vencord://` protocol for themes. Neither is needed for Phase 3, and the spec asks not to
   change unrelated Electron behavior. They will be added only when a feature needs them, with the reason recorded here.
+  One CSP change exists (2026-12-13): with BetterYouTubeEmbeds on and its "restore blocked videos" setting on at start,
+  `https://www.youtube-nocookie.com/embed/` is added to `frame-src` of Discord's own pages, nothing else. It needs a
+  header listener on Discord's session; Electron keeps one per session, so a listener Discord sets later (its crash
+  reporter's) is chained, not dropped (`packages/patcher/src/embedFrames.ts`).
 - **Renderer start.** The preload runs `renderer.js` (deployed from Phase 4) in the page with
   `webFrame.executeJavaScript`, before Discord's scripts. Without it, the bridge still works and the preload logs that
   no renderer is deployed.

@@ -22,6 +22,7 @@ import { onceReady } from "@webpack";
 import type { PatchDefinition, PluginDefinition, SettingDefinition, SettingsSchema } from "../api/types";
 import { logger } from "../core/logger";
 import { canonicalizeMatch } from "../core/patcher/source";
+import { activePlugins } from "../core/plugins";
 import { activeSettings } from "../core/settings";
 import { React } from "../core/ui/react";
 
@@ -201,10 +202,11 @@ const PLUGIN_HOSTS: Record<string, string[]> = {
     ReviewDB: ["manti.vendicated.dev"],
     MoreCommands: ["api.thecatapi.com", "api.thedogapi.com", "www.reddit.com", "nekos.best"],
     petpet: ["raw.githubusercontent.com"],
-    // Only with the user's own API key set (none is built in); otherwise Discord's own GIF search.
+    // Only with the user's own API key set (none is built in); otherwise Discord's own GIF search. Both requests go
+    // through main-process helpers, since Discord's CSP blocks the page from these hosts.
     GifProviderSwitcher: ["api.tenor.com", "api.giphy.com"],
-    // The menu shows each search engine's icon; picking an engine opens it in the browser.
-    ReverseImageSearch: ["icons.duckduckgo.com"],
+    // Theme and grammar files (data; the highlighter's code is bundled), through its main-process helper.
+    ShikiCodeblocks: ["cdn.jsdelivr.net", "raw.githubusercontent.com"],
 };
 
 let connected = false;
@@ -252,7 +254,7 @@ export function fromVencord(plugin: PluginDef): PluginDefinition {
     // Vencord starts plugins with the default startAt (WebpackReady) once Discord has connected
     // (CONNECTION_OPEN), so their start() may expect the current user. Waiting for that here would hold up
     // every plugin after it, and all of them on the login screen, so it happens in the background; a stop
-    // before then cancels it, and its errors are logged, as the plugin already counts as started. Once Discord
+    // before then cancels it, and an error marks the plugin failed in the plugin list. Once Discord
     // has connected, plugins start right away as usual.
     const waitsForConnection = (p.startAt ?? "WebpackReady") === "WebpackReady";
     let ticket = 0;
@@ -261,7 +263,7 @@ export function fromVencord(plugin: PluginDef): PluginDefinition {
         const mine = ++ticket;
         void onceReady
             .then(() => (mine === ticket ? startNow() : undefined))
-            .catch(error => log.error(`${name}: start() threw`, error));
+            .catch(error => activePlugins()?.reportFailure(name, error) ?? log.error(`${name}: start() threw`, error));
     };
     // Async, so a failing async start() fails the plugin instead of becoming an unhandled rejection;
     // its features are only registered once start() has finished.

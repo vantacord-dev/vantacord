@@ -102,11 +102,31 @@ Vencord. Changes from upstream:
   screen and other plugins are not held up; a stop before then cancels it (`test/vencordStart.test.ts`).
 
 In Stable all 92 enabled plugins start and Discord connects; the patch report passes 352 patches with the same single
-skip. Not ported: ShikiCodeblocks (loads its worker and wasm from cdn.jsdelivr.net, which is remote code, and needs npm
-packages), oneko (fetches its script from GitHub at run time; it would need to be bundled), BetterYouTubeEmbeds and
-FixSpotifyEmbeds (their main-process code hooks every window and injects scripts into frames, which the helper model
-does not allow), and VencordToolbox (Vantacord's toolbar does the same). FixYoutubeEmbeds and YoutubeAdblock are not in
-Vencord or Equicord. Most of the new plugins' features have not been checked in use.
+skip.
+
+**The rest of them (same day).** The plugins left out above are now ported, without loading code at run time:
+
+- oneko: oneko.js (MIT, notice kept) and its sprite are bundled; the script is a function instead of fetched and
+  evaluated.
+- ShikiCodeblocks: the highlighter's worker (`@vap/shiki-worker`) and oniguruma's wasm (`@vap/shiki`) are npm packages
+  (MIT) bundled into the renderer; the worker gets them, and every theme and grammar, as data, never a URL. Themes and
+  grammars (JSON) come through a main-process helper that fetches JSON only from `cdn.jsdelivr.net` and
+  `raw.githubusercontent.com`; a custom theme must be hosted there. The language icons stay off: their stylesheet and
+  font are on cdn.jsdelivr.net, which Discord's CSP blocks for styles and fonts.
+- BetterYouTubeEmbeds (which replaced FixYoutubeEmbeds and YoutubeAdblock) and FixSpotifyEmbeds: their main-process
+  halves are Vantacord code, `packages/patcher/src/embedFrames.ts`, not plugin code. It runs Vencord's two bundled
+  YouTube scripts in YouTube embed frames and sets the volume in Spotify embed frames in Discord's pages, only while the
+  plugin is on. For "restore blocked videos" it adds `https://www.youtube-nocookie.com/embed/` to `frame-src` in
+  Discord's CSP (see ASSUMPTIONS.md).
+- GifProviderSwitcher's Tenor and Giphy requests now go through a main-process helper (GET to their v1 APIs only), as
+  Discord's CSP blocks them in the page. ReverseImageSearch shows no engine icons (icons.duckduckgo.com is blocked for
+  images); the searches work.
+- VencordToolbox is not ported: Vantacord's toolbar does the same.
+- A Vencord plugin whose delayed start throws is now shown as failed in the plugin list, not only logged.
+
+In Stable 96 plugins start, Discord connects, and the patch report passes 355 patches (same single skip); the log
+shows the frame source added. Not checked in use: Shiki highlighting a code block, the cat, embeds playing, GIF search
+with a key, and most of the earlier 43 plugins' features.
 
 Still open from the run:
 

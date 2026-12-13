@@ -2,22 +2,34 @@
 // @vitest-environment happy-dom
 
 import { _resolveReady } from "@webpack";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
+import { setActivePlugins } from "../src/core/plugins";
 import { fromVencord } from "../src/vencord/adapter";
 
-it("starts Vencord plugins once Discord has connected, as Vencord does, and cancels on an earlier stop", async () => {
+it("starts Vencord plugins once Discord has connected, as Vencord does, cancels on an earlier stop, and reports failures", async () => {
     const calls: string[] = [];
-    const plugin = (name: string) =>
-        fromVencord({ name, description: "", authors: [], start: () => void calls.push(name) } as never);
+    const reportFailure = vi.fn();
+    setActivePlugins({ reportFailure } as never);
+    const plugin = (name: string, start = () => void calls.push(name)) =>
+        fromVencord({ name, description: "", authors: [], start } as never);
     const kept = plugin("Kept");
     const cancelled = plugin("Cancelled");
-    await kept.start();
-    await cancelled.start();
-    await cancelled.stop();
-    expect(calls).toEqual([]);
+    const broken = plugin("Broken", () => {
+        throw new Error("no user yet");
+    });
+    try {
+        await kept.start();
+        await cancelled.start();
+        await cancelled.stop();
+        await broken.start();
+        expect(calls).toEqual([]);
 
-    _resolveReady();
-    await new Promise(resolve => setTimeout(resolve, 0));
-    expect(calls).toEqual(["Kept"]);
+        _resolveReady();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(calls).toEqual(["Kept"]);
+        expect(reportFailure).toHaveBeenCalledWith("Broken", expect.objectContaining({ message: "no user yet" }));
+    } finally {
+        setActivePlugins(undefined);
+    }
 });

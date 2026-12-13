@@ -315,6 +315,31 @@ export function pluginIndexPlugin(
 const VENCORD_ALIASES = vencordAliases(ROOT);
 
 /** Resolves Vencord's import aliases, and loads its stylesheets the way Vencord's build does. */
+/**
+ * `import x from "./file?raw"` (text), `"?binary"` (a Uint8Array) and `"?dataurl"`: bundles a file's contents, so a
+ * plugin carries its scripts, wasm and images instead of fetching them at run time.
+ */
+export function assetImportsPlugin(): Plugin {
+    const loaders = { raw: "text", binary: "binary", dataurl: "dataurl" } as const;
+    return {
+        name: "vantacord-asset-imports",
+        setup(b) {
+            b.onResolve({ filter: /\?(raw|binary|dataurl)$/ }, args => {
+                const [file, kind] = args.path.split("?") as [string, keyof typeof loaders];
+                const resolved = file.startsWith(".")
+                    ? join(args.resolveDir, file)
+                    : createRequire(join(args.resolveDir, "x.js")).resolve(file);
+                return { path: resolved, namespace: "vantacord-asset", pluginData: kind };
+            });
+            b.onLoad({ filter: /.*/, namespace: "vantacord-asset" }, args => ({
+                contents: readFileSync(args.path),
+                loader: loaders[args.pluginData as keyof typeof loaders],
+                watchFiles: [args.path],
+            }));
+        },
+    };
+}
+
 export function vencordPlugin(): Plugin {
     const STYLE_MODULE =
         "(window.VencordStyles ??= new Map()).set(STYLE_NAME, { name: STYLE_NAME, source: STYLE_SOURCE, classNames: {}, dom: null });\nexport default STYLE_NAME;\n";
@@ -405,7 +430,7 @@ export function esbuildOptions(
         ...(target.importMetaShim ? CJS_IMPORT_META : {}),
         ...(target.pluginIndex
             ? {
-                  plugins: [pluginIndexPlugin(target.pluginIndex, selection), vencordPlugin()],
+                  plugins: [pluginIndexPlugin(target.pluginIndex, selection), vencordPlugin(), assetImportsPlugin()],
                   alias: { ...API_ALIAS, "~renderer": join(ROOT, "packages", "renderer", "src", "runtime.ts") },
                   define: hostDefines(target.pluginIndex),
                   inject: [join(VENCORD_DIR, "shims", "react-inject.ts")],
@@ -413,7 +438,10 @@ export function esbuildOptions(
             : {}),
         ...(target.pluginHelpers
             ? {
-                  plugins: [pluginHelpersPlugin(pluginHelperFiles().filter(h => !selection.excludedNames.has(h.name)))],
+                  plugins: [
+                      pluginHelpersPlugin(pluginHelperFiles().filter(h => !selection.excludedNames.has(h.name))),
+                      assetImportsPlugin(),
+                  ],
               }
             : {}),
         ...(target.classicJsx ? CLASSIC_JSX : {}),
@@ -451,7 +479,7 @@ export async function loadPlugins(host: Host = "desktop"): Promise<
         // So a plugin that throws while loading is reported at its source file and line.
         sourcemap: "inline",
         logLevel: "warning",
-        plugins: [pluginIndexPlugin(host), vencordPlugin()],
+        plugins: [pluginIndexPlugin(host), vencordPlugin(), assetImportsPlugin()],
         alias: API_ALIAS,
         define: hostDefines(host),
         inject: [join(VENCORD_DIR, "shims", "react-inject.ts")],

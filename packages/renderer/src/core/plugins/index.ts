@@ -196,6 +196,12 @@ export class PluginManager {
         return order;
     }
 
+    /** Marks a started plugin as failed: for work it does after start() returned (Vencord ports waiting to start). */
+    reportFailure(name: string, error: unknown): void {
+        this.#fail(name, `start failed: ${String(error instanceof Error ? error.message : error)}`);
+        pluginLogger(name).error("start() threw", error);
+    }
+
     #fail(name: string, error: string): void {
         const entry = this.#entries.get(name);
         if (entry) entry.error = error;

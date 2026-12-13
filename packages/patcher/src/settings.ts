@@ -18,6 +18,7 @@ export class SettingsStore {
     readonly #file: string;
     readonly #log: Logger;
     #cache: JsonObject | null = null;
+    readonly #listeners = new Set<(settings: JsonObject) => void>();
 
     constructor(file: string, log: Logger) {
         this.#file = file;
@@ -33,6 +34,18 @@ export class SettingsStore {
     set(settings: JsonObject): void {
         writeFileAtomicSync(this.#file, JSON.stringify(settings, null, 4) + "\n");
         this.#cache = settings;
+        for (const listener of this.#listeners) {
+            try {
+                listener(settings);
+            } catch (error) {
+                this.#log.error("A settings listener failed", error);
+            }
+        }
+    }
+
+    /** Calls `listener` after each save. */
+    onChange(listener: (settings: JsonObject) => void): void {
+        this.#listeners.add(listener);
     }
 
     #read(): JsonObject {
