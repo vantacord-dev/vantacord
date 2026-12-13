@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { PluginDefinition } from "../src/api/types";
 import { validatePlugin } from "../src/core/plugins";
 import { activeSettings, memoryBackend, setActiveSettings, SettingsStore } from "../src/core/settings";
-import { fromVencord } from "../src/vencord/adapter";
+import { applyGroup, fromVencord } from "../src/vencord/adapter";
 
 type Demo = PluginDefinition & Record<string, any>;
 
@@ -146,5 +146,20 @@ describe("Vencord plugins in Vantacord", () => {
         );
         runPendingMigrations();
         expect(activeSettings().pluginData("NewName")).toEqual({ enabled: true, a: 1 });
+    });
+});
+
+describe("Vencord group patches", () => {
+    const group = [
+        { match: /let (\i)=1/, replace: "let $1=2" },
+        { match: /return (\i)/, replace: "return $1+$self.extra" },
+    ];
+
+    it("applies every replacement in order", () => {
+        expect(applyGroup("let a=1;return a", group)).toBe("let a=2;return a+$self.extra");
+    });
+
+    it("applies none when one replacement finds nothing", () => {
+        expect(applyGroup("let a=1;yield a", group)).toBe("let a=1;yield a");
     });
 });

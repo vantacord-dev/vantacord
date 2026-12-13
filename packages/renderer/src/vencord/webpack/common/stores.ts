@@ -185,12 +185,9 @@ waitForStore("SelfPresenceStore", m => SelfPresenceStore = m);
 waitForStore("MessageRequestStore", m => MessageRequestStore = m);
 waitForStore("GIFPickerViewStore", m => GIFPickerViewStore = m);
 waitForStore("GuildReadStateStore", m => GuildReadStateStore = m);
-waitForStore("ThemeStore", m => {
-    ThemeStore = m;
-    // Importing this directly causes all webpack commons to be imported, which can easily cause circular dependencies.
-    // For this reason, use a non import access here.
-    Vencord.Api.Themes.initQuickCssThemeStore(m);
-});
+// Vantacord: Vencord's theme links are not part of Vantacord (QuickCSS is its own), so the
+// ThemeStore hook that reloads them is left out.
+waitForStore("ThemeStore", m => ThemeStore = m);
 
 // Vantacord: Equicord's SoundpackStore (src/webpack/common/stores.ts at 96c4bc8, GPL-3.0-or-later).
 export let SoundpackStore: { getSoundpack(): any; [key: string]: any; };

@@ -107,12 +107,12 @@ export function factoryExpression(source: string): string {
     return `0,function${source.slice(paren)}`;
 }
 
-function replaceWith(code: string, patch: RegisteredPatch): string {
+function replaceWith(code: string, patch: RegisteredPatch, match: string | RegExp = patch.match): string {
     const self = pluginReference(patch.plugin);
-    if (patch.match instanceof RegExp) patch.match.lastIndex = 0;
-    if (typeof patch.replace === "string") return code.replace(patch.match, patch.replace.replaceAll("$self", self));
+    if (match instanceof RegExp && !match.sticky) match.lastIndex = 0;
+    if (typeof patch.replace === "string") return code.replace(match, patch.replace.replaceAll("$self", self));
     const fn = patch.replace;
-    return code.replace(patch.match, (...args: unknown[]) =>
+    return code.replace(match, (...args: unknown[]) =>
         String((fn as (...a: unknown[]) => unknown)(...args)).replaceAll("$self", self),
     );
 }
@@ -124,6 +124,36 @@ function compile(code: string, id: string): Factory {
     const compiled: unknown = (0, eval)(`${factoryExpression(code)}\n//# sourceURL=vantacord://webpack/${id}`);
     if (typeof compiled !== "function") throw new TypeError("Patched module did not compile to a function");
     return compiled as Factory;
+}
+
+/**
+ * For a patch that replaces in several places and broke the module: applies it place by place, last
+ * first so earlier offsets stay valid, keeping each replacement the module still compiles with. One
+ * bad place (say, `arguments` landing in a class field) then no longer costs the module the others.
+ */
+function applyEachPlace(
+    code: string,
+    patch: RegisteredPatch & { match: RegExp },
+    id: string,
+): { code: string; factory: Factory; kept: number; total: number } | null {
+    const places = [...code.matchAll(new RegExp(patch.match.source, patch.match.flags))].map(m => m.index);
+    const sticky = new RegExp(patch.match.source, patch.match.flags.replace("g", "") + "y");
+    let current = code;
+    let factory: Factory | null = null;
+    let kept = 0;
+    for (const index of places.reverse()) {
+        sticky.lastIndex = index;
+        const candidate = replaceWith(current, patch, sticky);
+        if (candidate === current) continue;
+        try {
+            factory = compile(candidate, id);
+            current = candidate;
+            kept++;
+        } catch {
+            // This place breaks the module; leave it as Discord wrote it.
+        }
+    }
+    return factory ? { code: current, factory, kept, total: places.length } : null;
 }
 
 /**
@@ -166,6 +196,23 @@ export function patchFactory(id: string, original: Factory): Factory {
                 pendingFilter = undefined;
             }
         } catch (error) {
+            const partial =
+                patch.match instanceof RegExp && patch.match.global
+                    ? applyEachPlace(code, patch as RegisteredPatch & { match: RegExp }, id)
+                    : null;
+            if (partial) {
+                factory = partial.factory;
+                code = partial.code;
+                patch.status.applied.push(id);
+                log.warn(
+                    `Patch by ${patch.plugin} applied in ${partial.kept} of ${partial.total} places in module ${id}; the rest broke it: ${String(patch.match)}`,
+                );
+                if (!patch.all) {
+                    patch.done = true;
+                    pendingFilter = undefined;
+                }
+                continue;
+            }
             patch.status.error = String(error);
             log.error(`Patch by ${patch.plugin} broke module ${id}; skipped: ${String(patch.match)}`, error);
         }

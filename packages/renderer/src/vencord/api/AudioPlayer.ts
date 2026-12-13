@@ -10,8 +10,14 @@
 import { findByCodeLazy, findLazy } from "@webpack";
 
 let defaultSounds: null | string[] = null;
-// Vantacord: no second argument (Equicord's findLazy takes a reporter flag; this one does not).
-const findDefaultSounds = findLazy(module => module.resolve && module.id && module.keys().some(key => key.endsWith(".mp3")));
+// Vantacord: no second argument (Equicord's findLazy takes a reporter flag; this one does not). The
+// filter also checks that keys() gives an array: in PTB 1.0.1239 another module has resolve, id and a
+// keys() that does not, and the throw reached Discord's own start-up through its sound player.
+const findDefaultSounds = findLazy(module => {
+    if (!module.resolve || !module.id || typeof module.keys !== "function") return false;
+    const keys: unknown = module.keys();
+    return Array.isArray(keys) && keys.some(key => typeof key === "string" && key.endsWith(".mp3"));
+});
 const AudioPlayerConstructor = findByCodeLazy("could not play audio");
 
 export type AudioProcessor = (data: PreprocessAudioData) => void;
@@ -255,10 +261,16 @@ export function removeAudioProcessor(key: string): void {
 
 /** Returns an array of all internal Discord audio filenames. */
 export function defaultAudioNames(): string[] {
-    defaultSounds ??= (findDefaultSounds.keys() || []).map(key => {
-        const match = key.match(/((?:\w|-)+)\.mp3$/);
-        return match ? match[1] : null;
-    }).filter(Boolean) as string[];
+    // Vantacord: runs inside Discord's sound player constructor (AudioPlayerAPI's patch), so it must
+    // not throw; an empty list until the sounds module is found.
+    try {
+        defaultSounds ??= (findDefaultSounds.keys() || []).map(key => {
+            const match = key.match(/((?:\w|-)+)\.mp3$/);
+            return match ? match[1] : null;
+        }).filter(Boolean) as string[];
+    } catch {
+        return [];
+    }
 
     return defaultSounds;
 }

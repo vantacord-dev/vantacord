@@ -17,7 +17,7 @@ import { pluginLogger } from "../../core/plugins";
 import { waitFor } from "../../core/webpack";
 import { SettingsTabContent } from "../../components/SettingsSection";
 import type { ToolbarCorner } from "../../components/Toolbar";
-import { Toolbar } from "../../components/Toolbar";
+import { GearIcon, TogglesIcon, Toolbar } from "../../components/Toolbar";
 import { injectStyles } from "../../styles";
 
 const log = pluginLogger("Settings");
@@ -98,13 +98,17 @@ function panelFor(tab: SettingsTab): () => React.ReactElement {
     return component;
 }
 
-/** A sidebar entry in Discord's settings: item -> panel -> category -> our component. */
+/**
+ * A sidebar entry in Discord's settings: item -> panel -> category -> our component. Discord renders
+ * a sidebar item's `icon`; without one, opening settings failed with React error #130 (PTB, 2026-12-12).
+ */
 export function sidebarEntry(tab: SettingsTab, title: string): LayoutNode {
     const key = `vantacord_${tab}`;
     return {
         key,
         type: LayoutType.SIDEBAR_ITEM,
         useTitle: () => title,
+        icon: () => (tab === "plugins" ? <TogglesIcon /> : <GearIcon />),
         buildLayout: () => [
             {
                 key: `${key}_panel`,

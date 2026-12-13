@@ -20,6 +20,7 @@ import { OptionType } from "@utils/types";
 
 import type { PatchDefinition, PluginDefinition, SettingDefinition, SettingsSchema } from "../api/types";
 import { logger } from "../core/logger";
+import { canonicalizeMatch } from "../core/patcher/source";
 import { activeSettings } from "../core/settings";
 import { React } from "../core/ui/react";
 
@@ -42,6 +43,24 @@ function neededApis(p: VencordPlugin): string[] {
     return apis;
 }
 
+/**
+ * A Vencord `group` patch: every replacement must apply, or none does, since a half-applied group
+ * leaves inconsistent code. Applied as one replacement over the whole module.
+ */
+export function applyGroup(code: string, replacements: readonly PatchReplacement[]): string {
+    let next = code;
+    for (const r of replacements) {
+        const match = canonicalizeMatch(r.match);
+        if (match instanceof RegExp) match.lastIndex = 0;
+        const out = next.replace(match, r.replace as never);
+        if (out === next) return code;
+        next = out;
+    }
+    return next;
+}
+
+const WHOLE_MODULE = /^[\s\S]*$/;
+
 /** Vencord patches may hold several replacements and a patch-wide predicate; Vantacord's hold one each. */
 function flattenPatches(p: VencordPlugin): PatchDefinition[] {
     const out: PatchDefinition[] = [];
@@ -53,6 +72,21 @@ function flattenPatches(p: VencordPlugin): PatchDefinition[] {
         const replacements: PatchReplacement[] = Array.isArray(patch.replacement)
             ? patch.replacement
             : [patch.replacement];
+        if (patch.group && replacements.length > 1) {
+            const predicates = [patch.predicate, ...replacements.map(r => r.predicate)].filter(
+                Boolean,
+            ) as (() => boolean)[];
+            out.push({
+                find: patch.find,
+                replacement: {
+                    match: WHOLE_MODULE,
+                    replace: ((code: string) => applyGroup(code, replacements)) as never,
+                    ...(predicates.length ? { predicate: () => predicates.every(f => f()) } : {}),
+                    ...(patch.all ? { all: true } : {}),
+                },
+            });
+            continue;
+        }
         for (const r of replacements) {
             const predicates = [patch.predicate, r.predicate].filter(Boolean) as (() => boolean)[];
             out.push({

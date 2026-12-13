@@ -33,20 +33,19 @@ export type ModuleCallback<T = unknown> = (value: T, moduleId: string) => void;
 export const DISCORD_BUNDLE_PATH = "/assets/";
 
 /**
- * libdiscore's runtime also uses /assets/ and loads before Discord's, but it maps every chunk to one
- * fixed file name (seen in Discord's web bundle, 2026-12-12). Discord's own maps ids to distinct files.
- * FRAGILE.
+ * libdiscore's runtime also uses /assets/ and loads before Discord's, from its own
+ * `libdiscore-*.js` file, which the call stack of the setup names. Comparing chunk file names did not
+ * work: in the desktop client (PTB 1.0.1239, 2026-12-12) Discord's runtime sets its chunk-name
+ * function after the bundle path. FRAGILE.
  */
-export function isDiscordRuntime(candidate: Pick<WebpackRequire, "c" | "u">): boolean {
-    if (typeof candidate.c !== "object" || typeof candidate.u !== "function") return false;
-    try {
-        return candidate.u(1) !== candidate.u(2);
-    } catch {
-        return false;
-    }
+export function isDiscordRuntime(setupStack: string | undefined): boolean {
+    return !/libdiscore/i.test(setupStack ?? "");
 }
 
 let wreq: WebpackRequire | undefined;
+
+/** What the hook saw of each webpack runtime on the page, for the "not found" report. */
+export const seenRuntimes: { bundlePath?: unknown; libdiscore?: boolean; rejected?: string }[] = [];
 const moduleListeners = new Set<(exports: unknown, id: string) => void>();
 const subscriptions = new Map<Filter, ModuleCallback>();
 const memo = new Map<string, unknown>();
@@ -76,6 +75,13 @@ export function wrapFactory(id: PropertyKey, original: Factory): Factory {
             if (patched === original) throw error;
             log.error(`Patched module ${key} threw; running it unpatched`, error);
             patched = original;
+            // A fresh exports object: the failed run may already have defined exports as getters that
+            // cannot be redefined, which would make the unpatched run throw too.
+            const module = args[0] as WebpackModule | undefined;
+            if (module && typeof module === "object" && module.exports === args[1]) {
+                module.exports = {};
+                args[1] = module.exports;
+            }
             result = original.apply(this, args);
         }
         const module = args[0] as WebpackModule | undefined;
@@ -143,6 +149,8 @@ export function installWebpackHook(): () => void {
         enumerable: false,
         set(this: WebpackRequire, modules: WebpackRequire["m"]) {
             Object.defineProperty(this, "m", { value: modules, writable: true, configurable: true, enumerable: true });
+            const seen: (typeof seenRuntimes)[number] = {};
+            if (seenRuntimes.length < 20) seenRuntimes.push(seen);
             // Arrow functions below keep `this`: the webpack require function being set up.
             Object.defineProperty(this, "p", {
                 configurable: true,
@@ -154,7 +162,9 @@ export function installWebpackHook(): () => void {
                         configurable: true,
                         enumerable: true,
                     });
-                    if (bundlePath !== DISCORD_BUNDLE_PATH || wreq || !isDiscordRuntime(this)) return;
+                    seen.bundlePath = bundlePath;
+                    seen.libdiscore = !isDiscordRuntime(new Error().stack);
+                    if (bundlePath !== DISCORD_BUNDLE_PATH || wreq || seen.libdiscore) return;
                     restore();
                     adoptWebpack(this);
                 },
@@ -163,7 +173,10 @@ export function installWebpackHook(): () => void {
             // Instances without chunk loading never set `p`; drop the accessor once their setup is done.
             setTimeout(() => {
                 const descriptor = Object.getOwnPropertyDescriptor(this, "p");
-                if (descriptor?.set) Reflect.deleteProperty(this, "p");
+                if (descriptor?.set) {
+                    seen.rejected = "no bundle path set during setup";
+                    Reflect.deleteProperty(this, "p");
+                }
             }, 0);
         },
     });

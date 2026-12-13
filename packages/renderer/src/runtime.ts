@@ -19,7 +19,7 @@ import { startQuickCss } from "./core/quickcss";
 import type { SettingsBackend } from "./core/settings";
 import { memoryBackend, setActiveSettings, SettingsStore } from "./core/settings";
 import { startUi } from "./core/ui";
-import { installWebpackHook } from "./core/webpack";
+import { getWebpackRequire, installWebpackHook, seenRuntimes } from "./core/webpack";
 import { commonsReady, createRootReady, watchCommons } from "./core/webpack/common";
 // Registers the settings window with openSettings().
 import "./components/SettingsSection";
@@ -42,10 +42,28 @@ declare global {
     }
 }
 
+const WEBPACK_REPORT_DELAY_MS = 10_000;
+
+/** Webpack chunk arrays on the page (`webpackChunk<name>`), with how many chunks each holds. */
+function webpackChunkGlobals(): Record<string, number> {
+    const found: Record<string, number> = {};
+    for (const key of Object.keys(window))
+        if (key.startsWith("webpackChunk")) {
+            const value = (window as unknown as Record<string, unknown>)[key];
+            found[key] = Array.isArray(value) ? value.length : -1;
+        }
+    return found;
+}
+
 function start(): void {
     const native = getNative();
     const capabilities = detectCapabilities();
-    logger.info(`Vantacord ${VERSION} starting in the page`, capabilities);
+    logger.info(`Vantacord ${VERSION} starting in the page`, {
+        ...capabilities,
+        readyState: document.readyState,
+        scripts: document.scripts.length,
+        chunkArrays: webpackChunkGlobals(),
+    });
 
     const backend: SettingsBackend = native
         ? { load: () => native.settings.get(), save: (s: JsonObject) => native.settings.set(s) }
@@ -67,12 +85,26 @@ function start(): void {
 
     installWebpackHook();
     watchCommons();
+    setTimeout(() => {
+        // Pages without Discord's bundle (popout windows) have nothing to find.
+        if (getWebpackRequire() || Object.keys(webpackChunkGlobals()).length === 0) return;
+        // Says what the page has, so a changed Discord bundle can be told apart from a late start.
+        logger.error("Discord's webpack was not found", {
+            readyState: document.readyState,
+            chunkArrays: webpackChunkGlobals(),
+            hookStillInstalled: Object.getOwnPropertyDescriptor(Function.prototype, "m") !== undefined,
+            assetScripts: [...document.scripts].filter(s => s.src.includes("/assets/")).length,
+            runtimes: seenRuntimes,
+        });
+    }, WEBPACK_REPORT_DELAY_MS);
 
     void commonsReady.then(async () => {
         await manager.startAll();
         setTimeout(() => {
             for (const patch of unappliedPatches(patchStatuses()))
-                logger.warn(`Patch by ${patch.plugin} found no module (find: ${patch.find}); Discord may have changed`);
+                logger.warn(
+                    `Patch by ${patch.plugin} has not found its module yet (find: ${patch.find}): Discord loads that code later, or changed it`,
+                );
         }, PATCH_REPORT_DELAY_MS);
     });
 

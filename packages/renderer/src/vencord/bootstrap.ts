@@ -12,6 +12,7 @@ import * as MemberListDecorators from "@api/MemberListDecorators";
 import * as MessageAccessories from "@api/MessageAccessories";
 import * as MessageDecorations from "@api/MessageDecorations";
 import * as MessagePopover from "@api/MessagePopover";
+import * as Notices from "@api/Notices";
 import * as PluginManager from "@api/PluginManager";
 import * as ServerList from "@api/ServerList";
 import { runPendingMigrations, Settings } from "@api/Settings";
@@ -79,6 +80,7 @@ export function installVencordCompat(): void {
             MessageAccessories,
             MessageDecorations,
             MessagePopover,
+            Notices,
             PluginManager,
             ServerList,
             Styles,

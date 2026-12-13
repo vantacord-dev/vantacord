@@ -736,6 +736,10 @@ export const DevsById = /* #__PURE__*/ (() =>
 // Equicord's src/utils/constants.ts at 96c4bc8 (GPL-3.0-or-later, Copyright (c) Equicord contributors).
 export const GUILD_IDS = ["1173279886065029291", "1015060230222131221"];
 export const EquicordDevs = Object.freeze({
+    Etorix: {
+        name: "Etorix",
+        id: 94597845868355584n
+    },
     Fafa: {
         name: "Fafa",
         id: 428188716641812481n

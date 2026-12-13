@@ -48,8 +48,12 @@ describe("webpack discovery", () => {
         expect(Object.getOwnPropertyDescriptor(Function.prototype, "m")).toBeUndefined();
     });
 
-    it("skips a runtime that maps every chunk to one file (libdiscore's) and adopts the next", () => {
-        const libdiscore = makeRuntime({}, "/assets/", () => "82c4e62d568909e1.js");
+    it("skips the runtime set up by libdiscore's script and adopts the next", () => {
+        // Set up from code named like libdiscore's file, so the setup's call stack names it.
+        const fromLibdiscore = (0, eval)(
+            "(make) => make({}, '/assets/')\n//# sourceURL=https://ptb.discord.com/assets/libdiscore-wasm-fetch.6526b078.js",
+        ) as (make: typeof makeRuntime) => ReturnType<typeof makeRuntime>;
+        const libdiscore = fromLibdiscore(makeRuntime);
         expect(getWebpackRequire()).toBeUndefined();
         const discord = makeRuntime({});
         expect(getWebpackRequire()).toBe(discord);
@@ -192,6 +196,44 @@ describe("source patches", () => {
         expect(wreq("2")).toEqual(["a.b(c)[d]*", "X"]);
         expect(wreq("3")).toEqual(["a.b(c)[d]*", "x"]);
         expect(wreq("4")).toEqual(["marker-later", "Y"]);
+    });
+
+    it("keeps the places of a multi-place patch that compile when another place breaks the module", () => {
+        addSourcePatches("Places", [
+            { find: "navId:", replacement: { match: /navId:/g, replace: "args:typeof arguments,navId:", all: true } },
+        ]);
+        const wreq = makeRuntime({
+            1: m => {
+                // `arguments` is a syntax error in a class field, fine in the object literal below.
+                class Menu {
+                    props = { navId: "class" };
+                }
+                m.exports = [{ navId: "plain" }, new Menu().props];
+            },
+        });
+        const [plain, inClass] = wreq("1") as [Record<string, unknown>, Record<string, unknown>];
+        expect("args" in plain).toBe(true);
+        expect(inClass).toEqual({ navId: "class" });
+        expect(patchStatuses()[0]?.applied).toEqual(["1"]);
+    });
+
+    it("reruns a throwing patched module unpatched on fresh exports, so fixed getters do not block it", () => {
+        addSourcePatches("Late", [
+            {
+                find: "marker-late",
+                replacement: {
+                    match: /Object\.assign\(/,
+                    replace: '(() => { throw new Error("late"); })(), Object.assign(',
+                },
+            },
+        ]);
+        const wreq = makeRuntime({
+            1: m => {
+                Object.defineProperty(m.exports as object, "x", { get: () => "marker-late", enumerable: true });
+                Object.assign(m.exports as object, { y: 2 });
+            },
+        });
+        expect(wreq("1")).toEqual({ x: "marker-late", y: 2 });
     });
 
     it("skips a patch that breaks the module but keeps the others", () => {

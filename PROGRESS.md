@@ -34,9 +34,50 @@ Each level means the check was actually performed, not that it should pass.
 
 ## Resume point
 
-All ten phases are built, with the open items below. The largest is that **nothing has run inside Discord yet**:
-PTB never opens its main window (see Phase 3). Next: reinstall PTB, then verify inside Discord, starting with the
-renderer core (Phase 4) and working through the plugin tables.
+All ten phases are built. Vantacord was first run inside Discord on 2026-12-12 (see "Verification in Discord"
+below); most individual plugin features are still unverified there. Next: exercise plugin features one by one in PTB
+and record them in the plugin tables.
+
+## Verification in Discord (PTB 1.0.1239, Electron 44, 2026-12-12)
+
+PTB's broken install was repaired by moving `app-1.0.1239` aside so its updater reinstalled it (the old folder is
+kept as `app-1.0.1239.broken`). Vantacord was installed from a source checkout and run with a throwaway account.
+
+Verified working:
+
+- Install into PTB; the patcher, preload and renderer all start; the crash-loop guard resets after a healthy start.
+- Discord's webpack is found (5,272 preloaded modules), React 19.2.3 and the Flux dispatcher are found.
+- Discord finishes connecting (READY) with 5 default plugins, and with 75 plugins enabled (all but the seven that
+  contact other servers, GhostClient and CustomRPC).
+- The floating toolbar; Vantacord's section in Discord's settings (Vantacord, Plugins, QuickCSS); the Plugins page.
+- Visible plugin effects: ServerListIndicators (online count), ImplicitRelationships (Friends tab),
+  GameActivityToggle (button by the microphone), NoPendingCount.
+
+Found and fixed during the run (each with a test):
+
+- **Discord's webpack was never adopted.** Telling Discord's runtime from libdiscore's by chunk file names failed:
+  in the desktop client Discord sets its chunk-name function after the bundle path. Now told apart by the script the
+  setup runs from. A report of the runtimes seen is logged if webpack is not found within 10 seconds.
+- **Discord could not finish connecting.** NoticesAPI's patch calls `Vencord.Api.Notices`, which the compatibility
+  layer did not provide; the throw inside READY handling made Discord reconnect forever. A test now checks that every
+  `Vencord.Api.<name>` used by copied code is provided.
+- **Opening Discord's settings crashed** (React error #130): Vantacord's sidebar items had no `icon`.
+- **CustomSounds could not start:** Equicord's AudioPlayerAPI was missing; ported, with Vencord's `group` patches
+  (all replacements or none) now supported. Its default-sounds lookup threw inside Discord's sound player at start-up
+  and blanked the window; the lookup is now defensive.
+- **A patched module that throws is re-run unpatched on a fresh exports object**, since the failed run may already
+  have defined exports that cannot be redefined.
+- **A patch that replaces in several places** now keeps the places that compile when one place breaks the module.
+- The Vencord theme-store hook (Vencord theme links, not part of Vantacord) was removed; popout windows no longer
+  report a missing webpack; the 30-second patch report no longer claims Discord changed for code not loaded yet.
+
+Still open from the run:
+
+- ContextMenuAPI's patch cannot reach module 232210: its only menu object is in a class field, where `arguments`
+  is a syntax error. Which menu that is was not identified.
+- Many patches target code Discord loads only when a feature is opened; whether they apply was not checked
+  feature by feature. PlatformIndicators' profile badge kind is not supported (logged).
+- Discord's own changelog request fails with a CORS error (duplicate header from Discord's CDN, not Vantacord).
 
 ## Unfinished work
 

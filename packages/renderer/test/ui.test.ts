@@ -259,9 +259,11 @@ describe("Discord settings integration", () => {
     it("builds item -> panel -> category -> custom nodes with a stable component", () => {
         const item = sidebarEntry("plugins", "Plugins") as {
             type: number;
+            icon: () => unknown;
             buildLayout(): { buildLayout(): { buildLayout(): { type: number; Component: unknown }[] }[] }[];
         };
         expect(item.type).toBe(2);
+        expect(item.icon()).toBeTruthy();
         const custom = item.buildLayout()[0]?.buildLayout()[0]?.buildLayout()[0];
         expect(custom?.type).toBe(19);
         const again = (sidebarEntry("plugins", "Plugins") as typeof item)
