@@ -3,15 +3,18 @@
 // Headless injector, for scripted use and for installs that need elevated rights (e.g. sudo on
 // Linux system packages). Run with Node 22.12+: node packages/injector/dist/cli.cjs help
 
-import { join } from "node:path";
-
 import { isReleaseChannel, Logger, consoleSink, VERSION } from "@vantacord/shared";
 
 import { createFileSink } from "./logging";
 import { currentEnvironment, defaultDataDir, resolvePaths } from "./paths";
 import { closeDiscord } from "./process";
-import { findRepoRoot, InjectorService } from "./service";
+import { installRelease } from "./release";
+import { InjectorService, locateRuntime } from "./service";
 import type { InstallationInfo, OperationResult } from "./types";
+
+// Under Electron (the packaged injector runs this with ELECTRON_RUN_AS_NODE), fs would treat
+// Discord's app.asar as a folder; Vantacord handles archives itself. No effect in plain Node.
+process.noAsar = true;
 
 const USAGE = `Vantacord injector ${VERSION}
 
@@ -23,6 +26,8 @@ Commands:
                              Run the operation on one installation
   backups                    List backups of one installation
   restore --backup <id>      Restore a backup
+  install-release --from <folder>
+                             Install the runtime from a downloaded, signed release folder
   help                       Show this text
 
 Options:
@@ -31,6 +36,7 @@ Options:
   --path <folder>                 Also look for an installation in this folder
   --close                         Close the running Discord first
   --json                          Print machine-readable output
+  --allow-downgrade               install-release: allow an older version than the deployed one
 `;
 
 interface Args {
@@ -39,12 +45,14 @@ interface Args {
     id?: string;
     path?: string;
     backup?: string;
+    from?: string;
+    allowDowngrade: boolean;
     close: boolean;
     json: boolean;
 }
 
 export function parseArgs(argv: string[]): Args {
-    const args: Args = { command: argv[0] ?? "help", close: false, json: false };
+    const args: Args = { command: argv[0] ?? "help", close: false, json: false, allowDowngrade: false };
     for (let i = 1; i < argv.length; i++) {
         const flag = argv[i];
         const value = () => {
@@ -64,6 +72,12 @@ export function parseArgs(argv: string[]): Args {
                 break;
             case "--backup":
                 args.backup = value();
+                break;
+            case "--from":
+                args.from = value();
+                break;
+            case "--allow-downgrade":
+                args.allowDowngrade = true;
                 break;
             case "--close":
                 args.close = true;
@@ -109,13 +123,14 @@ export async function main(argv: string[]): Promise<number> {
     const env = currentEnvironment();
     const paths = resolvePaths(defaultDataDir(env));
     const log = new Logger("Injector", { sinks: [consoleSink, createFileSink(paths.logsDir)] });
-    const repoRoot = findRepoRoot(__dirname);
-    const service = await InjectorService.create({
-        env,
-        paths,
-        log,
-        runtimeSource: repoRoot ? join(repoRoot, "dist", "runtime") : null,
-    });
+    if (args.command === "install-release") {
+        if (!args.from) throw new Error("install-release needs --from <folder>");
+        const result = await installRelease(args.from, { paths, log, allowDowngrade: args.allowDowngrade });
+        console.log(result.message);
+        return 0;
+    }
+    const { runtimeSource } = locateRuntime(__dirname);
+    const service = await InjectorService.create({ env, paths, log, runtimeSource });
     if (args.path && !service.settings.manualPaths.includes(args.path))
         service.settings = { ...service.settings, manualPaths: [...service.settings.manualPaths, args.path] };
     await service.detect();

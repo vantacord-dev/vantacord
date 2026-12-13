@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { existsSync } from "node:fs";
-import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -44,6 +44,22 @@ async function makeRuntime(content: string): Promise<string> {
 }
 
 describe("install and uninstall", () => {
+    it("keeps Discord-side settings, QuickCSS and plugin state through every operation", async () => {
+        const settingsDir = join(ctx.paths.dataDir, "settings");
+        await mkdir(settingsDir, { recursive: true });
+        const files = {
+            "settings.json": '{"version":1,"core":{"marker":true},"plugins":{"A":{"enabled":true}}}',
+            "quickCss.css": "a{color:red}",
+        };
+        for (const [name, text] of Object.entries(files)) await writeFile(join(settingsDir, name), text);
+        const runtimeCtx = { ...ctx, runtimeSource: await makeRuntime("v1") };
+        const ops = [install, update, repair, uninstall, install, uninstall] as const;
+        for (const op of ops) expect((await op(await installationAt(resources), runtimeCtx)).ok).toBe(true);
+        for (const [name, text] of Object.entries(files))
+            expect(await readFile(join(settingsDir, name), "utf8")).toBe(text);
+        expect(await sha256File(join(resources, "app.asar"))).toBe(originalSha);
+    });
+
     it("installs, then restores Discord byte-for-byte on uninstall", async () => {
         expect(await status()).toBe("clean");
         const result = await install(await installationAt(resources), ctx);

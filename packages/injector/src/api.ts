@@ -7,6 +7,7 @@ import type { LogEntry, ReleaseChannel } from "@vantacord/shared";
 import { isReleaseChannel } from "@vantacord/shared";
 
 import type { BackupInfo, InjectorSettings, InstallationInfo, OperationResult, RunningProcess } from "./types";
+import { MAX_EXCLUDED_PLUGINS, PLUGIN_NAME_PATTERN } from "./types";
 
 export const CHANNELS = {
     snapshot: "vantacord:snapshot",
@@ -25,6 +26,7 @@ export const CHANNELS = {
     pickPlugin: "vantacord:pick-plugin",
     installPlugin: "vantacord:install-plugin",
     uninstallPlugin: "vantacord:uninstall-plugin",
+    installRelease: "vantacord:install-release",
 } as const;
 
 export const EVENTS = {
@@ -60,6 +62,8 @@ export interface PluginSummary {
     description: string;
     authors: string[];
     required: boolean;
+    /** False when the deployed build left the plugin out (plugin selection). Older catalogs omit it. */
+    included?: boolean;
 }
 
 export interface Snapshot {
@@ -110,6 +114,8 @@ export interface InjectorApi {
     /** Installs the plugin from the last pickPlugin, exactly as reviewed. */
     installPlugin(): Promise<{ ok: boolean; message: string }>;
     uninstallPlugin(id: string): Promise<{ ok: boolean; message: string }>;
+    /** Opens a folder picker and installs the runtime of the signed release found there. */
+    installRelease(): Promise<{ ok: boolean; message: string } | { cancelled: true }>;
     onLog(listener: (entry: LogEntry) => void): () => void;
     onProgress(listener: (event: ProgressEvent) => void): () => void;
     onBuild(listener: (event: BuildEvent) => void): () => void;
@@ -181,6 +187,13 @@ export function validateSettingsUpdate(value: unknown, current: InjectorSettings
         if (typeof v !== "boolean") throw new ValidationError(`${key} must be a boolean`);
         return v;
     };
+    const excluded = raw["excludedPlugins"] ?? current.excludedPlugins;
+    if (
+        !Array.isArray(excluded) ||
+        excluded.length > MAX_EXCLUDED_PLUGINS ||
+        !excluded.every(n => typeof n === "string" && PLUGIN_NAME_PATTERN.test(n))
+    )
+        throw new ValidationError("excludedPlugins must be a list of plugin names");
     const level = raw["logLevel"] ?? current.logLevel;
     if (level !== "debug" && level !== "info" && level !== "warn" && level !== "error")
         throw new ValidationError("Invalid log level");
@@ -189,5 +202,6 @@ export function validateSettingsUpdate(value: unknown, current: InjectorSettings
         restartDiscordAfter: bool("restartDiscordAfter"),
         logLevel: level,
         manualPaths: current.manualPaths,
+        excludedPlugins: [...new Set(excluded as string[])],
     };
 }

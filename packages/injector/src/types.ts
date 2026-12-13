@@ -92,13 +92,20 @@ export interface InjectorSettings {
     logLevel: "debug" | "info" | "warn" | "error";
     /** Installation folders the user added by hand. */
     manualPaths: string[];
+    /** Built-in plugins the Build manager leaves out of the build. */
+    excludedPlugins: string[];
 }
+
+/** A plugin name as builds accept it (`--exclude`). */
+export const PLUGIN_NAME_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/;
+export const MAX_EXCLUDED_PLUGINS = 500;
 
 export const DEFAULT_SETTINGS: InjectorSettings = {
     closeDiscordAutomatically: false,
     restartDiscordAfter: true,
     logLevel: "info",
     manualPaths: [],
+    excludedPlugins: [],
 };
 
 export interface RunningProcess {

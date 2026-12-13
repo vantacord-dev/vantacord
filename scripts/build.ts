@@ -150,7 +150,11 @@ const VENCORD_ADAPTER = join(VENCORD_DIR, "adapter.ts");
 /** The import user plugins use for the plugin API. */
 const API_ALIAS = { "@vantacord/renderer": join(ROOT, "packages", "renderer", "src", "api", "index.ts") };
 
-export function pluginEntries(roots = PLUGIN_ROOTS, host: Host = "desktop"): string[] {
+export function pluginEntries(
+    roots = PLUGIN_ROOTS,
+    host: Host = "desktop",
+    excluded: ReadonlySet<string> = new Set(),
+): string[] {
     const otherHost = host === "desktop" ? ".web" : ".desktop";
     const entries: string[] = [];
     for (const root of roots) {
@@ -160,10 +164,77 @@ export function pluginEntries(roots = PLUGIN_ROOTS, host: Host = "desktop"): str
             .filter(d => d.isDirectory() && d.name !== "_api" && !d.name.endsWith(otherHost))
             .sort((a, b) => a.name.localeCompare(b.name))) {
             const entry = ["index.ts", "index.tsx"].map(f => join(root, dir.name, f)).find(f => existsSync(f));
-            if (entry) entries.push(entry);
+            if (entry && !excluded.has(entry)) entries.push(entry);
         }
     }
     return entries;
+}
+
+/** Plugins left out of a build: their entry files (both hosts) and names. */
+export interface PluginSelection {
+    excludedFiles: ReadonlySet<string>;
+    excludedNames: ReadonlySet<string>;
+}
+
+export const ALL_PLUGINS: PluginSelection = { excludedFiles: new Set(), excludedNames: new Set() };
+
+interface SelectablePlugin {
+    name: string;
+    required: boolean;
+    dependencies?: string[];
+}
+
+/**
+ * Decides which of the requested plugins can be left out. Required plugins and plugins another
+ * included plugin depends on (directly or not) stay in; unknown names are ignored. Pure.
+ */
+export function selectPlugins(
+    plugins: SelectablePlugin[],
+    requested: string[],
+): { excluded: Set<string>; notes: string[] } {
+    const byName = new Map(plugins.map(p => [p.name, p]));
+    const excluded = new Set<string>();
+    const notes: string[] = [];
+    for (const name of new Set(requested)) {
+        const plugin = byName.get(name);
+        if (!plugin) notes.push(`${name}: no such plugin, ignored`);
+        else if (plugin.required) notes.push(`${name}: required, kept`);
+        else excluded.add(name);
+    }
+    for (let changed = true; changed;) {
+        changed = false;
+        for (const plugin of plugins) {
+            if (excluded.has(plugin.name)) continue;
+            for (const dependency of plugin.dependencies ?? []) {
+                if (!excluded.delete(dependency)) continue;
+                notes.push(`${dependency}: kept, ${plugin.name} needs it`);
+                changed = true;
+            }
+        }
+    }
+    return { excluded, notes };
+}
+
+/** Resolves plugin names to leave out into entry files, by loading each host's plugin set. */
+export async function resolveSelection(requested: string[]): Promise<PluginSelection> {
+    if (!requested.length) return ALL_PLUGINS;
+    const excludedFiles = new Set<string>();
+    const excludedNames = new Set<string>();
+    for (const host of ["desktop", "web"] as const) {
+        const files = [...pluginEntries(PLUGIN_ROOTS, host), ...pluginEntries(VENCORD_PLUGIN_ROOTS, host)];
+        const plugins = await loadPlugins(host);
+        if (plugins.length !== files.length) throw new Error("Plugin list and plugin files do not line up");
+        // A name that exists only on the other host is not reported as unknown here.
+        const requestedHere = host === "desktop" ? requested : requested.filter(n => plugins.some(p => p.name === n));
+        const { excluded, notes } = selectPlugins(plugins, requestedHere);
+        for (const note of notes) log.warn(`Plugin selection (${host}): ${note}`);
+        plugins.forEach((p, i) => {
+            if (!excluded.has(p.name)) return;
+            excludedFiles.add(files[i] as string);
+            excludedNames.add(p.name);
+        });
+    }
+    return { excludedFiles, excludedNames };
 }
 
 /**
@@ -213,8 +284,9 @@ export function pluginHelpersPlugin(files = pluginHelperFiles()): Plugin {
 
 export function pluginIndexPlugin(
     host: Host = "desktop",
-    entries = pluginEntries(PLUGIN_ROOTS, host),
-    vencordEntries = pluginEntries(VENCORD_PLUGIN_ROOTS, host),
+    selection: PluginSelection = ALL_PLUGINS,
+    entries = pluginEntries(PLUGIN_ROOTS, host, selection.excludedFiles),
+    vencordEntries = pluginEntries(VENCORD_PLUGIN_ROOTS, host, selection.excludedFiles),
 ): Plugin {
     const all = [...entries, ...vencordEntries];
     const path = (file: string) => JSON.stringify(file.replaceAll("\\", "/"));
@@ -309,7 +381,11 @@ const CLASSIC_JSX: BuildOptions = {
 
 export const MANIFEST_PATH = join(ROOT, "dist", "build-manifest.json");
 
-export function esbuildOptions(target: BuildTarget, mode: BuildMode): BuildOptions {
+export function esbuildOptions(
+    target: BuildTarget,
+    mode: BuildMode,
+    selection: PluginSelection = ALL_PLUGINS,
+): BuildOptions {
     const dir = join(ROOT, target.packageDir);
     return {
         absWorkingDir: dir,
@@ -329,13 +405,17 @@ export function esbuildOptions(target: BuildTarget, mode: BuildMode): BuildOptio
         ...(target.importMetaShim ? CJS_IMPORT_META : {}),
         ...(target.pluginIndex
             ? {
-                  plugins: [pluginIndexPlugin(target.pluginIndex), vencordPlugin()],
+                  plugins: [pluginIndexPlugin(target.pluginIndex, selection), vencordPlugin()],
                   alias: { ...API_ALIAS, "~renderer": join(ROOT, "packages", "renderer", "src", "runtime.ts") },
                   define: hostDefines(target.pluginIndex),
                   inject: [join(VENCORD_DIR, "shims", "react-inject.ts")],
               }
             : {}),
-        ...(target.pluginHelpers ? { plugins: [pluginHelpersPlugin()] } : {}),
+        ...(target.pluginHelpers
+            ? {
+                  plugins: [pluginHelpersPlugin(pluginHelperFiles().filter(h => !selection.excludedNames.has(h.name)))],
+              }
+            : {}),
         ...(target.classicJsx ? CLASSIC_JSX : {}),
     };
 }
@@ -351,9 +431,16 @@ export function hostDefines(host: Host): Record<string, string> {
         : { ...VENCORD_DEFINES, IS_WEB: "true", IS_EXTENSION: "true", IS_DISCORD_DESKTOP: "false" };
 }
 
-export async function loadPlugins(
-    host: Host = "desktop",
-): Promise<{ name: string; description: string; authors: string[]; required: boolean; patches?: unknown[] }[]> {
+export async function loadPlugins(host: Host = "desktop"): Promise<
+    {
+        name: string;
+        description: string;
+        authors: string[];
+        required: boolean;
+        dependencies?: string[];
+        patches?: unknown[];
+    }[]
+> {
     const result = await build({
         stdin: { contents: 'import plugins from "~plugins";\nexport default plugins;', resolveDir: ROOT, loader: "ts" },
         bundle: true,
@@ -408,17 +495,35 @@ export async function loadPlugins(
     }
 }
 
-/** Writes dist/runtime/plugins.json, the catalog the injector shows. */
-export async function writePluginCatalog(): Promise<void> {
+/** Writes dist/runtime/plugins.json, the catalog the injector shows: every plugin, and whether this build has it. */
+export async function writePluginCatalog(selection: PluginSelection = ALL_PLUGINS): Promise<void> {
     const catalog = (await loadPlugins()).map(p => ({
         name: p.name,
         description: p.description,
         authors: p.authors,
         required: p.required,
+        included: !selection.excludedNames.has(p.name),
     }));
     const file = join(ROOT, "dist", "runtime", "plugins.json");
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify(catalog, null, 4) + "\n");
+}
+
+/** `--exclude A,B` or `--exclude=A,B`: plugin names to leave out of the build. */
+export function parseExclude(args: string[]): string[] {
+    const names: string[] = [];
+    args.forEach((arg, i) => {
+        const value = arg.startsWith("--exclude=") ? arg.slice(10) : arg === "--exclude" ? args[i + 1] : undefined;
+        if (value === undefined) return;
+        for (const name of value
+            .split(",")
+            .map(n => n.trim())
+            .filter(Boolean)) {
+            if (!/^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/.test(name)) throw new Error(`Not a plugin name: ${name}`);
+            names.push(name);
+        }
+    });
+    return names;
 }
 
 const BROWSERS = {
@@ -471,7 +576,7 @@ function hashOutputs(): BuildFile[] {
     return files.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-function writeManifest(mode: BuildMode): BuildManifest {
+function writeManifest(mode: BuildMode, selection: PluginSelection): BuildManifest {
     const pkg = readRootPackage();
     const files = hashOutputs();
     const manifest: BuildManifest = {
@@ -480,6 +585,7 @@ function writeManifest(mode: BuildMode): BuildManifest {
         mode,
         builtAt: new Date().toISOString(),
         buildHash: sha256(files.map(f => `${f.path}:${f.sha256}`).join("\n")),
+        ...(selection.excludedNames.size ? { excludedPlugins: [...selection.excludedNames].sort() } : {}),
         files,
     };
     mkdirSync(join(ROOT, "dist"), { recursive: true });
@@ -487,10 +593,15 @@ function writeManifest(mode: BuildMode): BuildManifest {
     return manifest;
 }
 
-/** Cleans, type-checks and emits declarations, bundles every target, then writes the build manifest. */
-export async function buildAll(mode: BuildMode): Promise<BuildManifest> {
+/**
+ * Cleans, type-checks and emits declarations, bundles every target, then writes the build manifest.
+ * `exclude` names built-in plugins to leave out (plugin selection).
+ */
+export async function buildAll(mode: BuildMode, exclude: string[] = []): Promise<BuildManifest> {
     const started = Date.now();
     log.info(`Building Vantacord (${mode})`);
+    const selection = await resolveSelection(exclude);
+    if (selection.excludedNames.size) log.info(`Leaving out: ${[...selection.excludedNames].sort().join(", ")}`);
 
     for (const packageDir of PACKAGE_DIRS) rmSync(join(ROOT, packageDir, "dist"), { recursive: true, force: true });
     rmSync(join(ROOT, "dist"), { recursive: true, force: true });
@@ -499,16 +610,16 @@ export async function buildAll(mode: BuildMode): Promise<BuildManifest> {
     log.info("Type check and declarations: OK");
 
     for (const target of TARGETS) {
-        const result = await build(esbuildOptions(target, mode));
+        const result = await build(esbuildOptions(target, mode, selection));
         copyAssets(target);
         log.info(`Bundled ${target.name}${result.warnings.length ? ` with ${result.warnings.length} warning(s)` : ""}`);
     }
-    await writePluginCatalog();
+    await writePluginCatalog(selection);
     log.info("Wrote the plugin catalog");
     writeExtensions();
     log.info("Wrote the browser extensions to dist/web");
 
-    const manifest = writeManifest(mode);
+    const manifest = writeManifest(mode, selection);
     log.info(
         `Build ${manifest.version} complete in ${Date.now() - started}ms: ${manifest.files.length} files, hash ${manifest.buildHash.slice(0, 12)}`,
     );
@@ -517,7 +628,7 @@ export async function buildAll(mode: BuildMode): Promise<BuildManifest> {
 
 if (isMain(import.meta.url)) {
     const mode: BuildMode = process.argv.includes("--production") ? "production" : "development";
-    buildAll(mode).catch((error: unknown) => {
+    buildAll(mode, parseExclude(process.argv.slice(2))).catch((error: unknown) => {
         log.error("Build failed", error);
         process.exitCode = 1;
     });

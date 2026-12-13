@@ -25,7 +25,7 @@ export default defineConfig({
     },
     define: VENCORD_DEFINES,
     test: {
-        include: ["packages/*/test/**/*.test.ts"],
+        include: ["packages/*/test/**/*.test.ts", "scripts/test/**/*.test.ts"],
         testTimeout: 20_000,
     },
 });

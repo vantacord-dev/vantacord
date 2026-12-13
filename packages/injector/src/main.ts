@@ -27,7 +27,8 @@ import { deployRuntime } from "./install";
 import { createFileSink } from "./logging";
 import { currentEnvironment, defaultDataDir, resolvePaths } from "./paths";
 import { closeDiscord, listDiscordProcesses, startDiscord } from "./process";
-import { findRepoRoot, InjectorService } from "./service";
+import { installRelease } from "./release";
+import { InjectorService, locateRuntime } from "./service";
 import { inspectPlugin, installPlugin, listUserPlugins, uninstallPlugin } from "./userPlugins";
 
 // Inside Electron, fs treats .asar files as folders. The injector must see them as plain files.
@@ -40,7 +41,7 @@ const env = currentEnvironment();
 const paths = resolvePaths(defaultDataDir(env));
 const memory = createMemorySink(2000);
 const log = new Logger("Injector", { sinks: [memory.sink, createFileSink(paths.logsDir)] });
-const repoRoot = findRepoRoot(__dirname);
+const { repoRoot, runtimeSource } = locateRuntime(__dirname);
 const builder = repoRoot ? new BuildManager(repoRoot, log.child("Build")) : null;
 
 let window: BrowserWindow | null = null;
@@ -82,7 +83,7 @@ async function main(): Promise<void> {
         env,
         paths,
         log,
-        runtimeSource: repoRoot ? join(repoRoot, "dist", "runtime") : join(__dirname, "runtime"),
+        runtimeSource,
     });
     log.info(`Vantacord injector ${service.version} started. Data folder: ${paths.dataDir}`);
 
@@ -201,7 +202,9 @@ async function main(): Promise<void> {
         if (!builder || !repoRoot)
             return { ok: false, message: "The build manager needs a Vantacord source checkout." };
         const emit = (event: BuildEvent) => send(EVENTS.build, event);
-        const code = await service.exclusive("build", () => builder.start(validateBuildMode(mode), emit));
+        const code = await service.exclusive("build", () =>
+            builder.start(validateBuildMode(mode), service.settings.excludedPlugins, emit),
+        );
         let deployed = false;
         let message = code === 0 ? "Build finished." : `Build failed with exit code ${String(code)}.`;
         if (code === 0) {
@@ -214,6 +217,23 @@ async function main(): Promise<void> {
         return { ok: code === 0, message };
     });
     handle(CHANNELS.cancelBuild, () => builder?.cancel());
+    // The folder comes from the system picker, never from the page.
+    handle(CHANNELS.installRelease, async () => {
+        if (!window) throw new Error("No window");
+        const picked = await dialog.showOpenDialog(window, {
+            title: "Select a downloaded Vantacord release folder",
+            properties: ["openDirectory", "dontAddToRecent"],
+        });
+        const selected = picked.filePaths[0];
+        if (picked.canceled || !selected) return { cancelled: true };
+        try {
+            const result = await service.exclusive("release", () => installRelease(selected, { paths, log }));
+            return { ok: true, message: result.message };
+        } catch (error) {
+            log.error("Installing the release failed", error);
+            return { ok: false, message: error instanceof Error ? error.message : String(error) };
+        }
+    });
 
     await app.whenReady();
 
@@ -277,7 +297,7 @@ async function capture(win: BrowserWindow, dir: string): Promise<void> {
     await new Promise(resolve => setTimeout(resolve, 1500));
     for (const page of pages) {
         await win.webContents.executeJavaScript(`location.hash = "#/${page}"`);
-        await new Promise(resolve => setTimeout(resolve, 700));
+        await new Promise(resolve => setTimeout(resolve, 1500));
         writeFileSync(join(dir, `${page}.png`), (await win.webContents.capturePage()).toPNG());
     }
     log.info(`Captured ${pages.length} pages to ${dir}`);

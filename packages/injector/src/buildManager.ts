@@ -29,13 +29,23 @@ export class BuildManager {
     }
 
     /** Resolves with the exit code once the build ends. Output and completion arrive through `emit`. */
-    start(mode: "development" | "production", emit: (event: BuildEvent) => void): Promise<number | null> {
+    start(
+        mode: "development" | "production",
+        exclude: readonly string[],
+        emit: (event: BuildEvent) => void,
+    ): Promise<number | null> {
         if (this.#child) return Promise.reject(new Error("A build is already running"));
         const tsx = join(this.#repoRoot, "node_modules", "tsx", "dist", "cli.mjs");
         if (!existsSync(tsx))
             return Promise.reject(new Error("tsx is not installed in the checkout; run pnpm install first"));
 
-        const args = [tsx, join("scripts", "build.ts"), ...(mode === "production" ? ["--production"] : [])];
+        // The names come from validated settings (PLUGIN_NAME_PATTERN) and are one argument, never a shell string.
+        const args = [
+            tsx,
+            join("scripts", "build.ts"),
+            ...(mode === "production" ? ["--production"] : []),
+            ...(exclude.length ? [`--exclude=${exclude.join(",")}`] : []),
+        ];
         this.#log.info(`Build started (${mode})`);
         const child = spawn(process.execPath, args, {
             cwd: this.#repoRoot,

@@ -3,11 +3,11 @@
 Vantacord is an open-source modification framework for the official Discord desktop client, written in TypeScript. It
 patches the client you already have; it is not a separate Discord client.
 
-> **Status: Phase 9 of 10 (web build).** Installs into Discord with a plugin framework, settings UI
-> and 68 feature plugins (ported from Vencord and Equicord, plus AIAssistant, GhostClient and SupportHelper), and has a
-> browser extension for Discord's web app, but nothing in the page has been verified inside a real Discord window or
-> browser yet. See [PROGRESS.md](PROGRESS.md) for exactly what is
-> implemented, built, tested and verified.
+> **Status: all 10 phases built; not yet verified inside Discord.** Installs into Discord with a plugin framework,
+> settings UI and 68 feature plugins (ported from Vencord and Equicord, plus AIAssistant, GhostClient and
+> SupportHelper), has a browser extension for Discord's web app, and packs signed releases. Nothing in the page has
+> run inside a real Discord window or browser yet. See [PROGRESS.md](PROGRESS.md) for exactly what is implemented,
+> built, tested and verified, and [SECURITY.md](SECURITY.md) for the security review.
 
 ## Why Vantacord exists
 
@@ -54,13 +54,14 @@ pnpm validate
 | `pnpm build`      | Cleans, type-checks, bundles every target and writes `dist/build-manifest.json`. |
 | `pnpm build:prod` | Same as `build`, minified.                                                       |
 | `pnpm dev`        | Builds once, then rebuilds bundles and declarations on save.                     |
+| `pnpm dev:deploy` | Like `dev`, and copies the runtime into the data folder after each rebuild.      |
 | `pnpm injector`   | Opens the injector window (run `pnpm build` first).                              |
 | `pnpm test`       | Runs the Vitest suite.                                                           |
 | `pnpm typecheck`  | Type-checks packages, scripts and tests without bundling.                        |
 | `pnpm lint`       | Runs ESLint.                                                                     |
 | `pnpm format`     | Formats the repository with Prettier.                                            |
 | `pnpm validate`   | Runs every check: metadata, license headers, types, build, exports, lint, tests. |
-| `pnpm release`    | Not available yet; it is implemented in Phase 10.                                |
+| `pnpm release`    | Validates, builds for production and packs a release (see "Releases").           |
 
 ## Repository layout
 
@@ -74,8 +75,9 @@ packages/
   web/         Browser extension: the web bridge (settings in the page's storage) around the same renderer
 scripts/
   build.ts     Build pipeline (tsc for declarations, esbuild for bundles, hashed manifest)
-  dev.ts       Watch mode
-  validate.ts  Repository validation
+  dev.ts       Watch mode (with --deploy: copies the runtime into the data folder on each rebuild)
+  release.ts   Release packaging and signing (pnpm release)
+  validate.ts  Repository validation, including the security-rule scan
   utils.ts     Helpers shared by the scripts
 userplugins/   Your own plugins (untracked by git; treated as untrusted code)
 ```
@@ -115,6 +117,22 @@ data folder. Set `"core": { "enableDevTools": true }` in `settings/settings.json
 A Discord update installs a new `app-<version>` folder without the loader. On Windows, Vantacord copies the loader into
 it when Discord quits. If that is not possible, the injector reports "Repair required", and Repair installs again.
 
+### Choosing plugins
+
+Every built-in plugin is included by default. To leave some out of your build, untick them under **Plugin catalog →
+In build** in the injector and build again, or pass them to the build directly:
+
+```powershell
+pnpm build -- --exclude Translate,GhostClient
+```
+
+Required plugins, and plugins another included plugin depends on, are always kept; the build says which.
+
+### Developing
+
+`pnpm dev:deploy` rebuilds on save and deploys the runtime to the data folder. Discord reads `renderer.js` on every
+page load, so press Ctrl+R in Discord to load renderer changes; changes to the patcher or preload need a restart.
+
 ## Using Vantacord in the browser
 
 Build first, then load the unpacked extension:
@@ -128,6 +146,50 @@ Discord's own code. Settings and QuickCSS are kept in that page's storage under 
 `VantacordQuickCss`. Features that need the desktop app (AIAssistant, GhostClient, BetterAudioPlayer, plugin
 helpers, DevTools) are not in the web build or report that they need the app. Discord's web page only allows
 connections to Discord's own servers and a few others, so plugins that fetch from other sites may not work there.
+
+## Releases
+
+```powershell
+pnpm release --key C:\path\outside\the\repo\vantacord-release-key.pem
+```
+
+This runs every validation check (type check, build, lint, tests), makes a production build and writes
+`release/<version>/`:
+
+| File                                             | What it is                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------ |
+| `vantacord-<version>-injector-<os>-<arch>.zip`   | The injector as a standalone app for the platform it was packed on |
+| `vantacord-<version>-runtime.zip`                | The runtime alone, for updating without a new injector             |
+| `vantacord-<version>-chrome.zip`, `-firefox.xpi` | The browser extensions (unsigned by the stores)                    |
+| `release.json`, `release.json.sig`               | File list with sizes and SHA-256, signed with Ed25519              |
+| `SHA256SUMS`, `build-manifest.json`              | Hashes for manual checks; every built file's hash                  |
+
+The injector is packed only for the platform the release is made on (it bundles that platform's Electron); make the
+macOS and Linux injectors on those systems. A release refuses to start with uncommitted changes (`--allow-dirty`
+overrides) and never replaces an existing release folder without `--force`.
+
+**Signing key.** The project key is created once by the owner and never committed:
+
+```powershell
+pnpm release keygen C:\path\outside\the\repo
+```
+
+Put the printed public key into `RELEASE_PUBLIC_KEYS` in `packages/shared/src/release.ts`, commit that, and keep the
+private key file safe. Until a key is listed there, the injector refuses every downloaded release.
+`pnpm release --unsigned` makes a release for testing, which the injector will not install.
+
+**Installing an update.** In the injector, **Build manager → Install a downloaded release**, or
+`node cli.cjs install-release --from <folder>`. The injector checks the signature against its built-in keys, each
+file's size and SHA-256, and the archive's paths, then swaps the runtime in as one unit. Older versions are refused
+unless you pass `--allow-downgrade`. Your settings and Discord's own files are not touched. Vantacord never downloads
+or installs updates by itself.
+
+## Security tools
+
+Tools that watch Discord's files (anti-stealer guards, some antivirus products) may block or suspend the injector:
+an unsigned program changing Discord's `app.asar` is what Discord token stealers do too. If yours stops the
+injector, check that the file is the one you built or downloaded (compare `SHA256SUMS`), then allow it in that tool,
+or install from a source checkout with `node packages/injector/dist/cli.cjs`.
 
 ## Unsigned releases
 

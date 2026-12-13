@@ -32,6 +32,8 @@ export interface BuildManifest {
     builtAt: string;
     /** sha256 over the sorted "path:sha256" lines of every file, so it changes when any output changes. */
     buildHash: string;
+    /** Built-in plugins left out of this build (plugin selection); absent when every plugin is included. */
+    excludedPlugins?: string[];
     files: BuildFile[];
 }
 

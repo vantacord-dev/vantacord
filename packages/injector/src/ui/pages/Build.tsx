@@ -25,6 +25,7 @@ export function BuildPage({
                     The build manager needs a Vantacord source checkout. This injector is not running from one, so it
                     uses the runtime that shipped with it.
                 </Notice>
+                <ReleaseCard />
             </Page>
         );
 
@@ -62,6 +63,36 @@ export function BuildPage({
             <div className="console" ref={consoleRef} aria-label="Build output" role="log">
                 {build.output || <span className="muted">Build output appears here.</span>}
             </div>
+            <ReleaseCard />
         </Page>
+    );
+}
+
+/** Installs the runtime from a downloaded release folder, after the main process verifies its signature. */
+function ReleaseCard() {
+    const [busy, setBusy] = useState(false);
+    const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+    const pick = async () => {
+        setBusy(true);
+        setResult(null);
+        try {
+            const r = await window.vantacord.installRelease();
+            if (!("cancelled" in r)) setResult(r);
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <div className="card">
+            <h2>Install a downloaded release</h2>
+            <p className="muted">
+                Pick the folder of a Vantacord release. Its signature and every file's SHA-256 are checked before
+                anything is installed. Your settings are kept.
+            </p>
+            <button disabled={busy} onClick={() => void pick()}>
+                {busy ? "Checking…" : "Choose release folder…"}
+            </button>
+            {result && <Notice tone={result.ok ? "ok" : "bad"}>{result.message}</Notice>}
+        </div>
     );
 }

@@ -62,6 +62,33 @@ function exportTargets(exportsField: WorkspacePackageJson["exports"]): string[] 
     return Object.values(exportsField).flatMap(value => (typeof value === "string" ? [value] : Object.values(value)));
 }
 
+/**
+ * Patterns that would break the security rules in ASSUMPTIONS.md, checked in every package's
+ * source (copied Vencord and Equicord code included). `allow` lists the files that need one.
+ */
+const SECURITY_RULES: { pattern: RegExp; why: string; allow?: RegExp }[] = [
+    { pattern: /NODE_TLS_REJECT_UNAUTHORIZED|rejectUnauthorized\s*:\s*false/, why: "disables TLS checks (rule 3)" },
+    {
+        pattern: /Local Storage[\\/]|leveldb|\.ldb\b|Network[\\/]Cookies|Login Data/,
+        why: "reads another app's storage (rule 1)",
+    },
+    {
+        pattern: /nodeIntegration:\s*true|contextIsolation:\s*false|sandbox:\s*false|webSecurity:\s*false/,
+        why: "weakens Electron's isolation",
+    },
+    {
+        pattern: /child_process|worker_threads/,
+        why: "starts processes (rule 2: only the injector may)",
+        allow: /^packages\/injector\/src\/(buildManager|process|userPlugins)\.ts$/,
+    },
+    {
+        pattern: /\beval\s*\(|\(0,\s*eval\)|new Function\s*\(/,
+        // The patcher evaluates Discord's patched modules; Vencord's extract() re-evaluates one for DevTools.
+        why: "runs generated code (only Discord's own module source may be evaluated)",
+        allow: /^packages\/renderer\/src\/(core\/patcher\/source|compat|vencord\/webpack\/webpack)\.ts$/,
+    },
+];
+
 function fail(message: string): never {
     throw new Error(message);
 }
@@ -154,8 +181,28 @@ const checks: Check[] = [
         },
     },
     {
+        name: "Security rules",
+        run: () => {
+            const files = workspacePackages()
+                .flatMap(({ dir }) => listFiles(join(ROOT, "packages", dir, "src"), /^(node_modules|dist)$/))
+                .filter(file => /\.(ts|tsx|js|mjs|cjs)$/.test(file));
+            const problems: string[] = [];
+            for (const file of files) {
+                const path = toRepoPath(file);
+                const text = readFileSync(file, "utf8");
+                for (const rule of SECURITY_RULES)
+                    if (rule.pattern.test(text) && !rule.allow?.test(path)) problems.push(`${path}: ${rule.why}`);
+            }
+            if (problems.length) fail(problems.join("\n"));
+        },
+    },
+    {
         name: "Type check scripts and tests",
-        run: () => mustRun("tsc", ["-p", "tsconfig.check.json"]),
+        run: () => {
+            mustRun("tsc", ["-p", "tsconfig.check.json"]);
+            // The injector's UI tests compile with the UI's own JSX settings.
+            mustRun("tsc", ["-p", "packages/injector/tsconfig.uitest.json"]);
+        },
     },
     {
         name: "Type check Vencord code",

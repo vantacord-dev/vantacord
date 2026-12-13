@@ -48,6 +48,23 @@ interface RegisteredPatch {
 
 const registered: RegisteredPatch[] = [];
 
+/**
+ * One regular expression matching any pending patch's `find`, so a module no patch wants is passed
+ * over in a single scan instead of one `includes` per patch (about 8x faster over Discord's bundle).
+ * `undefined` means it needs rebuilding; `null` means no patch is pending.
+ */
+let pendingFilter: RegExp | null | undefined;
+
+function filter(): RegExp | null {
+    if (pendingFilter === undefined) {
+        const finds = [...new Set(registered.filter(p => !p.done).map(p => p.find))];
+        pendingFilter = finds.length
+            ? new RegExp(finds.map(f => f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"))
+            : null;
+    }
+    return pendingFilter;
+}
+
 /** Adds a plugin's patches. Call before Discord's modules load; later patches only reach modules not yet run. */
 export function addSourcePatches(plugin: string, patches: readonly PatchDefinition[]): void {
     for (const patch of patches) {
@@ -70,10 +87,12 @@ export function addSourcePatches(plugin: string, patches: readonly PatchDefiniti
             done: false,
         });
     }
+    pendingFilter = undefined;
 }
 
 export function removeSourcePatches(plugin: string): void {
     for (let i = registered.length - 1; i >= 0; i--) if (registered[i]?.plugin === plugin) registered.splice(i, 1);
+    pendingFilter = undefined;
 }
 
 export function patchStatuses(): PatchStatus[] {
@@ -112,13 +131,15 @@ function compile(code: string, id: string): Factory {
  * replacement is compiled on its own, so one broken patch is skipped without losing the others.
  */
 export function patchFactory(id: string, original: Factory): Factory {
-    if (!registered.some(p => !p.done)) return original;
+    const pending = filter();
+    if (!pending) return original;
     let originalSource: string;
     try {
         originalSource = Function.prototype.toString.call(original);
     } catch {
         return original;
     }
+    if (!pending.test(originalSource)) return original;
 
     let code = originalSource;
     let factory = original;
@@ -140,7 +161,10 @@ export function patchFactory(id: string, original: Factory): Factory {
             factory = compile(next, id);
             code = next;
             patch.status.applied.push(id);
-            if (!patch.all) patch.done = true;
+            if (!patch.all) {
+                patch.done = true;
+                pendingFilter = undefined;
+            }
         } catch (error) {
             patch.status.error = String(error);
             log.error(`Patch by ${patch.plugin} broke module ${id}; skipped: ${String(patch.match)}`, error);
@@ -152,4 +176,5 @@ export function patchFactory(id: string, original: Factory): Factory {
 /** For tests: forget every patch. */
 export function _resetSourcePatches(): void {
     registered.length = 0;
+    pendingFilter = undefined;
 }

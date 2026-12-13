@@ -78,11 +78,10 @@ auto-updated unsigned code. Vantacord must never contain those patterns.
 - **`exactOptionalPropertyTypes` is off.** It conflicts with React and with the specification's optional-field
   interfaces. All other strict flags are on.
 - **Version source.** `VERSION` in `packages/shared/src/constants.ts` must equal the root `package.json` version; both
-  a unit test and `pnpm validate` enforce it. The release script (Phase 10) updates both.
+  a unit test and `pnpm validate` enforce it. `pnpm release version <x.y.z>` sets it in all of them at once.
 - **Dependencies pinned exactly** (`.npmrc` `save-exact=true`; `pnpm validate` rejects ranges).
 - **`pnpm dev`** watches bundles and declarations but does not rewrite the build manifest; run `pnpm build` for a
   hashed build.
-- **`pnpm release`** is not defined until Phase 10, where `scripts/release.ts` is specified.
 - **Corepack on Windows.** `corepack enable` needs administrator rights when Node.js is installed in Program Files.
   Without them, `corepack pnpm <command>` works the same way.
 - **Discord updates on Windows** install into a new `app-<version>` folder, which drops any injection. The injector
@@ -340,6 +339,53 @@ currently running` on start. An A/B run showed the same error on unmodified PTB,
   other than Discord's (Translate's Google back end, MoreCommands' APIs, ReviewDB, Decor, petpet). Removing the
   policy would weaken a protection Discord's page relies on, for every script in it; relaying those requests through
   the extension would need host permissions and a background script. Both were left for a later decision.
+
+## Production readiness (Phase 10)
+
+- **Plugin selection.** `pnpm build --exclude A,B` (and the injector's "In build" toggles, saved as
+  `excludedPlugins` in the injector settings) leaves built-in plugins out of both the desktop and web bundles and
+  their main-process helpers out of the patcher. Required plugins and every dependency of an included plugin are
+  kept, with a warning; unknown names are ignored with a warning, so a stale setting cannot break a build. The
+  catalog (`plugins.json`) always lists every plugin with `included`, so a left-out plugin can be chosen again.
+- **Release format.** `pnpm release` runs `pnpm validate` first (the specification's "verify that all required
+  packages compile"), then a production build, and writes the archives, `SHA256SUMS`, the build manifest and
+  `release.json`. `release.json`'s exact bytes are signed with Ed25519 (`release.json.sig`, base64): Node's own
+  crypto, no dependency, and one signature over one file rather than per-file signatures. Archives are plain ZIP
+  written by `packages/injector/src/zip.ts` (stored or deflated, no ZIP64, fixed timestamps so the same files give
+  the same archive). The same file reads archives for updates and refuses absolute paths, `..`, symbolic links,
+  duplicate names, more than 200 entries or more than 128 MB.
+- **Signing key.** Created by the owner with `pnpm release keygen <folder>`, which refuses folders inside the
+  repository and never overwrites a key. The public key goes into `RELEASE_PUBLIC_KEYS`
+  (`packages/shared/src/release.ts`), which is **empty** in this commit: the key is the owner's to create, so no
+  release can be installed until it exists. A release made with a key that is not in that list is refused before
+  building, since injectors built from it could not verify it.
+- **Updates.** "Update staging" and "atomic updates" are the injector's existing runtime swap (stage a copy, verify
+  every file's hash, move the old runtime aside, move the new one in, undo on failure), now also fed from a
+  downloaded release: signature, size and SHA-256, safe unpacking, a required-files check and a downgrade check
+  (the installed release's `release.json` is kept with the runtime). Settings live in other folders and are never
+  touched; a test runs install, update, repair, uninstall and install again and compares them byte for byte. There
+  is no update check over the network: the project has no release host yet, and rule 3 keeps automatic installation
+  off anyway.
+- **Packaged injector.** Electron's prebuilt binary for the release machine's platform with the injector in
+  `resources/app` (`default_app.asar` removed, executable renamed on Windows and Linux; on macOS `Electron.app`
+  keeps its name, as renaming a bundle also needs its Info.plist changed). Cross-platform packing would need other
+  platforms' Electron downloads, so each platform is packed on its own machine. A packaged injector carries its
+  runtime in `runtime/` and uses it even when unzipped inside a source checkout; the build manager and the plugin
+  installer need a checkout and say so. The packaged CLI runs as
+  `ELECTRON_RUN_AS_NODE=1 "Vantacord Injector.exe" resources/app/cli.cjs <command>`.
+- **Hot reload.** `pnpm dev:deploy` deploys the runtime after each rebuild; Discord re-reads `renderer.js` on each page
+  load, so a reload (Ctrl+R) picks up renderer changes. Patcher and preload changes need a restart; reloading them
+  in place would mean replacing main-process code in a running Discord.
+- **Performance.** The source patcher now tests each module against one regular expression of all pending `find`
+  strings before looking at individual patches. On Discord's web bundle (12,679 modules, 18.5 MB) with every desktop
+  plugin, a full pass went from 560–710 ms to 140–310 ms with the same 95 modules patched. Production bundles:
+  `renderer.js` 564 KB (190 KB gzipped), `patcher.js` 27 KB, `preload.js` 4 KB.
+- **Supervisor package.** The specification's file tree lists `packages/supervisor` (launcher, instances, IPC,
+  health). Its work is done elsewhere: starting instances is the injector's Start button (security rule 2 keeps
+  process starts out of Discord), and instance discovery, commands, health and microphone ownership are GhostClient's
+  main-process helper (`plugins/ghostClient.desktop/native.ts`), exchanging files in `<data>/state/ghost`. A
+  separate always-running supervisor process would add a background service with no extra capability.
+- **Security review.** Recorded in SECURITY.md, with the automated "Security rules" check in `pnpm validate`.
 
 ## Nightcord
 

@@ -64,6 +64,19 @@ describe("IPC validators", () => {
         expect(() => validateSettingsUpdate({ closeDiscordAutomatically: "yes" }, current)).toThrow();
         expect(() => validateSettingsUpdate(null, current)).toThrow();
     });
+
+    it("accepts plugin names to leave out of builds, nothing else", () => {
+        const next = validateSettingsUpdate(
+            { excludedPlugins: ["Translate", "Translate", "GhostClient"] },
+            DEFAULT_SETTINGS,
+        );
+        expect(next.excludedPlugins).toEqual(["Translate", "GhostClient"]);
+        expect(() => validateSettingsUpdate({ excludedPlugins: ["--production"] }, DEFAULT_SETTINGS)).toThrow();
+        expect(() => validateSettingsUpdate({ excludedPlugins: ["a,b"] }, DEFAULT_SETTINGS)).toThrow();
+        expect(() => validateSettingsUpdate({ excludedPlugins: ["x y"] }, DEFAULT_SETTINGS)).toThrow();
+        expect(() => validateSettingsUpdate({ excludedPlugins: "Translate" }, DEFAULT_SETTINGS)).toThrow();
+        expect(sanitizeSettings({ excludedPlugins: ["Ok", "not ok", 5] }).excludedPlugins).toEqual(["Ok"]);
+    });
 });
 
 describe("stored settings", () => {

@@ -178,6 +178,22 @@ describe("source patches", () => {
         expect(wreq("2")).toEqual(["marker-x", "once", "EVERY"]);
     });
 
+    it("matches finds literally, even with regex characters, and stops looking once a patch is done", () => {
+        addSourcePatches("Literal", [{ find: "a.b(c)[d]*", replacement: { match: /"x"/, replace: '"X"' } }]);
+        addSourcePatches("Later", [{ find: "marker-later", replacement: { match: /"y"/, replace: '"Y"' } }]);
+        const wreq = makeRuntime({
+            // "aXb(c)[d]*" would match the find if it were read as a regular expression.
+            1: m => void (m.exports = ["aXb(c)[d]*", "x"]),
+            2: m => void (m.exports = ["a.b(c)[d]*", "x"]),
+            3: m => void (m.exports = ["a.b(c)[d]*", "x"]),
+            4: m => void (m.exports = ["marker-later", "y"]),
+        });
+        expect(wreq("1")).toEqual(["aXb(c)[d]*", "x"]);
+        expect(wreq("2")).toEqual(["a.b(c)[d]*", "X"]);
+        expect(wreq("3")).toEqual(["a.b(c)[d]*", "x"]);
+        expect(wreq("4")).toEqual(["marker-later", "Y"]);
+    });
+
     it("skips a patch that breaks the module but keeps the others", () => {
         addSourcePatches("Broken", [
             { find: "marker-y", replacement: { match: /"a"/, replace: '"a" +* syntax error' } },

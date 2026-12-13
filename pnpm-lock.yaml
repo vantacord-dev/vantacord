@@ -237,6 +237,9 @@ importers:
       electron:
         specifier: 45.7.0
         version: 45.7.0
+      happy-dom:
+        specifier: 21.0.4
+        version: 21.0.4
 
   packages/patcher:
     dependencies:

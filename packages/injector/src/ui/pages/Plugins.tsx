@@ -12,12 +12,35 @@ export function Plugins({ snapshot, refresh }: PageProps) {
     const plugins = snapshot.plugins.filter(
         p => !q || p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q),
     );
+    const excluded = new Set(snapshot.settings.excludedPlugins);
+    const [error, setError] = useState<string | null>(null);
+    // Plugin selection is applied by the Build manager, which needs a source checkout.
+    const canSelect = snapshot.repoRoot !== null;
+    const setIncluded = async (name: string, include: boolean) => {
+        setError(null);
+        const next = new Set(excluded);
+        if (include) next.delete(name);
+        else next.add(name);
+        try {
+            await window.vantacord.setSettings({ ...snapshot.settings, excludedPlugins: [...next].sort() });
+        } catch (e) {
+            setError(e instanceof Error ? e.message : String(e));
+        }
+        await refresh();
+    };
+    const pending = snapshot.plugins.some(p => (p.included ?? true) === excluded.has(p.name));
 
     return (
         <Page
             title="Plugin catalog"
-            subtitle="Plugins included in the deployed Vantacord runtime. Turn them on or off inside Discord."
+            subtitle="Every built-in plugin. Choose which go into your build here; turn them on or off inside Discord."
         >
+            {error && <Notice tone="bad">{error}</Notice>}
+            {canSelect && pending && (
+                <Notice tone="info">
+                    Your plugin choice differs from the deployed build. Build again to apply it.
+                </Notice>
+            )}
             <div className="row" style={{ marginBottom: 14 }}>
                 <input
                     type="search"
@@ -45,6 +68,7 @@ export function Plugins({ snapshot, refresh }: PageProps) {
                             <th>Plugin</th>
                             <th>Description</th>
                             <th>Authors</th>
+                            <th>In build</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -55,6 +79,20 @@ export function Plugins({ snapshot, refresh }: PageProps) {
                                 </td>
                                 <td>{p.description}</td>
                                 <td>{p.authors.join(", ")}</td>
+                                <td>
+                                    {p.required ? (
+                                        <span className="muted">Always</span>
+                                    ) : canSelect ? (
+                                        <input
+                                            type="checkbox"
+                                            aria-label={`Include ${p.name} in the build`}
+                                            checked={!excluded.has(p.name)}
+                                            onChange={e => void setIncluded(p.name, e.target.checked)}
+                                        />
+                                    ) : (
+                                        <span className="muted">{(p.included ?? true) ? "Yes" : "No"}</span>
+                                    )}
+                                </td>
                             </tr>
                         ))}
                     </tbody>

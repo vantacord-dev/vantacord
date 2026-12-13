@@ -20,6 +20,17 @@ import type { BackupInfo, InjectorSettings, InstallationInfo, OperationName, Ope
 import { uninstall } from "./uninstall";
 
 /** Walks up from `start` to the Vantacord source checkout, if the injector runs from one. */
+/**
+ * Where the runtime to deploy comes from. A packaged injector carries one in `runtime/` next to its
+ * code and ignores any checkout around it; run from a checkout, it deploys the checkout's build.
+ */
+export function locateRuntime(codeDir: string): { repoRoot: string | null; runtimeSource: string | null } {
+    const bundled = join(codeDir, "runtime");
+    if (existsSync(join(bundled, "patcher.js"))) return { repoRoot: null, runtimeSource: bundled };
+    const repoRoot = findRepoRoot(codeDir);
+    return { repoRoot, runtimeSource: repoRoot ? join(repoRoot, "dist", "runtime") : null };
+}
+
 export function findRepoRoot(start: string): string | null {
     let dir = start;
     for (;;) {
@@ -203,9 +214,14 @@ export class InjectorService {
         return existsSync(this.paths.patcherFile);
     }
 
-    /** Plugins the deployed runtime lists in plugins.json (written by `pnpm build`). */
+    /**
+     * The plugin catalog (plugins.json, written by `pnpm build`): the deployed runtime's, or before
+     * the first deploy, the one the injector would deploy.
+     */
     async plugins(): Promise<PluginSummary[]> {
-        const raw = await readJsonFile<unknown>(join(this.paths.runtimeDir, "plugins.json")).catch(() => null);
+        const read = (dir: string | null) =>
+            dir ? readJsonFile<unknown>(join(dir, "plugins.json")).catch(() => null) : Promise.resolve(null);
+        const raw = (await read(this.paths.runtimeDir)) ?? (await read(this.runtimeSource));
         if (!Array.isArray(raw)) return [];
         return raw
             .filter((p): p is Record<string, unknown> => !!p && typeof p === "object")
@@ -217,6 +233,7 @@ export class InjectorService {
                     ? p["authors"].filter((a): a is string => typeof a === "string")
                     : [],
                 required: p["required"] === true,
+                included: p["included"] !== false,
             }));
     }
 }

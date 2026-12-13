@@ -5,7 +5,7 @@ import { isLogLevel } from "@vantacord/shared";
 import { readJsonFile, writeJsonAtomic } from "./fsutil";
 import type { InjectorPaths } from "./paths";
 import type { InjectorSettings, InstallRecord } from "./types";
-import { DEFAULT_SETTINGS } from "./types";
+import { DEFAULT_SETTINGS, MAX_EXCLUDED_PLUGINS, PLUGIN_NAME_PATTERN } from "./types";
 
 interface StateFile {
     format: 1;
@@ -71,6 +71,9 @@ export function sanitizeSettings(input: unknown): InjectorSettings {
                 : DEFAULT_SETTINGS.restartDiscordAfter,
         logLevel: isLogLevel(raw["logLevel"]) ? raw["logLevel"] : DEFAULT_SETTINGS.logLevel,
         manualPaths: strings(raw["manualPaths"]),
+        excludedPlugins: strings(raw["excludedPlugins"])
+            .filter(n => PLUGIN_NAME_PATTERN.test(n))
+            .slice(0, MAX_EXCLUDED_PLUGINS),
     };
 }
 

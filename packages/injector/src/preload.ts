@@ -30,6 +30,7 @@ const api: InjectorApi = {
     pickPlugin: kind => ipcRenderer.invoke(CHANNELS.pickPlugin, kind),
     installPlugin: () => ipcRenderer.invoke(CHANNELS.installPlugin),
     uninstallPlugin: id => ipcRenderer.invoke(CHANNELS.uninstallPlugin, id),
+    installRelease: () => ipcRenderer.invoke(CHANNELS.installRelease),
     onLog: listener => subscribe(EVENTS.log, listener),
     onProgress: listener => subscribe(EVENTS.progress, listener),
     onBuild: listener => subscribe(EVENTS.build, listener),

@@ -19,22 +19,24 @@ Each level means the check was actually performed, not that it should pass.
 
 ## Phases
 
-| Phase | Scope                       | Status      | Commit      |
-| ----- | --------------------------- | ----------- | ----------- |
-| 1     | Monorepo foundation         | Complete    | see git log |
-| 2     | Desktop injector            | Complete    | see git log |
-| 3     | Main-process integration    | Complete    | see git log |
-| 4     | Renderer core               | Complete    | see git log |
-| 5     | Settings UI                 | Complete    | see git log |
-| 6     | Initial Tier 2 plugins      | Complete    | see git log |
-| 7     | Remaining Tier 2 and Tier 3 | Complete    | see git log |
-| 8     | Advanced features (Tier 4)  | Complete    | see git log |
-| 9     | Web build                   | Complete    | see git log |
-| 10    | Production readiness        | Not started |             |
+| Phase | Scope                       | Status   | Commit      |
+| ----- | --------------------------- | -------- | ----------- |
+| 1     | Monorepo foundation         | Complete | see git log |
+| 2     | Desktop injector            | Complete | see git log |
+| 3     | Main-process integration    | Complete | see git log |
+| 4     | Renderer core               | Complete | see git log |
+| 5     | Settings UI                 | Complete | see git log |
+| 6     | Initial Tier 2 plugins      | Complete | see git log |
+| 7     | Remaining Tier 2 and Tier 3 | Complete | see git log |
+| 8     | Advanced features (Tier 4)  | Complete | see git log |
+| 9     | Web build                   | Complete | see git log |
+| 10    | Production readiness        | Complete | see git log |
 
 ## Resume point
 
-Phase 9 is complete, with the open items below. Next: **Phase 10 — Production readiness**.
+All ten phases are built, with the open items below. The largest is that **nothing has run inside Discord yet**:
+PTB never opens its main window (see Phase 3). Next: reinstall PTB, then verify inside Discord, starting with the
+renderer core (Phase 4) and working through the plugin tables.
 
 ## Unfinished work
 
@@ -66,8 +68,8 @@ Items that belong to the current or a finished phase and are not done. Later-pha
       tested against a simulated webpack runtime, including the built `renderer.js` end to end. Still unchecked on real
       code: the React, ReactDOM, Flux and ComponentDispatch filters (they match by exports, which needs the code to
       run), and whether the desktop client's bundle matches the web one.
-    - Development hot reload is not implemented. Plugins can be reloaded (stop + start) at run time, but changed
-      plugin code needs a rebuild and a Discord restart. Planned with the dev tooling in Phase 10.
+    - Development hot reload: added in Phase 10 as `pnpm dev:deploy` (renderer changes on reload; patcher and preload
+      changes still need a restart).
     - User plugins import the API as `@vantacord/renderer` (a build alias). No user plugin exists yet to try it.
 - Phase 5:
     - **Not run inside Discord** (same PTB blocker). The UI is tested in a simulated page with a real React, and the
@@ -135,9 +137,9 @@ Items that belong to the current or a finished phase and are not done. Later-pha
     - GhostClient cannot start an instance that is not running: the injector's Start button does that (security rule
       2). Its "installed" detection covers Windows only; on macOS and Linux it lists instances that have run.
     - MoreKaomoji has no separate source: its kaomoji commands are part of Equicord's MoreCommands, which is ported.
-    - PluginInstaller installs into a source checkout's `userplugins/` and needs a build afterwards; there is no
-      installer for the packaged injector (it has no compiler) until Phase 10. Its risk hints are text matches, not a
-      safety check, and the window says so.
+    - PluginInstaller installs into a source checkout's `userplugins/` and needs a build afterwards. The packaged
+      injector (Phase 10) has no compiler, so it says that user plugins need a source checkout; bundling esbuild into
+      it was not done. Its risk hints are text matches, not a safety check, and the window says so.
     - The injector's Plugins page with the installer was not opened in a window this phase (unit tests and type
       checks only).
 - Phase 9:
@@ -153,9 +155,43 @@ Items that belong to the current or a finished phase and are not done. Later-pha
     - Checked against Discord's web code: WebKeybinds 2/2 patches apply; WebContextMenus 4 of 18 find their code in
       the downloaded bundle (the rest: context-menu and clipboard code not in the snapshot, or changed upstream;
       not distinguished).
-    - Not built: unsigned packed extensions (`.zip`/`.xpi`) and store submissions (Phase 10); no userscript
-      (decision 11); Vencord's other web plugins (WebScreenShareFixes, NoDeepLinks, arRPC.web, WebPWA) were not
-      requested by the specification.
+    - Not built: store submissions; no userscript (decision 11); Vencord's other web plugins (WebScreenShareFixes,
+      NoDeepLinks, arRPC.web, WebPWA) were not requested by the specification. Packed `.zip`/`.xpi` files come from
+      `pnpm release` since Phase 10 (unsigned by the stores).
+- Phase 10:
+    - **No release has been signed.** `RELEASE_PUBLIC_KEYS` is empty: the signing key is the owner's to create
+      (`pnpm release keygen`). Signing and verifying are unit tested with throwaway keys; the release built this phase
+      was made with `--unsigned`, and the packaged injector correctly refused to install it.
+    - **Release packaging tested on Windows x64 only.** The injector zip was unpacked and its window opened from
+      the unpacked copy (screenshots of every page). The macOS and Linux paths of `packInjector` have not run.
+    - **Installer testing on real PTB (1.0.1239), with the packaged injector's CLI and bundled runtime:** install
+      (8 of 8 checks), verify, uninstall, reinstall, update, uninstall; PTB's `app.asar` was byte-identical afterwards
+      (`f96aafcc…`). A further run was **suspended by the owner's anti-stealer guard** partway through deploying the
+      runtime (before any Discord file was touched; PTB stayed clean). The suspended process was left as it is, and
+      its staging folder `%APPDATA%\Vantacord\.dist.29920-*.tmp` is still there. Settings surviving every operation
+      is covered by a unit test instead of that run.
+    - Compatibility, against Discord's downloaded web bundle: 180 of 271 desktop patches and 185 of 290 web patches
+      find and change their module, and no patched module fails to parse. The rest target code Discord loads on
+      demand that was not downloaded. Not checkable against the desktop client until PTB runs.
+    - The injector's window capture showed a stale frame for the Plugin catalog page; the "In build" toggles are
+      covered by a DOM test instead of a screenshot.
+    - Not done: Electron fuse hardening (see SECURITY.md), a network update check (no release host), macOS bundle
+      renaming, code signing (decision 12).
+
+## Phase 10 components
+
+| Component                                   | Implemented | Built | Unit tested | Integration tested    | Verified | Notes                                           |
+| ------------------------------------------- | ----------- | ----- | ----------- | --------------------- | -------- | ----------------------------------------------- |
+| Plugin selection (`--exclude`, "In build")  | ✓           | ✓     | ✓           | ✓ (real build)        | –        | Dependencies and required plugins kept          |
+| `pnpm release` (validate, build, pack)      | ✓           | ✓     | ✓           | ✓ (Windows x64)       | –        | Archives checked with Python's zipfile          |
+| Release signing and `keygen`                | ✓           | ✓     | ✓           | –                     | –        | Ed25519; no project key yet                     |
+| Install from a downloaded release (CLI, UI) | ✓           | ✓     | ✓           | ✓ (refusal, unsigned) | –        | Signature, hashes, safe unpack, downgrade check |
+| ZIP writer and reader                       | ✓           | ✓     | ✓           | ✓                     | –        | No ZIP64; path, link and size limits            |
+| Packaged injector (Windows)                 | ✓           | ✓     | n/a         | ✓                     | –        | Window and CLI run from the unpacked zip        |
+| `pnpm dev:deploy` hot reload                | ✓           | ✓     | n/a         | ✓ (scratch data dir)  | –        | Redeploys after each rebuild                    |
+| Security-rules check in `pnpm validate`     | ✓           | n/a   | n/a         | ✓                     | n/a      | See SECURITY.md                                 |
+| Patch prefilter (performance)               | ✓           | ✓     | ✓           | ✓ (web bundle)        | –        | Full pass 560–710 ms → 140–310 ms               |
+| `pnpm release version`                      | ✓           | n/a   | ✓           | n/a                   | n/a      | Root, packages and VERSION together             |
 
 ## Phase 9 components
 
