@@ -163,3 +163,30 @@ describe("Vencord group patches", () => {
         expect(applyGroup("let a=1;yield a", group)).toBe("let a=1;yield a");
     });
 });
+
+describe("Vencord finders", () => {
+    it("skip modules whose exports answer every property", async () => {
+        const Webpack = await import("@webpack");
+        const cache: Record<string, { exports: unknown }> = {
+            1: { exports: new Proxy({}, { get: (_t, key) => (key === Symbol.toStringTag ? undefined : () => 1) }) },
+            2: { exports: { connectStores() {} } },
+        };
+        Webpack._initWebpack({ c: cache } as never);
+        expect(Webpack.findByProps("connectStores")).toBe(cache["2"]?.exports);
+    });
+
+    it("skip Discord's translation Proxy even as a fixed (non-configurable) export", async () => {
+        const Webpack = await import("@webpack");
+        const messages = new Proxy(
+            {},
+            { get: (_t, key) => (key === Symbol.toStringTag ? "IntlMessagesProxy" : () => 1) },
+        );
+        const exports = {};
+        Object.defineProperty(exports, "t", { get: () => messages, enumerable: true });
+        const cache: Record<string, { exports: unknown }> = { 1: { exports }, 2: { exports: { connectStores() {} } } };
+        Webpack._initWebpack({ c: cache } as never);
+        Webpack._blacklistBadModules(cache as never, exports as never, "1");
+        expect(Webpack.findByProps("connectStores")).toBe(cache["2"]?.exports);
+        expect(Webpack.find(m => typeof m?.keys === "function")).toBeNull();
+    });
+});

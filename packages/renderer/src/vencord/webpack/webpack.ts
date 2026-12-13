@@ -242,7 +242,9 @@ export const find = traceFunction("find", function find(filter: FilterFn, { isIn
 
     for (const key in cache) {
         const mod = cache[key];
-        if (mod == null || mod.exports == null) continue;
+        // Vantacord: checked here as well, since hiding them (_blacklistBadModules) fails on Discord's
+        // non-configurable exports; Vencord makes webpack's exports configurable, Vantacord does not.
+        if (mod == null || mod.exports == null || shouldIgnoreValue(mod.exports)) continue;
 
         if (filter(mod.exports)) {
             return isWaitFor ? [mod.exports, key] : mod.exports;
@@ -258,7 +260,7 @@ export const find = traceFunction("find", function find(filter: FilterFn, { isIn
                 continue;
             }
 
-            if (nested && filter(nested)) {
+            if (nested && !shouldIgnoreValue(nested) && filter(nested)) {
                 return isWaitFor ? [nested, key] : nested;
             }
         }
@@ -278,7 +280,9 @@ export function findAll(filter: FilterFn, { topLevelOnly = false }: { topLevelOn
     const ret = [] as any[];
     for (const key in cache) {
         const mod = cache[key];
-        if (mod == null || mod.exports == null) continue;
+        // Vantacord: checked here as well, since hiding them (_blacklistBadModules) fails on Discord's
+        // non-configurable exports; Vencord makes webpack's exports configurable, Vantacord does not.
+        if (mod == null || mod.exports == null || shouldIgnoreValue(mod.exports)) continue;
 
         if (filter(mod.exports))
             ret.push(mod.exports);
@@ -294,7 +298,7 @@ export function findAll(filter: FilterFn, { topLevelOnly = false }: { topLevelOn
                 continue;
             }
 
-            if (nested && filter(nested)) ret.push(nested);
+            if (nested && !shouldIgnoreValue(nested) && filter(nested)) ret.push(nested);
         }
     }
 
@@ -333,7 +337,9 @@ export const findBulk = traceFunction("findBulk", function findBulk(...filterFns
     outer:
     for (const key in cache) {
         const mod = cache[key];
-        if (mod == null || mod.exports == null) continue;
+        // Vantacord: checked here as well, since hiding them (_blacklistBadModules) fails on Discord's
+        // non-configurable exports; Vencord makes webpack's exports configurable, Vantacord does not.
+        if (mod == null || mod.exports == null || shouldIgnoreValue(mod.exports)) continue;
 
         for (let j = 0; j < length; j++) {
             const filter = filters[j];
@@ -358,7 +364,7 @@ export const findBulk = traceFunction("findBulk", function findBulk(...filterFns
                     continue;
                 }
 
-                if (nested && filter(nested)) {
+                if (nested && !shouldIgnoreValue(nested) && filter(nested)) {
                     results[j] = nested;
                     filters[j] = undefined;
                     if (++found === length) break outer;

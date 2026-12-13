@@ -35,6 +35,9 @@ declare global {
 
 /** Runs Vencord's module listeners and waitFor subscriptions for one module (as Vencord's patcher does). */
 function onModule(exports: unknown, id: PropertyKey): void {
+    // As Vencord's own webpack hook does: hide modules whose exports answer every property name (and such
+    // exports) from Vencord's finders, or findByProps matches them first (Flux, stores) and plugins crash.
+    if (Webpack.cache && Webpack._blacklistBadModules(Webpack.cache, exports as never, id)) return;
     if (exports == null) return;
     for (const callback of Webpack.moduleListeners) {
         try {
