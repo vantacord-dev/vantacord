@@ -449,8 +449,8 @@ review. Nightcord is GPL-3.0-or-later. The review:
       replaces `window.fetch` for all of Discord, rewriting hostnames to IP addresses); aiSummarizer, alwaysRight,
       autoCorrect, autoResponder and voiceDictation (need Nightcord's AI module and its Groq and Gemini keys; AIAssistant
       covers this here); ClientDiagnostics, DynamicIslande and channelWallpaper (need Nightcord-only modules: its
-      core settings and plugin list, its musicControls, and PluginSync/OAuth2 APIs); customProfile (changes only what
-      you see on your own profile; not ported, low value for its 3,000 lines).
+      core settings and plugin list, its musicControls, and PluginSync/OAuth2 APIs).
+    - customProfile was ported later the same day at the owner's request (own-profile changers, below).
     - Equicord's user-area button API (`api/UserArea.tsx`, `plugins/_api/userArea/`) was copied for customStream and
       EnhancedRandomVoice and wired into the adapter.
 
@@ -481,7 +481,6 @@ on disk) into `../vantacord-refs/Illegalcord` for review and screened like Night
       watching or scraping people, detecting blocks): AutoModBypass, detectBlock, dontLimitMe, FakeMuteAndDeafen,
       MassMention, mutualScanner, NightyNitroSniper, NitroSniper, OSINTToolkit, presenceLab, serverCloner, stalker,
       statusCycler, Surveillance;
-    - fake staff or partner badges and identities: BadgesSelector, LarpCord, ServerBadges;
     - replacing Discord's request function for all of Discord: Silentcall;
     - Illegalcord's own infrastructure: _kamidereCompat, ghostClient, IllegalcordAnnouncements,
       IllegalcordDynamicIsland, illegalcordEasterEgg, IllegalcordTutorial, legalWarnings, NightcordPort, PluginStars,
@@ -491,6 +490,15 @@ on disk) into `../vantacord-refs/Illegalcord` for review and screened like Night
       customStream, DiscordLock, FollowUser, illegalMessageLogger, philsPluginLibrary, betterMicrophone.desktop,
       betterScreenshare.desktop, platformSpoofer, SecureBookmarks, Securecord, SecurecordOpossum, sendTrail,
       SilentDelete, StreamProof.
+- Own-profile changers (owner's request, 2026-12-13): BadgesSelector, LarpCord and ServerBadges from Illegalcord, and
+  customProfile from Nightcord. They change how your own name, avatar, banner, badges and profile look in your client
+  only; nobody else sees the change. They were first left out because screenshots of fake staff badges are a scam prop;
+  the owner pointed out that Inspect Element does the same, so excluding them protects no one. Reviewed: BadgesSelector
+  and ServerBadges contact nothing; LarpCord only reads Discord's shop catalog (for profile effects) and stores its data
+  locally. customProfile could sign you in to Nightcord's server through Discord OAuth and upload your profile there for
+  other Nightcord users to see; `customProfile/noSync.ts` (written for Vantacord) replaces Nightcord's PluginSync and
+  OAuth2 modules, so sharing and seeing others' shared profiles are always off. Still excluded: Nightcord's fakeAccount
+  (copies a real person's profile onto yours), fakeDM (fake messages from real people), fakeFriends and fakePerm.
 - Not reviewed yet: DiscordHardened (4,500 lines), IGP (bundles a minified OpenPGP.js build that could not be checked
   against its source; keyserver lookups would also need a helper), AnonLiDrop (an anon.li uploader; BigFileUpload
   covers uploads).
@@ -582,7 +590,8 @@ Second pass, same source and terms: antiDMAll, autoJoin, autoReply, bigFileUploa
 EnhancedRandomVoice, exportDM, messageCleaner, passcodeLock, platformSpoofer, previewHTML, savedMessages, SaveThem,
 SaveVideos, screenFreeze, SecureBookmarks, snipeAttachments, validSearch. The `native.ts` of SaveVideos, snipeAttachments
 and savedMessages are written for Vantacord (see "Nightcord"). From Equicord (commit 96c4bc8): `api/UserArea.tsx` and
-`plugins/_api/userArea/` (from `src/equicordplugins/_api/userArea.ts`).
+`plugins/_api/userArea/` (from `src/equicordplugins/_api/userArea.ts`). Later the same day: customProfile, with
+`customProfile/noSync.ts` written for Vantacord.
 
 ### Copied files (Illegalcord plugins, 2026-12-13)
 
@@ -591,5 +600,5 @@ copyright Vendicated and contributors, Equicord contributors and Illegalcord con
 says), after the review under "Illegalcord": boosterCount, clanSwitcher, consoleCleaner, disableAnimations,
 embeddedURLs, expandedWidgets, fastGifPicker, hisakosOptimizations, openOptimizer, opSec, scamLinkDetector,
 screenShareAlert, silentEdit, soundPad, staffDetector, stereoScreenshareAudio, twoFaHider, typingFriends,
-voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer (folder names in `packages/renderer/src/vencord/plugins/`; each
+voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer, and later badgesSelector, larpCord, serverBadges (folder names in `packages/renderer/src/vencord/plugins/`; each
 header names the source path). `scamLinkDetector/native.ts` is written for Vantacord.
