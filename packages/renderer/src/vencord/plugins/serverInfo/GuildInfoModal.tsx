@@ -18,7 +18,7 @@ import { classes } from "@utils/misc";
 import { useAwaiter } from "@utils/react";
 import { Guild, RenderModalProps, User } from "@vencord/discord-types";
 import { findCssClassesLazy } from "@webpack";
-import { FluxDispatcher, GuildChannelStore, GuildMemberStore, GuildRoleStore, IconUtils, Modal, openModal, Parser, RelationshipStore, ScrollerThin, SnowflakeUtils, TabBar, Timestamp, useEffect, UserUtils, useState, useStateFromStores } from "@webpack/common";
+import { FluxDispatcher, GuildChannelStore, GuildMemberStore, GuildRoleStore, IconUtils, Modal, openModal, Parser, RelationshipStore, ScrollerThin, SnowflakeUtils, TabBar, useEffect, UserUtils, useState, useStateFromStores } from "@webpack/common";
 
 import { UserRow } from "./UserRow";
 
@@ -51,10 +51,11 @@ const fetched = {
     ignored: false
 };
 
-function renderTimestamp(timestamp: number) {
-    return (
-        <Timestamp timestamp={new Date(timestamp)} />
-    );
+// Vantacord: formatted here rather than with Discord's Timestamp component, which crashed this window (an invalid
+// date threw in Discord's formatter); a missing or invalid date shows "-".
+function renderTimestamp(timestamp: number | undefined) {
+    const date = new Date(timestamp ?? NaN);
+    return Number.isNaN(date.getTime()) ? "-" : date.toLocaleString();
 }
 
 function GuildInfoModal({ guild, modalProps }: GuildProps & { modalProps: RenderModalProps; }) {
@@ -191,7 +192,7 @@ function ServerInfoTab({ guild }: GuildProps) {
     const Fields = {
         "Server Owner": owner ? Owner(guild.id, owner) : "Loading...",
         "Created At": renderTimestamp(SnowflakeUtils.extractTimestamp(guild.id)),
-        "Joined At": guild.joinedAt ? renderTimestamp(guild.joinedAt.getTime()) : "-", // Not available in lurked guild
+        "Joined At": renderTimestamp(guild.joinedAt?.getTime?.()), // Not available in lurked guild
         "Vanity Link": guild.vanityURLCode ? (<a>{`discord.gg/${guild.vanityURLCode}`}</a>) : "-", // Making the anchor href valid would cause Discord to reload
         "Preferred Locale": guild.preferredLocale || "-",
         "Verification Level": ["None", "Low", "Medium", "High", "Highest"][guild.verificationLevel] || "?",
