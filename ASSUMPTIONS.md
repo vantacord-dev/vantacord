@@ -542,7 +542,20 @@ on disk) into `../vantacord-refs/Illegalcord` for review and screened like Night
       GitHub repository (`components/VersionDisplay.tsx`, `components/UpdateModal.tsx`, `constants.ts`), which also
       opened a browser link.
     - Both start off.
-- Not reviewed yet: DiscordHardened (4,500 lines), IGP (bundles a minified OpenPGP.js build that could not be checked
+- DiscordHardened (owner's request, 2026-12-13), renderer half only. Ported: the request firewall on fetch,
+  XMLHttpRequest and sendBeacon (telemetry, Sentry, tracing, fingerprinting, GoofCord's lists, your own URL rules),
+  fingerprint reduction (hardware, WebGL/WebGPU, client hints, user agent as seen by page scripts), page-level blocks
+  for camera, microphone, screen capture, clipboard reading, geolocation, notifications, hardware and gamepad APIs,
+  microphone privacy (push-to-talk lock, mute lock), attachment-name warnings, embed allowlist, GIF and video
+  autoplay, and an in-memory request log (no bodies, headers or query strings). It contacts nothing. Its security
+  and request panels are shown in its plugin settings; its own settings page needed Equicord's settings components.
+  Not ported, the whole main-process half: the advanced request log attaches Chrome's debugger to Discord's window,
+  whose event stream carries every request header including the login token (rule 1); the session hooks replace
+  Discord's own network, permission and proxy listeners at every start even with the plugin off; the browser
+  launcher starts programs (rule 2). Lost with it: the desktop proxy, session-wide firewall, Electron permission
+  handlers, navigation and webview blocking, and the user agent sent in request headers. `components/Notice.tsx`
+  and `.css` are copied from Equicord for it. Starts off (the original starts on).
+- Not reviewed yet: IGP (bundles a minified OpenPGP.js build that could not be checked
   against its source; keyserver lookups would also need a helper), AnonLiDrop (an anon.li uploader; BigFileUpload
   covers uploads).
 
@@ -644,5 +657,5 @@ copyright Vendicated and contributors, Equicord contributors and Illegalcord con
 says), after the review under "Illegalcord": boosterCount, clanSwitcher, consoleCleaner, disableAnimations,
 embeddedURLs, expandedWidgets, fastGifPicker, hisakosOptimizations, openOptimizer, opSec, scamLinkDetector,
 screenShareAlert, silentEdit, soundPad, staffDetector, stereoScreenshareAudio, twoFaHider, typingFriends,
-voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer, and later badgesSelector, larpCord, serverBadges, fakeMuteAndDeafen, serverCloner (folder names in `packages/renderer/src/vencord/plugins/`; each
+voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer, and later badgesSelector, larpCord, serverBadges, fakeMuteAndDeafen, serverCloner, discordHardened (folder names in `packages/renderer/src/vencord/plugins/`; each
 header names the source path). `scamLinkDetector/native.ts` is written for Vantacord.
