@@ -6,15 +6,16 @@ import { describe, expect, it, vi } from "vitest";
 import { fetchApi } from "../../renderer/src/vencord/plugins/gifProviderSwitcher/native";
 import { fetchAsset } from "../../renderer/src/vencord/plugins/shikiCodeblocks.desktop/native";
 import {
-    allowFrameSource,
-    allowNocookieFrames,
+    addSources,
+    allowPageSources,
     NOCOOKIE_FRAME_SOURCE,
+    pageSources,
     spotifyVolume,
     youtubeFeature,
 } from "../src/embedFrames";
 
 type Listener = (d: OnHeadersReceivedListenerDetails, cb: (r: HeadersReceivedResponse) => void) => void;
-const POLICY = "default-src 'self'; frame-src https://www.youtube.com/embed/; img-src 'self'";
+const POLICY = "default-src 'self'; frame-src https://www.youtube.com/embed/; img-src 'self'; connect-src 'self'";
 
 describe("embed frames", () => {
     it("read the plugins' settings, with their defaults", () => {
@@ -33,17 +34,42 @@ describe("embed frames", () => {
             "Content-Security-Policy": [POLICY],
             "X-Other": ["frame-src x"],
         };
-        allowFrameSource(headers, NOCOOKIE_FRAME_SOURCE);
+        addSources(headers, "frame-src", [NOCOOKIE_FRAME_SOURCE]);
+        addSources(headers, "frame-src", [NOCOOKIE_FRAME_SOURCE]);
         expect(headers["Content-Security-Policy"]).toEqual([
-            `default-src 'self'; frame-src https://www.youtube.com/embed/ ${NOCOOKIE_FRAME_SOURCE}; img-src 'self'`,
+            `default-src 'self'; frame-src https://www.youtube.com/embed/ ${NOCOOKIE_FRAME_SOURCE}; img-src 'self'; connect-src 'self'`,
         ]);
         expect(headers["X-Other"]).toEqual(["frame-src x"]);
+    });
+
+    it("allow the hosts of enabled plugins only, and an https server the user set", () => {
+        const sources = pageSources({
+            plugins: {
+                Translate: { enabled: true },
+                MoreCommands: { enabled: false },
+                ReviewDB: { enabled: true, serverUrl: "https://reviews.example.org/api/reviewdb" },
+                Decor: { enabled: true, serverUrl: "http://plain.example.org", cdnUrl: "not a url" },
+            },
+        });
+        expect(sources.frame).toEqual([]);
+        expect(sources.connect).toEqual([
+            "https://translate-pa.googleapis.com",
+            "https://manti.vendicated.dev",
+            "https://reviews.example.org",
+            "https://decor.fieryflames.dev",
+        ]);
+        expect(sources.connect).not.toContain("https://nekos.best");
+        expect(sources.img).toEqual(["https://reviews.example.org", "https://ugc.decor.fieryflames.dev"]);
     });
 
     it("chain a header listener Discord sets later instead of dropping either", () => {
         let installed: Listener | undefined;
         const webRequest = { onHeadersReceived: vi.fn((l: Listener) => void (installed = l)) };
-        allowNocookieFrames({ webRequest } as never);
+        allowPageSources({ webRequest } as never, () => ({
+            frame: [NOCOOKIE_FRAME_SOURCE],
+            connect: ["https://nekos.best"],
+            img: [],
+        }));
         // Discord's crash reporter adds a header to every response.
         (webRequest.onHeadersReceived as unknown as (l: Listener) => void)((details, cb) =>
             cb({ responseHeaders: { ...details.responseHeaders, "Document-Policy": ["js-profiling"] } }),
@@ -60,6 +86,7 @@ describe("embed frames", () => {
         const page = respond("https://discord.com/channels/@me", "mainFrame");
         expect(page["Document-Policy"]).toEqual(["js-profiling"]);
         expect(String(page["content-security-policy"])).toContain(NOCOOKIE_FRAME_SOURCE);
+        expect(String(page["content-security-policy"])).toContain("connect-src 'self' https://nekos.best");
         expect(String(respond("https://example.com/", "mainFrame")["content-security-policy"])).not.toContain(
             NOCOOKIE_FRAME_SOURCE,
         );

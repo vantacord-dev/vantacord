@@ -9,7 +9,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { PluginDefinition } from "../src/api/types";
 import { OptionType } from "../src/api/types";
 import { QuickCssTab, debugInfo, matchesSearch } from "../src/components/SettingsSection";
-import { Toolbar } from "../src/components/Toolbar";
+import { dockStyle, readOffset, Toolbar } from "../src/components/Toolbar";
 import { EXIT_MS } from "../src/components/ui";
 import { PluginManager, setActivePlugins } from "../src/core/plugins";
 import { memoryBackend, setActiveSettings, SettingsStore } from "../src/core/settings";
@@ -196,6 +196,18 @@ describe("toolbar and quick toggles", () => {
         act(() => setLayer("t2", React.createElement(Toolbar, { corner: "top-left" })));
         expect($("[data-corner=top-left]")).not.toBeNull();
     });
+
+    it("moves with the arrow keys on its grip, saves the spot, and goes back on double-click", () => {
+        const grip = $("[aria-label='Move toolbar']") as HTMLElement;
+        const dock = () => $("[data-corner=bottom-right]") as HTMLElement;
+        act(() => void grip.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
+        act(() => void grip.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
+        expect(settings.getCore("toolbarOffset", {})).toEqual({ x: 16, y: 16 });
+        expect(dock().style.right).toBe("32px");
+        act(() => void grip.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
+        expect(settings.getCore("toolbarOffset", {})).toEqual({ x: 0, y: 0 });
+        expect(dock().style.bottom).toBe("16px");
+    });
 });
 
 describe("QuickCSS editor", () => {
@@ -286,6 +298,12 @@ describe("Discord settings integration", () => {
 });
 
 describe("helpers", () => {
+    it("keep the dock offset sane and inside the window", () => {
+        expect(readOffset({ x: -5, y: "a" })).toEqual({ x: 0, y: 0 });
+        expect(readOffset(null)).toEqual({ x: 0, y: 0 });
+        expect(dockStyle("top-left", { x: 5000, y: 10 }, 1000, 800)).toEqual({ left: 16 + 880, top: 50 });
+    });
+
     it("search needs every word; diagnostics list versions and failures only", () => {
         const status = {
             name: "Alpha",

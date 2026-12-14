@@ -2,6 +2,7 @@
 
 // The floating toolbar: opens Vantacord's settings and a quick-toggle panel for plugins.
 
+import { activeSettings } from "../core/settings";
 import { openSettings, useVantacord } from "../core/ui";
 import { React } from "../core/ui/react";
 import { showToast } from "../core/toast";
@@ -24,6 +25,36 @@ export function TogglesIcon() {
             <path d="M7 7h10a3 3 0 0 1 0 6H7a3 3 0 0 1 0-6zm10 1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM7 15h10a3 3 0 0 1 0 6H7a3 3 0 0 1 0-6zm0 1.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z" />
         </svg>
     );
+}
+
+export function GripIcon() {
+    return (
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+            <path d="M9 5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM9 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM9 16a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z" />
+        </svg>
+    );
+}
+
+/** How far the user dragged the dock away from its corner, in pixels (toward the middle of the window). */
+export interface DockOffset {
+    x: number;
+    y: number;
+}
+const OFFSET_KEY = "toolbarOffset";
+const KEY_STEP = 16;
+
+export function readOffset(value: unknown): DockOffset {
+    const v = value as Partial<DockOffset> | null;
+    const num = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, n) : 0);
+    return { x: num(v?.x), y: num(v?.y) };
+}
+
+/** The dock's position style: the corner's own margins plus the offset, kept inside the window. */
+export function dockStyle(corner: ToolbarCorner, offset: DockOffset, width: number, height: number) {
+    const [vertical, horizontal] = corner.split("-") as ["top" | "bottom", "left" | "right"];
+    const x = Math.min(offset.x, Math.max(0, width - 120));
+    const y = Math.min(offset.y, Math.max(0, height - 100));
+    return { [horizontal]: 16 + x, [vertical]: (vertical === "top" ? 40 : 16) + y };
 }
 
 /** Switches for every plugin the user can turn on or off, with search. */
@@ -80,6 +111,16 @@ export function Toolbar({ corner }: { corner: ToolbarCorner }) {
     const [closing, setClosing] = React.useState(false);
     const panelId = React.useId();
     const rootRef = React.useRef<HTMLDivElement>(null);
+    const [offset, setOffset] = React.useState(() => readOffset(activeSettings().getCore(OFFSET_KEY, {})));
+    const drag = React.useRef<{ px: number; py: number; start: DockOffset } | null>(null);
+    const [right, bottom] = [corner.endsWith("right"), corner.startsWith("bottom")];
+    const save = (next: DockOffset) => {
+        setOffset(next);
+        activeSettings().setCore(OFFSET_KEY, { ...next });
+    };
+    // Pointer moves change the offset in the direction away from the dock's corner.
+    const moved = (start: DockOffset, dx: number, dy: number): DockOffset =>
+        readOffset({ x: start.x + (right ? -dx : dx), y: start.y + (bottom ? -dy : dy) });
     // Closing plays the popover's exit animation first (instant with reduced motion).
     const setOpen = React.useCallback((next: boolean | ((open: boolean) => boolean)) => {
         setOpenState(current => {
@@ -114,9 +155,49 @@ export function Toolbar({ corner }: { corner: ToolbarCorner }) {
     }, [open, setOpen]);
 
     return (
-        <div ref={rootRef} className="vc-dock" data-corner={corner}>
+        <div
+            ref={rootRef}
+            className="vc-dock"
+            data-corner={corner}
+            style={dockStyle(corner, offset, window.innerWidth, window.innerHeight)}
+        >
             {open && <QuickToggles id={panelId} closing={closing} />}
             <div className="vc-dock-buttons" role="toolbar" aria-label="Vantacord">
+                <button
+                    type="button"
+                    className="vc-icon-button vc-dock-grip"
+                    aria-label="Move toolbar"
+                    title="Drag to move (arrow keys work too). Double-click to put it back."
+                    onPointerDown={e => {
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        drag.current = { px: e.clientX, py: e.clientY, start: offset };
+                    }}
+                    onPointerMove={e => {
+                        const d = drag.current;
+                        if (d) setOffset(moved(d.start, e.clientX - d.px, e.clientY - d.py));
+                    }}
+                    onPointerUp={e => {
+                        const d = drag.current;
+                        drag.current = null;
+                        if (d) save(moved(d.start, e.clientX - d.px, e.clientY - d.py));
+                    }}
+                    onPointerCancel={() => (drag.current = null)}
+                    onDoubleClick={() => save({ x: 0, y: 0 })}
+                    onKeyDown={e => {
+                        const step: Record<string, [number, number]> = {
+                            ArrowLeft: [-KEY_STEP, 0],
+                            ArrowRight: [KEY_STEP, 0],
+                            ArrowUp: [0, -KEY_STEP],
+                            ArrowDown: [0, KEY_STEP],
+                        };
+                        const d = step[e.key];
+                        if (!d) return;
+                        e.preventDefault();
+                        save(moved(offset, d[0], d[1]));
+                    }}
+                >
+                    <GripIcon />
+                </button>
                 <button
                     type="button"
                     className="vc-icon-button"

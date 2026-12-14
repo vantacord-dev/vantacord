@@ -173,6 +173,7 @@ transition:background-color .2s,transform .3s ${SPRING},color .2s}
 .vc-icon-button[aria-expanded=true]{background:color-mix(in srgb,${brand} 35%,transparent);color:#fff}
 .vc-icon-button svg{transition:transform .45s ${SPRING}}
 .vc-icon-button[aria-label="Vantacord settings"]:hover svg{transform:rotate(60deg)}
+.vc-dock-grip{cursor:grab;touch-action:none}.vc-dock-grip:active{cursor:grabbing}
 .vc-popover{width:300px;max-height:min(480px,70vh);overflow:auto;${glass()};border-radius:18px;padding:12px;animation:vc-pop-in .36s ${SPRING} both}
 .vc-dock[data-corner=bottom-right] .vc-popover{transform-origin:bottom right}.vc-dock[data-corner=bottom-left] .vc-popover{transform-origin:bottom left}
 .vc-dock[data-corner=top-right] .vc-popover{transform-origin:top right}.vc-dock[data-corner=top-left] .vc-popover{transform-origin:top left}

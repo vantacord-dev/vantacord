@@ -31,8 +31,13 @@ class BrowserWindow {
 }
 const app = new EventEmitter();
 app.setAppPath = p => (record.appPath = p);
+app.whenReady = () => Promise.resolve();
 app.on("newListener", e => e === "before-quit" && record.quitHooks++);
-const session = { registerPreloadScript: script => (record.preloads.push(script), script.id) };
+const session = {
+    registerPreloadScript: script => (record.preloads.push(script), script.id),
+    webRequest: { onHeadersReceived() {} },
+};
+session.defaultSession = session;
 module.exports = {
     BrowserWindow,
     app,

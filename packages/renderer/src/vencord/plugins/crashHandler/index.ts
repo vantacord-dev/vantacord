@@ -80,6 +80,8 @@ export default definePlugin({
 
     handleCrash(_this: any, errorState: any) {
         DataStore.del("KeepCurrentChannel_previousData");
+        // Vantacord: record every crash, so the cause is in the log even after recovering.
+        CrashHandlerLogger.error("Discord crashed", errorState?.error, errorState?.info?.componentStack);
 
         if (IS_DEV) {
             try {

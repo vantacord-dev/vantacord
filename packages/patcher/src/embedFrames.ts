@@ -6,7 +6,7 @@
 
 import type { App, HeadersReceivedResponse, OnHeadersReceivedListenerDetails, Session, WebFrameMain } from "electron";
 
-import type { JsonObject, Logger } from "@vantacord/shared";
+import { type JsonObject, type Logger, PLUGIN_PAGE_SOURCES } from "@vantacord/shared";
 
 import { isDiscordUrl } from "./browserWindow";
 import playerFilter from "./embeds/playerFilter.js?raw";
@@ -36,15 +36,58 @@ export function spotifyVolume(settings: JsonObject): number | null {
     return Math.min(Math.max(volume, 0), 100) / 100;
 }
 
-/** Adds `source` to the frame-src directive of every Content-Security-Policy header. */
-export function allowFrameSource(headers: Record<string, string | string[]>, source: string): void {
+export interface Sources {
+    frame: string[];
+    connect: string[];
+    img: string[];
+}
+
+/** The https origin of a setting's URL, or null when it is not an https URL. */
+function httpsOrigin(value: unknown): string | null {
+    if (typeof value !== "string") return null;
+    try {
+        const url = new URL(value);
+        return url.protocol === "https:" ? url.origin : null;
+    } catch {
+        return null;
+    }
+}
+
+/** What Discord's page needs beyond its own policy: the YouTube fallback frame and enabled plugins' hosts. */
+export function pageSources(settings: JsonObject): Sources {
+    const sources: Sources = { frame: [], connect: [], img: [] };
+    if (youtubeFeature(settings, "fixBlockedEmbeds")) sources.frame.push(NOCOOKIE_FRAME_SOURCE);
+    for (const [name, wanted] of Object.entries(PLUGIN_PAGE_SOURCES)) {
+        const plugin = plugins(settings)[name];
+        if (plugin?.["enabled"] !== true) continue;
+        sources.connect.push(...(wanted.connect ?? []));
+        sources.img.push(...(wanted.img ?? []));
+        for (const key of wanted.urlSettings ?? []) {
+            const origin = httpsOrigin(plugin[key]);
+            if (!origin) continue;
+            sources.connect.push(origin);
+            sources.img.push(origin);
+        }
+    }
+    return sources;
+}
+
+/** Adds `sources` to the `directive` of every Content-Security-Policy header that has that directive. */
+export function addSources(headers: Record<string, string | string[]>, directive: string, sources: string[]): void {
+    if (!sources.length) return;
+    const name = new RegExp(`^\\s*${directive}\\s`, "i");
     for (const key of Object.keys(headers)) {
         if (key.toLowerCase() !== "content-security-policy") continue;
         const value = headers[key] ?? [];
         headers[key] = (Array.isArray(value) ? value : [value]).map(policy =>
             policy
                 .split(";")
-                .map(part => (/^\s*frame-src\s/i.test(part) && !part.includes(source) ? `${part} ${source}` : part))
+                .map(part => {
+                    if (!name.test(part)) return part;
+                    const have = part.trim().split(/\s+/);
+                    const missing = sources.filter(source => !have.includes(source));
+                    return missing.length ? `${part} ${[...new Set(missing)].join(" ")}` : part;
+                })
                 .join(";"),
         );
     }
@@ -56,18 +99,21 @@ type HeadersListener = (
 ) => void;
 
 /**
- * Lets the YouTube fallback frame load in Discord's pages. Electron keeps one header listener per session, so a
+ * Adds `sources()` to the policy of Discord's pages. Electron keeps one header listener per session, so a
  * listener set later (Discord sets one for crash reports) is chained before this one instead of replacing it.
  * shortcut: a later listener's URL filter is ignored, so it sees every response; fine for Discord's two (every URL).
  */
-export function allowNocookieFrames(session: Pick<Session, "webRequest">): void {
+export function allowPageSources(session: Pick<Session, "webRequest">, sources: () => Sources): void {
     const { webRequest } = session;
     let other: HeadersListener | null = null;
     webRequest.onHeadersReceived((details, callback) => {
         const finish = (response: HeadersReceivedResponse = {}) => {
             const headers = response.responseHeaders ?? details.responseHeaders;
             if (!response.cancel && headers && details.resourceType === "mainFrame" && isDiscordUrl(details.url)) {
-                allowFrameSource(headers, NOCOOKIE_FRAME_SOURCE);
+                const wanted = sources();
+                addSources(headers, "frame-src", wanted.frame);
+                addSources(headers, "connect-src", wanted.connect);
+                addSources(headers, "img-src", wanted.img);
                 response = { ...response, responseHeaders: headers };
             }
             callback(response);
@@ -105,13 +151,12 @@ export function watchEmbedFrames(
     settings: Pick<SettingsStore, "get" | "onChange">,
     log: Logger,
 ): void {
-    // Read once at start-up, as in Vencord: the plugin's setting says changing it needs a restart.
-    if (youtubeFeature(settings.get(), "fixBlockedEmbeds")) {
-        void app.whenReady().then(() => {
-            allowNocookieFrames(defaultSession());
-            log.info(`BetterYouTubeEmbeds: ${NOCOOKIE_FRAME_SOURCE} allowed as a frame source in Discord's pages`);
-        });
-    }
+    // Read on each page load, so a plugin switched on takes effect at the next reload.
+    void app.whenReady().then(() => {
+        allowPageSources(defaultSession(), () => pageSources(settings.get()));
+        const { frame, connect, img } = pageSources(settings.get());
+        log.info(`Discord's page policy also allows: ${[...frame, ...connect, ...img].join(" ") || "nothing extra"}`);
+    });
 
     const spotifyFrames = new Set<WebFrameMain>();
     settings.onChange(next => {

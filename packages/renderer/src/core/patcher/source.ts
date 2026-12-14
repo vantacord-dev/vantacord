@@ -42,6 +42,7 @@ interface RegisteredPatch {
     find: string | RegExp;
     match: string | RegExp;
     replace: PatchReplacement["replace"];
+    fallback?: PatchReplacement["fallback"];
     all: boolean;
     status: PatchStatus;
     done: boolean;
@@ -102,6 +103,7 @@ function prepare(plugin: string, patches: readonly PatchDefinition[]): Registere
             find,
             match: canonicalizeMatch(replacement.match),
             replace: replacement.replace,
+            fallback: replacement.fallback,
             all: replacement.all === true,
             status,
             done: false,
@@ -133,11 +135,16 @@ export function factoryExpression(source: string): string {
     return `0,function${source.slice(paren)}`;
 }
 
-function replaceWith(code: string, patch: RegisteredPatch, match: string | RegExp = patch.match): string {
+function replaceWith(
+    code: string,
+    patch: RegisteredPatch,
+    match: string | RegExp = patch.match,
+    replace: RegisteredPatch["replace"] = patch.replace,
+): string {
     const self = pluginReference(patch.plugin);
     if (match instanceof RegExp && !match.sticky) match.lastIndex = 0;
-    if (typeof patch.replace === "string") return code.replace(match, patch.replace.replaceAll("$self", self));
-    const fn = patch.replace;
+    if (typeof replace === "string") return code.replace(match, replace.replaceAll("$self", self));
+    const fn = replace;
     return code.replace(match, (...args: unknown[]) =>
         String((fn as (...a: unknown[]) => unknown)(...args)).replaceAll("$self", self),
     );
@@ -168,15 +175,19 @@ function applyEachPlace(
     let factory: Factory | null = null;
     let kept = 0;
     for (const index of places.reverse()) {
-        sticky.lastIndex = index;
-        const candidate = replaceWith(current, patch, sticky);
-        if (candidate === current) continue;
-        try {
-            factory = compile(candidate, id);
-            current = candidate;
-            kept++;
-        } catch {
-            // This place breaks the module; leave it as Discord wrote it.
+        // Try the replacement, then the fallback; a place that both break stays as Discord wrote it.
+        for (const replace of patch.fallback === undefined ? [patch.replace] : [patch.replace, patch.fallback]) {
+            sticky.lastIndex = index;
+            const candidate = replaceWith(current, patch, sticky, replace);
+            if (candidate === current) break;
+            try {
+                factory = compile(candidate, id);
+                current = candidate;
+                kept++;
+                break;
+            } catch {
+                // Try the next one.
+            }
         }
     }
     return factory ? { code: current, factory, kept, total: places.length } : null;

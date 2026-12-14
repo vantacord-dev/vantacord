@@ -84,6 +84,11 @@ export interface PatchReplacement<TThis = unknown, TArgs extends unknown[] = unk
      * a reference to the plugin object, so patched Discord code can call the plugin's methods.
      */
     replace: string | ReplaceFn | PatchFn<TThis, TArgs>;
+    /**
+     * With a global `match`: what to put at a place where `replace` would break the module (it is
+     * then retried place by place), instead of leaving that place unpatched.
+     */
+    fallback?: string | ReplaceFn;
     /** Evaluated once at start-up; when it returns false the replacement is skipped. */
     predicate?: () => boolean;
     /** Apply in every module that contains `find`, not only the first. */

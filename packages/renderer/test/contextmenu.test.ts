@@ -82,6 +82,21 @@ describe("context-menu API", () => {
         expect(apply(destructuring)).toBe(destructuring);
     });
 
+    it("its navId patch gives a menu in a class field its component's props instead of breaking the module", () => {
+        addSourcePatches("ContextMenuAPI", (contextMenuApi.patches ?? []).slice(0, 1));
+        const source = `(e,t,n)=>{class C{props={id:1};menu=()=>f({navId:"a",x:1});}function g(p){return f({navId:"b",y:2})}function f(o){return o}e.exports={C,g}}`;
+        const patched = patchFactory("classMenu", (0, eval)(`0,${source}`) as (...a: unknown[]) => unknown);
+        const module = {
+            exports: {} as {
+                C: new () => { menu(): { contextMenuAPIArguments: unknown[] } };
+                g(p: unknown): { contextMenuAPIArguments: unknown[] };
+            },
+        };
+        patched(module, module.exports, () => {});
+        expect(new module.exports.C().menu().contextMenuAPIArguments).toEqual([{ id: 1 }]);
+        expect([...module.exports.g("p").contextMenuAPIArguments]).toEqual(["p"]);
+    });
+
     it("routes a synthetic menu component's props through the API and names its items", () => {
         globalThis.Vantacord = { plugins: { ContextMenuAPI: contextMenuApi } };
         addSourcePatches("ContextMenuAPI", (contextMenuApi.patches ?? []).slice(1));

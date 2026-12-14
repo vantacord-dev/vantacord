@@ -194,8 +194,8 @@ function watchOnChange(name: string, def: Record<string, PluginOptionsItem>): ()
 
 /**
  * Hosts outside Discord that ported plugins contact (Vencord plugins do not declare them), found by
- * reading their code. Translate's DeepL and Kagi requests go through main-process helpers that are not
- * wired up yet (see ASSUMPTIONS.md); they are listed because the plugin's settings offer them.
+ * reading their code. Translate's DeepL and Kagi requests go through its main-process helpers. The hosts that
+ * plugins contact from the page itself are in @vantacord/shared's PLUGIN_PAGE_SOURCES, for Discord's policy.
  */
 const PLUGIN_HOSTS: Record<string, string[]> = {
     Translate: ["translate-pa.googleapis.com", "api-free.deepl.com", "api.deepl.com", "translate.kagi.com"],

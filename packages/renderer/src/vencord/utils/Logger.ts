@@ -19,6 +19,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+import { logger as vantacordLogger } from "../../core/logger";
+
 export class Logger {
     /**
      * Returns the console format args for a title with the specified background colour and black text
@@ -35,6 +37,13 @@ export class Logger {
     constructor(public name: string, public color: string = "white") { }
 
     private _log(level: "log" | "error" | "warn" | "info" | "debug", levelColor: string, args: any[], customFmt = "") {
+        // Vantacord: warnings and errors go to Vantacord's log file too (its logger also prints them to the console).
+        if (level === "warn" || level === "error") {
+            const [first, ...rest] = args;
+            const message = typeof first === "string" ? first : first instanceof Error ? first.message : "";
+            vantacordLogger.child(this.name)[level](message, ...(typeof first === "string" ? rest : args));
+            return;
+        }
         if (IS_REPORTER && IS_WEB && !IS_VESKTOP) {
             console[level]("[Vencord]", this.name + ":", ...args);
             return;

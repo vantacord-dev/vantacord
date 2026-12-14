@@ -57,6 +57,11 @@ const plugin = definePlugin({
                     /}=.+/.test(String(rest))
                         ? String(whole)
                         : `contextMenuAPIArguments:typeof arguments!=="undefined"?arguments:[],${String(whole)}`,
+                // `arguments` is a SyntaxError in class fields; there the component's props are on `this`.
+                fallback: (whole: unknown, rest: unknown) =>
+                    /}=.+/.test(String(rest))
+                        ? String(whole)
+                        : `contextMenuAPIArguments:[this?.props],${String(whole)}`,
             },
         },
         {
