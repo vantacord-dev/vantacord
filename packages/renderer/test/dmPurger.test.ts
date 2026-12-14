@@ -64,7 +64,7 @@ describe("dmPurger data package", () => {
             [DM, "dm", "Direct Message with friend", 300],
             [GROUP, "group", undefined, 2],
         ]);
-        expect(pkg.channels[0]!.messageIds[299]).toBe("200000000000000299");
+        expect(pkg.channels[0]?.messageIds[299]).toBe("200000000000000299");
     });
 
     it("picks DMs, group DMs only when asked, and leaves kept channels and DM partners alone", async () => {
