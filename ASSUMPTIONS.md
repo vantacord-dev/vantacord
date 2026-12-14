@@ -513,7 +513,7 @@ on disk) into `../vantacord-refs/Illegalcord` for review and screened like Night
       watching or scraping people, detecting blocks; FakeMuteAndDeafen and serverCloner were ported later, below): AutoModBypass, detectBlock, dontLimitMe, FakeMuteAndDeafen,
       MassMention, mutualScanner, NightyNitroSniper, NitroSniper, OSINTToolkit, presenceLab, serverCloner, stalker,
       statusCycler, Surveillance;
-    - replacing Discord's request function for all of Discord: Silentcall;
+    - replacing Discord's request function for all of Discord: Silentcall (ported later, below);
     - Illegalcord's own infrastructure: _kamidereCompat, ghostClient, IllegalcordAnnouncements,
       IllegalcordDynamicIsland, illegalcordEasterEgg, IllegalcordTutorial, legalWarnings, NightcordPort, PluginStars,
       shareClientConfig;
@@ -555,6 +555,11 @@ on disk) into `../vantacord-refs/Illegalcord` for review and screened like Night
   launcher starts programs (rule 2). Lost with it: the desktop proxy, session-wide firewall, Electron permission
   handlers, navigation and webview blocking, and the user agent sent in request headers. `components/Notice.tsx`
   and `.css` are copied from Equicord for it. Starts off (the original starts on).
+- Silentcall (owner's request, 2026-12-13), first left out because it replaces Discord's request function. Reviewed:
+  its wrapper passes every request through untouched except `POST /channels/{id}/call/ring` sent within 15 seconds of
+  you joining that call and naming nobody; that one is dropped (or narrowed to the people you tick in its right-click
+  picker on a group call's button). Rings you send on purpose later go through. It contacts nothing, and on stop it
+  restores the original function unless another plugin wrapped it since. Starts off.
 - Not reviewed yet: IGP (bundles a minified OpenPGP.js build that could not be checked
   against its source; keyserver lookups would also need a helper), AnonLiDrop (an anon.li uploader; BigFileUpload
   covers uploads).
@@ -657,5 +662,5 @@ copyright Vendicated and contributors, Equicord contributors and Illegalcord con
 says), after the review under "Illegalcord": boosterCount, clanSwitcher, consoleCleaner, disableAnimations,
 embeddedURLs, expandedWidgets, fastGifPicker, hisakosOptimizations, openOptimizer, opSec, scamLinkDetector,
 screenShareAlert, silentEdit, soundPad, staffDetector, stereoScreenshareAudio, twoFaHider, typingFriends,
-voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer, and later badgesSelector, larpCord, serverBadges, fakeMuteAndDeafen, serverCloner, discordHardened (folder names in `packages/renderer/src/vencord/plugins/`; each
+voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer, and later badgesSelector, larpCord, serverBadges, fakeMuteAndDeafen, serverCloner, discordHardened, Silentcall (folder names in `packages/renderer/src/vencord/plugins/`; each
 header names the source path). `scamLinkDetector/native.ts` is written for Vantacord.
