@@ -472,8 +472,8 @@ review. Nightcord is GPL-3.0-or-later. The review:
       module to a WordBomb setting (stored in plain text). Nightcord's native typing helper does not exist here, so it
       types through Discord's composer.
     - All start off.
-    - Still excluded: DMBomb, massDM and floodPanel (spam; DMBomb also rotates other accounts' tokens), NitroSniper and
-      NightyNitroSniper (claim gifts meant for others), mutualScanner (scrapes member lists of whole servers),
+    - Still excluded: DMBomb, massDM and floodPanel (spam; DMBomb also rotates other accounts' tokens), NightyNitroSniper (claims
+      gifts meant for others, through the Nighty selfbot's files; NitroSniper was ported later, below), mutualScanner (scrapes member lists of whole servers),
       antiMoveDeco (undoes moderators moving or disconnecting you), enhancedScreenshare (its helper starts programs,
       against rule 2), dmPurger (logs in to your email with its password and runs PowerShell; rewritten later, below),
       FakeVoice (FakeMuteAndDeafen does the same).
@@ -560,6 +560,13 @@ on disk) into `../vantacord-refs/Illegalcord` for review and screened like Night
   you joining that call and naming nobody; that one is dropped (or narrowed to the people you tick in its right-click
   picker on a group call's button). Rings you send on purpose later go through. It contacts nothing, and on stop it
   restores the original function unless another plugin wrapped it since. Starts off.
+- NitroSniper (owner's request, 2026-12-14; MIT, its LICENSE kept), first left out because it claims gifts meant for
+  others. The owner's reasoning: a code posted in a channel they can read is one they could redeem by hand. Kept: it
+  watches new messages for discord.gift / discord.com/gifts links and redeems each code once, in order, through
+  Discord's own redeem action, skipping codes Discord already knows are used. Left out: the paid CAPTCHA-solver
+  services (a way around Discord's bot detection; Discord's own CAPTCHA shows instead), reading the Nighty selfbot's
+  log files for its alt accounts, and the webhook reports. It contacts nothing but Discord. Automatic redeeming can
+  get an account flagged by Discord. Starts off.
 - dmPurger (owner's request, 2026-12-13), rewritten from Nightcord's at d3cca3f. You pick the package.zip Discord
   emails you; the page reads it with the browser's own file and unzip support (no email login, no PowerShell, no
   native code). It reads only DMs and group DMs, refuses a package of another account, checks every ID before it goes
@@ -669,5 +676,5 @@ copyright Vendicated and contributors, Equicord contributors and Illegalcord con
 says), after the review under "Illegalcord": boosterCount, clanSwitcher, consoleCleaner, disableAnimations,
 embeddedURLs, expandedWidgets, fastGifPicker, hisakosOptimizations, openOptimizer, opSec, scamLinkDetector,
 screenShareAlert, silentEdit, soundPad, staffDetector, stereoScreenshareAudio, twoFaHider, typingFriends,
-voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer, and later badgesSelector, larpCord, serverBadges, fakeMuteAndDeafen, serverCloner, discordHardened, Silentcall, dmPurger (folder names in `packages/renderer/src/vencord/plugins/`; each
+voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer, and later badgesSelector, larpCord, serverBadges, fakeMuteAndDeafen, serverCloner, discordHardened, Silentcall, dmPurger, NitroSniper (folder names in `packages/renderer/src/vencord/plugins/`; each
 header names the source path). `scamLinkDetector/native.ts` is written for Vantacord.

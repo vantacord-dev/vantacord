@@ -22,6 +22,7 @@
         "packages/renderer/test/vencordStart.test.ts",
         "packages/renderer/test/aiAssistant.test.ts",
         "packages/renderer/test/ghostClient.test.ts",
+        "packages/renderer/test/nitroSniper.test.ts",
         "packages/injector/test/pluginsPage.test.ts"
     ]
 }
