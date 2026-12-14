@@ -475,8 +475,8 @@ review. Nightcord is GPL-3.0-or-later. The review:
     - Still excluded: DMBomb, massDM and floodPanel (spam; DMBomb also rotates other accounts' tokens), NitroSniper and
       NightyNitroSniper (claim gifts meant for others), mutualScanner (scrapes member lists of whole servers),
       antiMoveDeco (undoes moderators moving or disconnecting you), enhancedScreenshare (its helper starts programs,
-      against rule 2), dmPurger (logs in to your email with its password and runs PowerShell; a rewrite without those
-      would be needed), FakeVoice (FakeMuteAndDeafen does the same).
+      against rule 2), dmPurger (logs in to your email with its password and runs PowerShell; rewritten later, below),
+      FakeVoice (FakeMuteAndDeafen does the same).
 - autoQuests (owner's request, 2026-12-13): first left out because it reports quest progress you did not make (watch
   time, play time, stream time) to Discord's quest API to claim the rewards. The owner chose to take that risk with
   their own account. It contacts only Discord's API (`/quests/...`), through Discord's own request module; it reads no
@@ -560,6 +560,13 @@ on disk) into `../vantacord-refs/Illegalcord` for review and screened like Night
   you joining that call and naming nobody; that one is dropped (or narrowed to the people you tick in its right-click
   picker on a group call's button). Rings you send on purpose later go through. It contacts nothing, and on stop it
   restores the original function unless another plugin wrapped it since. Starts off.
+- dmPurger (owner's request, 2026-12-13), rewritten from Nightcord's at d3cca3f. You pick the package.zip Discord
+  emails you; the page reads it with the browser's own file and unzip support (no email login, no PowerShell, no
+  native code). It reads only DMs and group DMs, refuses a package of another account, checks every ID before it goes
+  into a request path, and deletes only after you confirm, one message at a time through Discord's request module,
+  waiting when Discord asks. Progress is kept in IndexedDB so an interrupted run can be resumed by hand; it never
+  resumes by itself. Left out: the automatic data requests, the log file of deleted messages and the reaction cleanup.
+  Starts off.
 - Not reviewed yet: IGP (bundles a minified OpenPGP.js build that could not be checked
   against its source; keyserver lookups would also need a helper), AnonLiDrop (an anon.li uploader; BigFileUpload
   covers uploads).
@@ -662,5 +669,5 @@ copyright Vendicated and contributors, Equicord contributors and Illegalcord con
 says), after the review under "Illegalcord": boosterCount, clanSwitcher, consoleCleaner, disableAnimations,
 embeddedURLs, expandedWidgets, fastGifPicker, hisakosOptimizations, openOptimizer, opSec, scamLinkDetector,
 screenShareAlert, silentEdit, soundPad, staffDetector, stereoScreenshareAudio, twoFaHider, typingFriends,
-voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer, and later badgesSelector, larpCord, serverBadges, fakeMuteAndDeafen, serverCloner, discordHardened, Silentcall (folder names in `packages/renderer/src/vencord/plugins/`; each
+voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer, and later badgesSelector, larpCord, serverBadges, fakeMuteAndDeafen, serverCloner, discordHardened, Silentcall, dmPurger (folder names in `packages/renderer/src/vencord/plugins/`; each
 header names the source path). `scamLinkDetector/native.ts` is written for Vantacord.
