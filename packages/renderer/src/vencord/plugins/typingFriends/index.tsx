@@ -306,7 +306,8 @@ export default definePlugin({
             find: ".setGuildsTree(",
             predicate: () => settings.store.showGuildIcons,
             replacement: {
-                match: /renderTreeNode:(\i)(?=,lurkingGuildIds:)/,
+                // Vantacord: anchored to the JSX prop; the first match was the props destructuring, which broke the module.
+                match: /renderTreeNode:(\i)(?=,lurkingGuildIds:\i\}\))/,
                 replace: "renderTreeNode:(...args)=>$self.wrapTreeNode($1(...args),args[0])"
             }
         },
