@@ -314,10 +314,11 @@ export default definePlugin({
         }
     },
 
+    // Vantacord: each patch had `predicate: () => isEnabled`, but patches are registered before start() sets isEnabled,
+    // so none ever applied. Only plugins that are on have their patches registered, so the predicate is not needed.
     patches: [
         {
             find: "showCommunicationDisabledStyles",
-            predicate: () => isEnabled,
             replacement: {
                 match: /&&\i\.\i\.canManageUser\(\i\.\i\.MODERATE_MEMBERS,\i\.author,\i\)/,
                 replace: "",
@@ -325,7 +326,6 @@ export default definePlugin({
         },
         {
             find: "INVITES_DISABLED)||",
-            predicate: () => isEnabled,
             replacement: {
                 match: /\i\.\i\.can\(\i\.\i.MANAGE_GUILD,\i\)/,
                 replace: "true",
@@ -333,7 +333,6 @@ export default definePlugin({
         },
         {
             find: /,checkElevated:!1}\),\i\.\i\)}(?<=getCurrentUser\(\);return.+?)/,
-            predicate: () => isEnabled,
             replacement: {
                 match: /return \i\.\i\(\i\.\i\(\{user:\i,context:\i,checkElevated:!1\}\),\i\.\i\)/,
                 replace: "return true",
@@ -342,7 +341,6 @@ export default definePlugin({
         // fixes a bug where Members page must be loaded to see highest role
         {
             find: "#{intl::GUILD_MEMBER_MOD_VIEW_HIGHEST_ROLE}),children:",
-            predicate: () => isEnabled,
             replacement: {
                 match: /(#{intl::GUILD_MEMBER_MOD_VIEW_HIGHEST_ROLE}.{0,80})role:\i(?<=\[\i\.roles,\i\.highestRoleId,(\i)\].+?)/,
                 replace: (_, rest, roles) => `${rest}role:$self.getHighestRole(arguments[0],${roles})`,
@@ -351,7 +349,6 @@ export default definePlugin({
         // allows you to open mod view on yourself
         {
             find: 'action:"PRESS_MOD_VIEW",icon:',
-            predicate: () => isEnabled,
             replacement: {
                 match: /\i(?=\?null)/,
                 replace: "false"
@@ -360,7 +357,6 @@ export default definePlugin({
         // Force canRemove and onRemove handler on all role pills in profile popouts & modals
         {
             find: "#{intl::zr0Y5R::raw}",
-            predicate: () => isEnabled,
             replacement: [
                 {
                     match: /(\.colorString\?\?\i;)/,
