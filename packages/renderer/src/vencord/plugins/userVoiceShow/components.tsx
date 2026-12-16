@@ -17,7 +17,7 @@ import { classes } from "@utils/misc";
 import { areArraysTheSame, areStatesTheSame } from "@utils/react";
 import { Channel } from "@vencord/discord-types";
 import { findByPropsLazy, findCssClassesLazy } from "@webpack";
-import { ChannelRouter, ChannelStore, Parser, PermissionsBits, PermissionStore, React, showToast, Tooltip, UserStore, UserSummaryItem, useStateFromStores, VoiceStateStore } from "@webpack/common";
+import { ChannelRouter, ChannelStore, PermissionsBits, PermissionStore, React, showToast, Tooltip, UserStore, UserSummaryItem, useStateFromStores, VoiceStateStore } from "@webpack/common";
 import { PropsWithChildren } from "react";
 
 const cl = classNameFactory("vc-uvs-");
@@ -116,7 +116,8 @@ function VoiceChannelTooltip({ channel, isLocked }: VoiceChannelTooltipProps) {
     return (
         <>
             <Paragraph weight="bold">{heading}</Paragraph>
-            <Paragraph weight="bold">{Parser.parse(`<#${channel.id}>`)}</Paragraph>
+            {/* Vantacord: plain name; Discord's parser can return an intl object for hidden channels (React error #31). */}
+            <Paragraph weight="bold">#{channel.name}</Paragraph>
             <div className={cl("vc-members")}>
                 <Icon size={18} />
                 <UserSummaryItem
