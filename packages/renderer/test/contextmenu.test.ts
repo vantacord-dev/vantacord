@@ -12,7 +12,13 @@ import {
     findGroupChildrenByChildId,
     patchMenuProps,
 } from "../src/core/contextmenu";
-import { canonicalizeMatch, patchFactory, _resetSourcePatches, addSourcePatches } from "../src/core/patcher/source";
+import {
+    canonicalizeMatch,
+    patchedCodeAt,
+    patchFactory,
+    _resetSourcePatches,
+    addSourcePatches,
+} from "../src/core/patcher/source";
 import { _setCommon, Common } from "../src/core/webpack/common";
 import contextMenuApi, { nameMenuItems } from "../src/plugins/contextMenuApi";
 import badgeApi from "../src/plugins/badgeApi";
@@ -95,6 +101,27 @@ describe("context-menu API", () => {
         patched(module, module.exports, () => {});
         expect(new module.exports.C().menu().contextMenuAPIArguments).toEqual([{ id: 1 }]);
         expect([...module.exports.g("p").contextMenuAPIArguments]).toEqual(["p"]);
+    });
+
+    it("shows the patched code where an error inside a patched module was thrown", () => {
+        addSourcePatches("Broken", [
+            { find: "boom", replacement: { match: /return 1/, replace: "return missing.Thing" } },
+        ]);
+        const patched = patchFactory(
+            "crashy",
+            (0, eval)(`0,(e,t,n)=>{e.exports=function boom(){return 1}}`) as (...a: unknown[]) => unknown,
+        );
+        const module = { exports: (() => 0) as () => unknown };
+        patched(module, {}, () => {});
+        let stack = "";
+        try {
+            module.exports();
+        } catch (error) {
+            stack = String((error as Error).stack);
+        }
+        // V8 may place the error at the statement rather than the identifier; either way it is this spot.
+        expect(patchedCodeAt(stack)).toMatch(/^module crashy: 0,\(e,t,n\)=>.*<-- HERE -->.*missing\.Thing\}\}$/);
+        expect(patchedCodeAt("Error\n    at f (https://discord.com/x.js:1:2)")).toBeUndefined();
     });
 
     it("routes a synthetic menu component's props through the API and names its items", () => {

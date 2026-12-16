@@ -20,6 +20,7 @@
 */
 
 import { logger as vantacordLogger } from "../../core/logger";
+import { patchedCodeAt } from "../../core/patcher/source";
 
 export class Logger {
     /**
@@ -41,7 +42,9 @@ export class Logger {
         if (level === "warn" || level === "error") {
             const [first, ...rest] = args;
             const message = typeof first === "string" ? first : first instanceof Error ? first.message : "";
-            vantacordLogger.child(this.name)[level](message, ...(typeof first === "string" ? rest : args));
+            // Vantacord: an error thrown inside a patched module also gets the patched code at that spot.
+            const where = args.map(a => (a instanceof Error && a.stack ? patchedCodeAt(a.stack) : undefined)).find(Boolean);
+            vantacordLogger.child(this.name)[level](message, ...(typeof first === "string" ? rest : args), ...(where ? [where] : []));
             return;
         }
         if (IS_REPORTER && IS_WEB && !IS_VESKTOP) {

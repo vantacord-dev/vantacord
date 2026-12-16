@@ -258,7 +258,25 @@ export function patchFactory(id: string, original: Factory): Factory {
             );
         }
     }
+    if (factory !== original) patchedFactories.set(id, factory);
     return factory;
+}
+
+// The factories this patcher compiled, by module id (webpack keeps them alive anyway), for crash reports.
+const patchedFactories = new Map<string, Factory>();
+
+/**
+ * For an error whose stack runs through a patched module: the patched code around that spot, so a
+ * crash report shows what a patch produced there. Undefined when the stack has no patched module.
+ */
+export function patchedCodeAt(stack: string): string | undefined {
+    const frame = /vantacord:\/\/webpack\/([^:\s)]+):(\d+):(\d+)/.exec(stack);
+    const factory = frame?.[1] === undefined ? undefined : patchedFactories.get(frame[1]);
+    if (!frame || !factory) return undefined;
+    // The same text compile() evaluated, so the frame's line and column point into it.
+    const line = factoryExpression(Function.prototype.toString.call(factory)).split("\n")[Number(frame[2]) - 1] ?? "";
+    const column = Number(frame[3]) - 1;
+    return `module ${frame[1]}: ${line.slice(Math.max(0, column - 300), column)} <-- HERE --> ${line.slice(column, column + 150)}`;
 }
 
 /** About 160 characters of `source` around the first match, for reports. */
@@ -324,4 +342,5 @@ export function dryRunPatches(
 export function _resetSourcePatches(): void {
     registered.length = 0;
     pendingFilter = undefined;
+    patchedFactories.clear();
 }
