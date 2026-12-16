@@ -61,7 +61,7 @@ describe("generated loader", () => {
     it("starts Discord unmodified and logs why when the runtime is missing", async () => {
         const { events, log } = await runLoader(null);
         expect(events).toEqual(["appPath _app.asar", "discord"]);
-        expect(log).toMatch(/Runtime not found/);
+        expect(log).toMatch(/Runtime not found at .* \(ENOENT\)/);
     });
 
     it("hands over to the runtime when it loads", async () => {
@@ -106,7 +106,7 @@ describe("loader metadata", () => {
         const pkg = JSON.parse(
             loaderFiles({ version: "1.2.3", patcherFile: "/p", loaderLog: "/l" })["package.json"] ?? "{}",
         ) as Record<string, unknown>;
-        expect(parseLoaderInfo(pkg)).toEqual({ format: 2, version: "1.2.3", patcherFile: "/p", loaderLog: "/l" });
+        expect(parseLoaderInfo(pkg)).toEqual({ format: 3, version: "1.2.3", patcherFile: "/p", loaderLog: "/l" });
         expect(parseLoaderInfo({ vantacord: { version: "1" } })).toBeNull();
         expect(parseLoaderInfo(null)).toBeNull();
         expect(pkg["name"]).toBe("discord");

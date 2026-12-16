@@ -4,7 +4,7 @@
 export const LOADER_MARKER = "vantacord";
 
 /** Bumped when the generated loader's behavior changes, so the injector can rewrite old loaders. */
-export const LOADER_FORMAT = 2;
+export const LOADER_FORMAT = 3;
 
 export interface LoaderInfo {
     format: number;
@@ -65,11 +65,19 @@ function log(message) {
     } catch {}
 }
 
+// The error code (ENOENT, EPERM, EBUSY...) says why the runtime could not be seen.
+let missing = null;
+try {
+    fs.statSync(PATCHER);
+} catch (error) {
+    missing = (error && error.code) || String(error);
+}
+
 let started = false;
 if (process.env.VANTACORD_DISABLE) {
     log("VANTACORD_DISABLE is set; starting Discord without Vantacord.");
-} else if (!fs.existsSync(PATCHER)) {
-    log("Runtime not found at " + PATCHER + "; starting Discord without Vantacord.");
+} else if (missing) {
+    log("Runtime not found at " + PATCHER + " (" + missing + "); starting Discord without Vantacord.");
 } else {
     try {
         require(PATCHER);
