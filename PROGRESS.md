@@ -59,8 +59,10 @@ risky plugins ship (see CHANGELOG.md). Plugin features are checked one by one wi
 - **Tests and CI.** Tests for DiscordHardened's policies and log redaction and for SilentGroupCall; GitHub Actions
   runs `pnpm validate` on Windows and Linux, and `pnpm check-patches` weekly. Not run yet: the repository is not on
   GitHub.
-- **Still unverified:** most plugin features in use; uninstall through Apps & features and the injector's
-  uninstall/reinstall (being tested); the FakePerm "reading 'FakePerm'" crash seen once on 2026-12-14.
+- **Uninstall (2026-12-17).** Apps & features removes the injector app, its shortcut and entry and leaves Vantacord
+  in Discord (the first version left five files the closing app still held; it now waits for it). The injector's
+  uninstall restores Discord's original files and Discord starts without Vantacord; installing again keeps settings.
+- **Still unverified:** most plugin features in use; the FakePerm "reading 'FakePerm'" crash seen once on 2026-12-14.
 
 ## Verification in Discord (PTB 1.0.1239, Electron 44, 2026-12-12)
 

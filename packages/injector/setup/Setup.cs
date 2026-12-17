@@ -85,7 +85,12 @@ static class Setup
     {
         string script =
             "@echo off\r\n" +
-            "taskkill /im \"" + ExeName + "\" >nul 2>&1\r\n" +
+            // Every Electron process of the app holds files open; close them all and wait before deleting.
+            "taskkill /f /im \"" + ExeName + "\" >nul 2>&1\r\n" +
+            "set n=0\r\n" +
+            ":wait\r\n" +
+            "set /a n+=1\r\n" +
+            "if %n% lss 30 tasklist /fi \"imagename eq " + ExeName + "\" | find /i \"" + ExeName + "\" >nul && (ping -n 2 127.0.0.1 >nul & goto wait)\r\n" +
             "del \"" + ShortcutPath() + "\" >nul 2>&1\r\n" +
             "reg delete \"HKCU\\" + UninstallKey + "\" /f >nul 2>&1\r\n" +
             // (goto) ends the script first, so the folder holding it can be removed.
