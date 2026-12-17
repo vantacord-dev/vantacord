@@ -2163,75 +2163,6 @@ function CustomProfileButton() {
     return <HeaderBarButton icon={() => <EditIcon size={18} />} tooltip={t("Custom Profile")} onClick={() => openModal(props => <CustomProfileModal rootProps={props} />)} />;
 }
 
-function CPDMNotice({ userId }: { userId: string; }) {
-    const cached = publicProfilesCache.get(userId);
-
-    // Only show if the user has actually modified something visible in their profile
-    const data = cached?.fetched ? cached?.data : null;
-    const hasRealModifications = data && (
-        data.username || data.globalName || data.avatar || data.banner ||
-        data.bio || data.pronouns || data.accentColor != null ||
-        data.badgeFlags || data.nitro || (data.boostMonths != null && data.boostMonths >= 0) ||
-        data.decorationAsset || data.profileEffectId ||
-        (data.customBadgeIds && data.customBadgeIds.length > 0) ||
-        data.createdAt
-    );
-
-    const [showRaw, setShowRaw] = React.useState(false);
-
-    if (!syncFlags.seeAllCustomProfile || !hasRealModifications) return null;
-
-    return (
-        <div style={{
-            margin: "8px 0 12px 0",
-            padding: "10px 14px",
-            background: "rgba(250, 166, 26, 0.1)",
-            border: "1px solid rgba(250, 166, 26, 0.4)",
-            borderRadius: 6,
-            display: "flex",
-            alignItems: "flex-start",
-            gap: 10,
-        }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, color: "var(--text-warning, #faa61a)", marginTop: 2 }}>
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                <line x1="12" y1="9" x2="12" y2="13" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
-            </svg>
-            <div style={{ flex: 1 }}>
-                <span style={{ color: "var(--text-warning, #faa61a)", fontWeight: 600, fontSize: 13 }}>
-                    {t("WARNING — This user has CustomProfile enabled. Their profile has been modified.")}
-                </span>
-                <br />
-                <span
-                    role="button"
-                    style={{ color: "var(--text-link)", fontSize: 12, cursor: "pointer", marginTop: 2, display: "inline-block" }}
-                    onClick={() => setShowRaw(r => !r)}
-                >
-                    {showRaw ? t("Hide raw profile") : t("View raw profile")}
-                </span>
-                {showRaw && (() => {
-                    const data = cached!.data!;
-                    const fields: [string, string][] = [];
-                    if (data.username) fields.push([t("Username"), data.username]);
-                    if (data.globalName) fields.push([t("Display name"), data.globalName]);
-                    if (data.bio) fields.push([t("Bio"), data.bio]);
-                    if (data.pronouns) fields.push([t("Pronouns"), data.pronouns]);
-                    if (data.createdAt) fields.push([t("Account created"), data.createdAt]);
-                    if (data.nitro) fields.push(["Nitro", t("Simulated")]);
-                    if (data.boostMonths != null && data.boostMonths >= 0) fields.push([t("Server Boost"), t("Simulated")]);
-                    return (
-                        <div style={{ marginTop: 6, fontSize: 12, color: "var(--text-muted)", display: "flex", flexDirection: "column", gap: 2 }}>
-                            {fields.map(([k, v]) => (
-                                <span key={k}><strong>{k}:</strong> {v}</span>
-                            ))}
-                        </div>
-                    );
-                })()}
-            </div>
-        </div>
-    );
-}
-
 export default definePlugin({
     name: "CustomProfile",
     enabledByDefault: false,
@@ -2245,15 +2176,7 @@ export default definePlugin({
     },
 
     patches: [
-        {
-            // Inject the CustomProfile warning notice into DM welcome screens
-            find: "getRecipientId()",
-            noWarn: true,
-            replacement: {
-                match: /(children:\[)(\i\.isDM\(\).{0,300})/,
-                replace: "$1$self.renderDMNotice(this.props),$2"
-            }
-        },
+        // Vantacord: removed the DM welcome-screen notice patch (find "getRecipientId()"); it never matched Discord's code.
         {
             find: '"SHOULD_LOAD");',
             replacement: {
@@ -2266,33 +2189,24 @@ export default definePlugin({
         // VIEW_CHANNEL and other permissions. virtualMerge with premiumType:2 corrupted
         // these calculations even with isMe() guard. DomObserver + fakeCurrentUser are enough.
         {
-            find: ".WIDGETS_RTC_UPSELL_COACHMARK)",
+            // Vantacord: the account panel (both of Discord's layouts) reads you from one getCurrentUser() at its top;
+            // faking it there covers the name, tag and avatar. Was find ".WIDGETS_RTC_UPSELL_COACHMARK)", gone from Discord.
+            find: "getSpeakingWhileMuted()&&",
+            all: true,
             replacement: {
-                match: /currentUser:(\i)(?=.{0,200}voiceDb)/,
-                replace: "currentUser:$self.fakeCurrentUser($1)"
+                match: /(?<=function \i\(\)\{let \i=\(0,\i\.\i\)\(\[\i\.default\],\(\)=>)\i\.default\.getCurrentUser\(\)/,
+                replace: "$self.fakeCurrentUser($&)"
             }
         },
         {
-            find: "DISPLAY_NAME",
-            noWarn: true,
+            // Vantacord: account settings now get your full email and phone and hide them in a "Reveal" component;
+            // fake what it is given. Replaces the obfuscatedEmail, AccountPanel and UserAccountSettings patches, which
+            // no longer match anything in Discord.
+            find: ",revealLabel:",
             replacement: {
-                match: /(?<=currentUser:\i,user:)(\i)/,
-                replace: "$self.fakeCurrentUser($1)"
+                match: /(?<=\(\i,\{text:)\i(?=,censor:\i,revealLabel:)/g,
+                replace: "$self.fakeRevealText($&)"
             }
-        },
-        {
-            find: "obfuscatedEmail",
-            noWarn: true,
-            replacement: [
-                {
-                    match: /obfuscatedEmail:(\i)/,
-                    replace: "obfuscatedEmail:$self.fakeObfuscatedEmail($1)"
-                },
-                {
-                    match: /obfuscatedPhone:(\i)/,
-                    replace: "obfuscatedPhone:$self.fakeObfuscatedPhone($1)"
-                }
-            ]
         },
         {
             find: "isHoveringOrFocusing",
@@ -2301,41 +2215,6 @@ export default definePlugin({
                     noWarn: true,
                     match: /user:([A-Za-z_$][\w$]*),displayProfile:([A-Za-z_$][\w$]*),themeType/,
                     replace: "user:$self.fakeCurrentUser($1),displayProfile:$2,themeType"
-                }
-            ]
-        },
-        {
-            find: "AccountPanel",
-            replacement: [
-                {
-                    match: /user:([a-zA-Z0-9_]+),/,
-                    replace: "user:$self.fakeCurrentUser($1),"
-                }
-            ]
-        },
-        {
-            find: "UserAccountSettings",
-            replacement: [
-                {
-                    match: /user:([a-zA-Z0-9_]+),/,
-                    replace: "user:$self.fakeCurrentUser($1),"
-                },
-                {
-                    match: /email:([^,}]+),/,
-                    replace: "email:$self.fakeObfuscatedEmail($1),"
-                }
-            ]
-        },
-        {
-            find: "getObfuscatedEmail",
-            replacement: [
-                {
-                    match: /obfuscatedEmail:([^,}]+)/g,
-                    replace: "obfuscatedEmail:$self.fakeObfuscatedEmail($1)"
-                },
-                {
-                    match: /obfuscatedPhone:([^,}]+)/g,
-                    replace: "obfuscatedPhone:$self.fakeObfuscatedPhone($1)"
                 }
             ]
         },
@@ -3081,39 +2960,10 @@ export default definePlugin({
         }
     },
 
-    fakeObfuscatedEmail(real: string | null) {
-        if (!isEnabled || !storedData.email || !real) return real;
-        // Discord often expects to see s***@d***.com format
-        const fake = storedData.email;
-        const atIdx = fake.indexOf("@");
-        if (atIdx <= 1) return fake;
-        return fake[0] + "***" + fake.slice(atIdx - 1);
-    },
-
-    fakeObfuscatedPhone(real: string | null) {
-        if (!isEnabled || !storedData.phone || !real) return real;
-        const fake = storedData.phone;
-        if (fake.length < 4) return fake;
-        return "***-***-" + fake.slice(-4);
-    },
-
-    renderDMNotice(props: any) {
-        try {
-            if (!syncFlags.seeAllCustomProfile) return null;
-            const channel = props?.channel;
-            if (!channel?.isDM?.()) return null;
-            const recipientId = channel.recipients?.[0];
-            if (!recipientId) return null;
-            fetchPublicProfileIfNeeded(recipientId);
-            const cached = publicProfilesCache.get(recipientId);
-            if (!cached?.fetched || !cached?.data) return null;
-            const d = cached.data;
-            const hasRealModifications = d.username || d.globalName || d.avatar || d.banner ||
-                d.bio || d.pronouns || d.accentColor != null || d.badgeFlags ||
-                d.nitro || (d.boostMonths != null && d.boostMonths >= 0) || d.decorationAsset || d.profileEffectId || (d.customBadgeIds && d.customBadgeIds.length > 0) || d.createdAt;
-            if (!hasRealModifications) return null;
-            return <CPDMNotice userId={recipientId} />;
-        } catch { return null; }
+    fakeRevealText(real: string | null) {
+        // Vantacord: the email or phone number Discord's account settings reveal on click.
+        if (!isEnabled || !real) return real;
+        return (real.includes("@") ? storedData.email : storedData.phone) || real;
     },
 
     /**

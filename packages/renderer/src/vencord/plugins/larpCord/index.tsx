@@ -1404,33 +1404,24 @@ export default definePlugin({
             }
         },
         {
-            find: ".WIDGETS_RTC_UPSELL_COACHMARK)",
+            // Vantacord: the account panel (both of Discord's layouts) reads you from one getCurrentUser() at its top;
+            // faking it there covers the name, tag and avatar. Was find ".WIDGETS_RTC_UPSELL_COACHMARK)", gone from Discord.
+            find: "getSpeakingWhileMuted()&&",
+            all: true,
             replacement: {
-                match: /currentUser:(\i)(?=.{0,200}voiceDb)/,
-                replace: "currentUser:$self.fakeCurrentUser($1)"
+                match: /(?<=function \i\(\)\{let \i=\(0,\i\.\i\)\(\[\i\.default\],\(\)=>)\i\.default\.getCurrentUser\(\)/,
+                replace: "$self.fakeCurrentUser($&)"
             }
         },
         {
-            find: "DISPLAY_NAME",
-            noWarn: true,
+            // Vantacord: account settings now get your full email and phone and hide them in a "Reveal" component;
+            // fake what it is given. Replaces the obfuscatedEmail, AccountPanel and UserAccountSettings patches, which
+            // no longer match anything in Discord.
+            find: ",revealLabel:",
             replacement: {
-                match: /(?<=currentUser:\i,user:)(\i)/,
-                replace: "$self.fakeCurrentUser($1)"
+                match: /(?<=\(\i,\{text:)\i(?=,censor:\i,revealLabel:)/g,
+                replace: "$self.fakeRevealText($&)"
             }
-        },
-        {
-            find: "obfuscatedEmail",
-            noWarn: true,
-            replacement: [
-                {
-                    match: /obfuscatedEmail:(\i)/,
-                    replace: "obfuscatedEmail:$self.fakeObfuscatedEmail($1)"
-                },
-                {
-                    match: /obfuscatedPhone:(\i)/,
-                    replace: "obfuscatedPhone:$self.fakeObfuscatedPhone($1)"
-                }
-            ]
         },
         {
             find: "isHoveringOrFocusing",
@@ -1442,41 +1433,6 @@ export default definePlugin({
                 }
             ]
         },
-        {
-            find: "AccountPanel",
-            replacement: [
-                {
-                    match: /user:([a-zA-Z0-9_]+),/,
-                    replace: "user:$self.fakeCurrentUser($1),"
-                }
-            ]
-        },
-        {
-            find: "UserAccountSettings",
-            replacement: [
-                {
-                    match: /user:([a-zA-Z0-9_]+),/,
-                    replace: "user:$self.fakeCurrentUser($1),"
-                },
-                {
-                    match: /email:([^,}]+),/,
-                    replace: "email:$self.fakeObfuscatedEmail($1),"
-                }
-            ]
-        },
-        {
-            find: "getObfuscatedEmail",
-            replacement: [
-                {
-                    match: /obfuscatedEmail:([^,}]+)/g,
-                    replace: "obfuscatedEmail:$self.fakeObfuscatedEmail($1)"
-                },
-                {
-                    match: /obfuscatedPhone:([^,}]+)/g,
-                    replace: "obfuscatedPhone:$self.fakeObfuscatedPhone($1)"
-                }
-            ]
-        }
     ],
 
     fakeCurrentUser(user: any) {
@@ -1732,19 +1688,10 @@ export default definePlugin({
         }
     },
 
-    fakeObfuscatedEmail(real: string | null) {
-        if (!isEnabled || !storedData.email || !real) return real;
-        const fake = storedData.email;
-        const atIdx = fake.indexOf("@");
-        if (atIdx <= 1) return fake;
-        return fake[0] + "***" + fake.slice(atIdx - 1);
-    },
-
-    fakeObfuscatedPhone(real: string | null) {
-        if (!isEnabled || !storedData.phone || !real) return real;
-        const fake = storedData.phone;
-        if (fake.length < 4) return fake;
-        return "***-***-" + fake.slice(-4);
+    fakeRevealText(real: string | null) {
+        // Vantacord: the email or phone number Discord's account settings reveal on click.
+        if (!isEnabled || !real) return real;
+        return (real.includes("@") ? storedData.email : storedData.phone) || real;
     },
 
     patchBannerUrl({ displayProfile }: any) {

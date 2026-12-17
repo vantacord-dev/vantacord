@@ -1005,7 +1005,7 @@ export default definePlugin({
         {
             find: "#{intl::QUICKSWITCHER_PLACEHOLDER}",
             replacement: {
-                match: /let{selectedIndex:\i,results:\i}/,
+                match: /let{selectedIndex:\i,results:\i(?=[,}])/, // Vantacord: Discord added twoLineRows after results
                 replace: "$self.prepareProps(this);$&",
             },
         },
