@@ -19,7 +19,10 @@ const RENDERER = join(import.meta.dirname, "..", "..", "..", "dist", "runtime", 
 interface Global {
     Vantacord?: {
         version: string;
-        manager: { status(): { name: string; enabled: boolean; started: boolean; error?: string }[] };
+        manager: {
+            status(): { name: string; enabled: boolean; started: boolean; error?: string }[];
+            stop(name: string): Promise<boolean>;
+        };
         api: { addProfileBadge(b: object): () => void; showToast(m: string): unknown };
     };
 }
@@ -110,5 +113,8 @@ describe("built renderer bundle, every plugin enabled", () => {
             "TypingFriends",
             "VoiceServerInfo",
         ]);
+
+        // Stop them, so no plugin timer (CopyProfileId's scan, for one) runs after the page is torn down.
+        for (const p of status.filter(p => p.started)) await g.Vantacord?.manager.stop(p.name);
     });
 });
