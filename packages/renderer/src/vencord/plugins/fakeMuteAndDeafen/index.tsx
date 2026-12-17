@@ -276,7 +276,7 @@ export default definePlugin({
             }
         },
         {
-            find: "impersonateStore:",
+            find: "return{selfMute:", // Vantacord: was "impersonateStore:", renamed by Discord
             replacement: {
                 match: /(?<=return\{selfMute:)\i(?=,suppress:(\i)\?\.suppress)/,
                 replace: "$self.showMute($&,$1)"

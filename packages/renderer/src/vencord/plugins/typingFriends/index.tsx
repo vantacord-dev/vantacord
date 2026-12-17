@@ -295,11 +295,12 @@ export default definePlugin({
             }
         },
         {
-            find: "this.handleOpenPrivateChannel",
+            // Vantacord: Discord's friend row lost handleOpenPrivateChannel; match its subtext and take the row's user from it.
+            find: "this.peopleListItemRef",
             predicate: () => settings.store.showFriendsSection,
             replacement: {
-                match: /subText:\s*\(0,\s*([A-Za-z0-9_$]+)\.jsx\)\(\s*([A-Za-z0-9_$]+\.[A-Za-z0-9_$]+)\s*,\s*\{([\s\S]*?)\}\s*\)/,
-                replace: 'subText:(window.__typingUsers?.has(e.id)?(0,$1.jsx)("div",{children:"Typing in "+window.__typingUsers.get(e.id)}):(0,$1.jsx)($2,{$3}))'
+                match: /subText:(\(0,(\i)\.jsx\)\(\i,\{[^{}]*?\buser:(\i),[^{}]*\}\))/,
+                replace: 'subText:(window.__typingUsers?.has($3.id)?(0,$2.jsx)("div",{children:"Typing in "+window.__typingUsers.get($3.id)}):$1)'
             }
         },
         {

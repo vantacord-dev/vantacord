@@ -465,8 +465,9 @@ export default definePlugin({
         {
             find: "streamSourceNode",
             replacement: {
-                match: /this\._volume\s*=\s*(\i);/,
-                replace: "this._volume=$1;$self.onStreamVolumeChange(this);",
+                // Vantacord: Discord now clamps the volume in a setter; run after it.
+                match: /(?<=set volume\(\i\)\{)this\._volume=[^}]+(?=\})/,
+                replace: "$&;$self.onStreamVolumeChange(this)",
             },
         },
     ],

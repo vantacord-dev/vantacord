@@ -106,14 +106,7 @@ export default definePlugin({
                 replace: "$1,$self.renderProfileID({userId:$2,isSideBar:true})",
             }
         },
-        // user profile modal
-        {
-            find: ",applicationRoleConnection:",
-            replacement: {
-                match: /(#{intl::USER_PROFILE_MEMBER_SINCE}\),.{0,100}userId:(\i\.id),.{0,100}}\)}\)),/,
-                replace: "$1,$self.renderProfileID({userId:$2,isSideBar:false}),",
-            }
-        },
+        // Vantacord: removed the old profile modal's patch (",applicationRoleConnection:"); Discord no longer ships that modal.
         // user profile modal v2
         {
             find: ".MODAL_V2,onClose:",

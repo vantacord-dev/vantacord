@@ -265,13 +265,16 @@ export default definePlugin({
                 {
                     match: /this\.renderGIF\(\)/,
                     replace: "$self.renderOptimizedGif(()=>this.renderGIF())"
-                },
-                {
-                    match: /(,suggestions:)(\i)(,favorites:)(\i),/,
-                    replace: "$1$self.preloadGifList($2)$3$self.preloadGifList($4),",
-                    noWarn: true
                 }
             ]
+        },
+        {
+            // Vantacord: the picker's suggestions/favorites props are now passed from another module.
+            find: ",favoriteCategories:",
+            replacement: {
+                match: /(,suggestions:)(\i)(,favorites:)(\i),/,
+                replace: "$1$self.preloadGifList($2)$3$self.preloadGifList($4),"
+            }
         }
     ],
 

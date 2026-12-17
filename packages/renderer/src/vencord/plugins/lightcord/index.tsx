@@ -688,8 +688,9 @@ export default definePlugin({
             // Server Discovery button in guild list
             find: '("guildsnav")',
             replacement: {
-                match: /(guildDiscoveryButton:)\i/g,
-                replace: "$1null",
+                // Vantacord: only the JSX prop (",{guildDiscoveryButton:"); the old /g also hit the props destructuring and broke the module.
+                match: /(?<=\i,\{guildDiscoveryButton:)\i/,
+                replace: "null",
             },
             predicate: () => settings.store.disableDiscoveryButton,
         },

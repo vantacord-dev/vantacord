@@ -329,9 +329,9 @@ const settings = definePluginSettings({
     },
     noGifAvatars: {
         type: OptionType.BOOLEAN,
-        description: "Block animated GIF avatars in lists and messages (via CSS)",
+        description: "Show avatars as still images instead of animated GIFs",
         default: true,
-        onChange() { if (started) injectCss(); }
+        restartNeeded: true // Vantacord: it is a code patch now, not CSS
     },
     noAnimatedEmoji: {
         type: OptionType.BOOLEAN,
@@ -437,23 +437,23 @@ export default definePlugin({
                 replace: "autoplay:!1"
             }
         },
-        // Static avatars instead of GIF
+        // Vantacord: static avatars by turning off "canAnimate" in Discord's avatar URL helpers (the old patch matched a
+        // literal `true`, which minified code never has). The soundboard-hover patch is gone for the same reason; its CSS stays.
         {
-            find: /getUserAvatarURL.{0,80}animated/,
+            find: "getGuildMemberAvatarURLSimple:",
             predicate: () => settings.store.noGifAvatars,
-            replacement: {
-                match: /(animated\s*(?:&&|=).*?)(true)/,
-                replace: (_, pre) => `${pre}false`
-            }
-        },
-        // Disable soundboard preview on hover
-        {
-            find: "soundboard_sound_hover",
-            predicate: () => settings.store.noSoundboardPreview,
-            replacement: {
-                match: /onMouseEnter:\s*\(\)\s*=>\s*\{[^}]*play[^}]*\}/,
-                replace: "onMouseEnter:()=>{}"
-            }
+            replacement: [
+                {
+                    // getUserAvatarURL(user, canAnimate = false, size = 128, ...)
+                    match: /(?<=function \i\(\i\)\{let \i=)(?=arguments\.length>1&&void 0!==arguments\[1\]&&arguments\[1\],\i=arguments\.length>2&&void 0!==arguments\[2\]\?arguments\[2\]:128)/,
+                    replace: "!1&&"
+                },
+                {
+                    // getGuildMemberAvatarURL({ ..., canAnimate, size, canWebP })
+                    match: /(?<=canAnimate:\i=!1,size:\i=128,canWebP:\i=\i\}=\i,\i=)(?=\i&&\i\(\i\)\?)/,
+                    replace: "!1&&"
+                }
+            ]
         },
         // Disable animated Lottie stickers
         {
