@@ -36,7 +36,7 @@ Each level means the check was actually performed, not that it should pass.
 
 Release candidate 0.1.0 (2026-12-17). Vantacord runs daily in Discord Stable 1.0.9274 (128 plugins started), and
 every plugin patch applies there: the in-Discord patch report and `pnpm check-patches` (web build 696846) both find
-nothing missing or broken. Before release: the owner's signing key, the GitHub repository and the choice of which
+nothing missing or broken. The signing key exists (2026-12-17). Before release: the GitHub repository and the choice of which
 risky plugins ship (see CHANGELOG.md). Plugin features are checked one by one with docs/TESTING.md.
 
 ## Release preparation (2026-12-14 to 2026-12-17)
@@ -309,9 +309,8 @@ Items that belong to the current or a finished phase and are not done. Later-pha
       NoDeepLinks, arRPC.web, WebPWA) were not requested by the specification. Packed `.zip`/`.xpi` files come from
       `pnpm release` since Phase 10 (unsigned by the stores).
 - Phase 10:
-    - **No release has been signed.** `RELEASE_PUBLIC_KEYS` is empty: the signing key is the owner's to create
-      (`pnpm release keygen`). Signing and verifying are unit tested with throwaway keys; the release built this phase
-      was made with `--unsigned`, and the packaged injector correctly refused to install it.
+    - **Signing key (2026-12-17).** The owner made the key; its public half is in `RELEASE_PUBLIC_KEYS`. No signed
+      release has been made yet.
     - **Release packaging tested on Windows x64 only.** The injector zip was unpacked and its window opened from
       the unpacked copy (screenshots of every page). The macOS and Linux paths of `packInjector` have not run.
     - **Installer testing on real PTB (1.0.1239), with the packaged injector's CLI and bundled runtime:** install
