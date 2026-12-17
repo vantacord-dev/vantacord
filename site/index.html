@@ -361,6 +361,7 @@
                 color: var(--muted);
             }
             .stat {
+                font-variant-numeric: tabular-nums;
                 font-size: 26px;
                 font-weight: 700;
                 color: var(--strong);
@@ -566,11 +567,11 @@
                     <h2 class="title">At a glance</h2>
                     <div class="grid">
                         <div class="card">
-                            <span class="stat">233</span>
+                            <span class="stat" data-from="0">233</span>
                             <p class="card-desc">plugins, each off until you turn it on</p>
                         </div>
                         <div class="card">
-                            <span class="stat">0</span>
+                            <span class="stat" data-from="100">0</span>
                             <p class="card-desc">trackers, analytics or reads of your token</p>
                         </div>
                         <div class="card">
@@ -933,6 +934,23 @@
                     const on = tab.dataset.tab === name;
                     tab.setAttribute("aria-selected", on);
                     document.getElementById(tab.dataset.tab).hidden = !on;
+                }
+                if (name === "home") countStats();
+            }
+            // The Home numbers count from data-from to the number in the page (which shows as is without scripts).
+            function countStats() {
+                if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+                for (const el of document.querySelectorAll(".stat[data-from]")) {
+                    const from = Number(el.dataset.from);
+                    const to = Number((el.dataset.to ??= el.textContent));
+                    const start = (el.run = performance.now());
+                    const step = now => {
+                        if (el.run !== start) return; // a newer count took over
+                        const t = Math.min((now - start) / 1400, 1);
+                        el.textContent = Math.round(from + (to - from) * (1 - (1 - t) ** 3));
+                        if (t < 1) requestAnimationFrame(step);
+                    };
+                    requestAnimationFrame(step);
                 }
             }
             for (const tab of tabs) tab.addEventListener("click", () => (location.hash = tab.dataset.tab));
