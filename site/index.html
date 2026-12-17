@@ -1,10 +1,11 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Styled like Vantacord's settings window in Discord (packages/renderer/src/styles/index.ts), with its colours resolved. -->
 <html lang="en">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Vantacord: an open-source mod for the Discord desktop app</title>
+        <title>Vantacord</title>
         <meta
             name="description"
             content="Vantacord is a free, open-source mod for the Discord desktop app: 233 plugins, signed updates and no telemetry."
@@ -12,617 +13,897 @@
         <link rel="icon" href="icon.png" />
         <style>
             :root {
-                --bg: #0f1115;
-                --panel: #171a21;
-                --panel-2: #1e222b;
-                --line: #2a2f3a;
-                --text: #e8e9ee;
-                --muted: #9aa0ad;
-                --accent: #8b7cf6;
-                --accent-2: #a99dfa;
-                --warn: #f2b84b;
-                --radius: 14px;
+                --text: #dbdee1;
+                --muted: #949ba4;
+                --strong: #f2f3f5;
+                --tint: #1e1f22;
+                --brand: #5865f2;
+                --violet: #8b7cf6;
+                --positive: #23a55a;
+                --glass: color-mix(in srgb, var(--tint) 62%, transparent);
+                --glass-soft: rgba(255, 255, 255, 0.045);
+                --glass-hover: rgba(255, 255, 255, 0.08);
+                --stroke: rgba(255, 255, 255, 0.13);
+                --stroke-strong: rgba(255, 255, 255, 0.22);
+                --highlight: rgba(255, 255, 255, 0.18);
+                --sheen: linear-gradient(
+                    135deg,
+                    rgba(255, 255, 255, 0.12),
+                    rgba(255, 255, 255, 0.02) 40%,
+                    rgba(255, 255, 255, 0) 60%,
+                    rgba(255, 255, 255, 0.05)
+                );
+                --ease: cubic-bezier(0.22, 1, 0.36, 1);
+                --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
             }
             * {
                 box-sizing: border-box;
             }
-            html {
-                scroll-behavior: smooth;
-            }
-            @media (prefers-reduced-motion: reduce) {
-                html {
-                    scroll-behavior: auto;
-                }
+            html,
+            body {
+                height: 100%;
+                margin: 0;
             }
             body {
-                margin: 0;
-                background: var(--bg);
-                color: var(--text);
                 font:
-                    16px/1.6 system-ui,
-                    -apple-system,
+                    14px/1.4 "gg sans",
+                    "Noto Sans",
+                    system-ui,
                     "Segoe UI",
-                    Roboto,
                     sans-serif;
+                color: var(--text);
+                background:
+                    radial-gradient(40% 50% at 18% 22%, rgba(88, 101, 242, 0.35), transparent 70%),
+                    radial-gradient(35% 45% at 85% 80%, rgba(139, 124, 246, 0.3), transparent 70%),
+                    radial-gradient(30% 35% at 75% 15%, rgba(35, 165, 90, 0.12), transparent 70%), #111214;
+                display: grid;
+                place-items: center;
+                overflow: hidden;
+            }
+            :focus-visible {
+                outline: 2px solid var(--brand);
+                outline-offset: 2px;
+                border-radius: 8px;
+            }
+            ::-webkit-scrollbar {
+                width: 10px;
+            }
+            ::-webkit-scrollbar-thumb {
+                background: var(--stroke-strong);
+                border-radius: 10px;
+                border: 3px solid transparent;
+                background-clip: padding-box;
             }
             a {
-                color: var(--accent-2);
-            }
-            a:focus-visible,
-            .button:focus-visible {
-                outline: 2px solid var(--accent-2);
-                outline-offset: 3px;
-            }
-            .wrap {
-                max-width: 1080px;
-                margin: 0 auto;
-                padding: 0 24px;
+                color: #a5adff;
             }
             code {
-                font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-                font-size: 0.9em;
-                background: var(--panel-2);
-                padding: 1px 6px;
+                font-family: Consolas, "Andale Mono", monospace;
+                font-size: 12.5px;
+                background: rgba(0, 0, 0, 0.25);
+                border: 1px solid var(--stroke);
                 border-radius: 6px;
+                padding: 1px 5px;
             }
 
-            /* Header */
-            header {
-                position: sticky;
-                top: 0;
-                z-index: 10;
-                background: rgb(15 17 21 / 0.85);
-                backdrop-filter: blur(10px);
-                border-bottom: 1px solid var(--line);
+            @keyframes pop-in {
+                from {
+                    opacity: 0;
+                    transform: translateY(14px) scale(0.955);
+                }
             }
-            header .wrap {
+            @keyframes slide-in {
+                from {
+                    opacity: 0;
+                    transform: translateX(18px);
+                }
+            }
+            @keyframes rise {
+                from {
+                    opacity: 0;
+                    transform: translateY(10px);
+                }
+            }
+
+            /* The window */
+            .modal {
+                width: min(1040px, 94vw);
+                height: min(720px, 90vh);
                 display: flex;
-                align-items: center;
-                gap: 24px;
-                height: 64px;
+                overflow: hidden;
+                border-radius: 22px;
+                background: var(--sheen), var(--glass);
+                backdrop-filter: blur(26px) saturate(170%);
+                -webkit-backdrop-filter: blur(26px) saturate(170%);
+                border: 1px solid var(--stroke);
+                box-shadow:
+                    0 24px 64px rgba(0, 0, 0, 0.45),
+                    0 2px 8px rgba(0, 0, 0, 0.25),
+                    inset 0 1px 0 var(--highlight);
+                animation: pop-in 0.42s var(--spring) both;
             }
-            .brand {
+
+            /* Left menu */
+            .nav {
+                width: 220px;
+                flex: none;
+                padding: 18px 10px;
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+                background: rgba(0, 0, 0, 0.12);
+                border-right: 1px solid var(--stroke);
+            }
+            .nav-title {
                 display: flex;
                 align-items: center;
                 gap: 10px;
-                color: var(--text);
-                text-decoration: none;
+                padding: 0 12px 14px;
+                font-size: 13px;
                 font-weight: 700;
-                font-size: 18px;
+                letter-spacing: 0.08em;
+                color: var(--strong);
             }
-            .brand img {
-                width: 32px;
-                height: 32px;
+            .nav-title img {
+                width: 26px;
+                height: 26px;
             }
-            nav {
-                margin-left: auto;
-                display: flex;
-                gap: 20px;
+            .nav-title span {
+                background: linear-gradient(90deg, var(--strong), color-mix(in srgb, var(--brand) 70%, var(--strong)));
+                -webkit-background-clip: text;
+                background-clip: text;
+                color: transparent;
             }
-            nav a {
+            .nav-item {
+                position: relative;
+                font: inherit;
+                font-weight: 500;
+                text-align: left;
+                border: 1px solid transparent;
+                background: transparent;
                 color: var(--muted);
-                text-decoration: none;
-                font-size: 15px;
+                padding: 9px 12px;
+                border-radius: 10px;
+                cursor: pointer;
+                transition:
+                    background-color 0.25s var(--ease),
+                    color 0.2s,
+                    border-color 0.25s,
+                    transform 0.25s var(--spring);
             }
-            nav a:hover {
+            .nav-item:hover {
+                background: var(--glass-hover);
                 color: var(--text);
+                transform: translateX(2px);
+            }
+            .nav-item:active {
+                transform: scale(0.97);
+            }
+            .nav-item[aria-selected="true"] {
+                background: var(--glass-hover);
+                border-color: var(--stroke);
+                color: var(--strong);
+                box-shadow: inset 0 1px 0 var(--highlight);
+            }
+            .nav-item::before {
+                content: "";
+                position: absolute;
+                left: -1px;
+                top: 25%;
+                bottom: 25%;
+                width: 3px;
+                border-radius: 3px;
+                background: var(--brand);
+                box-shadow: 0 0 10px var(--brand);
+                transform: scaleY(0);
+                transition: transform 0.35s var(--spring);
+            }
+            .nav-item[aria-selected="true"]::before {
+                transform: scaleY(1);
+            }
+            .nav-foot {
+                margin-top: auto;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                padding: 12px 4px 0;
+            }
+            .nav-foot small {
+                color: var(--muted);
+                text-align: center;
+                font-size: 11.5px;
+            }
+
+            /* Content */
+            .content {
+                flex: 1;
+                overflow: auto;
+                padding: 26px 30px;
+            }
+            .panel {
+                animation: slide-in 0.38s var(--ease) both;
+            }
+            [hidden] {
+                display: none !important;
+            }
+            .heading {
+                font-size: 22px;
+                font-weight: 700;
+                letter-spacing: -0.01em;
+                color: var(--strong);
+                margin: 0 0 8px;
+            }
+            .title {
+                font-size: 11.5px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                color: var(--muted);
+                margin: 24px 0 10px;
+            }
+            .text {
+                margin: 0 0 16px;
+                max-width: 46em;
+            }
+            .muted {
+                color: var(--muted);
             }
 
             /* Buttons */
             .button {
-                display: inline-flex;
-                align-items: center;
-                gap: 8px;
-                padding: 12px 20px;
-                border-radius: 10px;
+                font: inherit;
                 font-weight: 600;
                 text-decoration: none;
-                border: 1px solid var(--line);
-                color: var(--text);
-                background: var(--panel);
-            }
-            .button.primary {
-                background: var(--accent);
-                border-color: var(--accent);
-                color: #0f1115;
-            }
-            .button.primary:hover {
-                background: var(--accent-2);
-            }
-            .button:not(.primary):hover {
-                border-color: var(--muted);
-            }
-
-            /* Hero */
-            .hero {
-                display: grid;
-                grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-                gap: 48px;
+                border: 1px solid rgba(255, 255, 255, 0.16);
+                border-radius: 10px;
+                padding: 6px 16px;
+                min-height: 34px;
+                cursor: pointer;
+                color: #fff;
+                background:
+                    linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 55%), var(--brand);
+                box-shadow:
+                    0 4px 14px color-mix(in srgb, var(--brand) 35%, transparent),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+                display: inline-flex;
                 align-items: center;
-                padding-top: 88px;
-                padding-bottom: 72px;
+                justify-content: center;
+                gap: 8px;
+                transition:
+                    transform 0.25s var(--spring),
+                    filter 0.2s;
             }
-            .hero h1 {
-                font-size: clamp(36px, 5vw, 56px);
-                line-height: 1.1;
-                margin: 0 0 20px;
-                letter-spacing: -0.02em;
+            .button:hover {
+                filter: brightness(1.08);
+                transform: translateY(-1px);
             }
-            .hero h1 span {
-                color: var(--accent);
+            .button:active {
+                transform: scale(0.96);
+                transition-duration: 0.08s;
             }
-            .lead {
-                font-size: 19px;
-                color: var(--muted);
-                margin: 0 0 32px;
-                max-width: 34em;
+            .button.secondary {
+                background: var(--glass-soft);
+                color: var(--text);
+                border-color: var(--stroke);
+                box-shadow: inset 0 1px 0 var(--highlight);
             }
-            .actions {
+            .button.secondary:hover {
+                background: var(--glass-hover);
+                border-color: var(--stroke-strong);
+            }
+            .button.big {
+                min-height: 42px;
+                padding: 8px 20px;
+                font-size: 15px;
+            }
+            .row {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 12px;
-            }
-            .meta {
-                margin-top: 18px;
-                color: var(--muted);
-                font-size: 14px;
-            }
-
-            /* Plugin list mock in the hero */
-            .mock {
-                background: var(--panel);
-                border: 1px solid var(--line);
-                border-radius: var(--radius);
-                padding: 20px;
-                box-shadow: 0 30px 80px rgb(139 124 246 / 0.12);
-            }
-            .mock-title {
-                display: flex;
-                justify-content: space-between;
-                font-weight: 600;
-                margin-bottom: 14px;
-            }
-            .mock-title small {
-                color: var(--muted);
-                font-weight: 400;
-            }
-            .plugin {
-                display: flex;
+                gap: 10px;
                 align-items: center;
-                gap: 12px;
-                padding: 12px;
-                border-radius: 10px;
-                background: var(--panel-2);
-                margin-top: 8px;
-            }
-            .plugin div {
-                flex: 1;
-                min-width: 0;
-            }
-            .plugin b {
-                display: block;
-                font-size: 15px;
-            }
-            .plugin span {
-                display: block;
-                color: var(--muted);
-                font-size: 13px;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-            .toggle {
-                flex: none;
-                width: 38px;
-                height: 22px;
-                border-radius: 11px;
-                background: var(--line);
-                position: relative;
-            }
-            .toggle::after {
-                content: "";
-                position: absolute;
-                top: 3px;
-                left: 3px;
-                width: 16px;
-                height: 16px;
-                border-radius: 50%;
-                background: var(--muted);
-            }
-            .toggle.on {
-                background: var(--accent);
-            }
-            .toggle.on::after {
-                left: 19px;
-                background: #fff;
             }
 
-            /* Sections */
-            section {
-                padding: 72px 0;
-                border-top: 1px solid var(--line);
-            }
-            h2 {
-                font-size: 32px;
-                margin: 0 0 12px;
-                letter-spacing: -0.01em;
-            }
-            .section-lead {
-                color: var(--muted);
-                margin: 0 0 40px;
-                max-width: 40em;
-            }
+            /* Cards */
             .grid {
                 display: grid;
-                grid-template-columns: repeat(3, 1fr);
-                gap: 16px;
+                grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+                gap: 12px;
+            }
+            .grid > * {
+                animation: rise 0.45s var(--ease) both;
             }
             .card {
-                background: var(--panel);
-                border: 1px solid var(--line);
-                border-radius: var(--radius);
-                padding: 24px;
+                background: var(--glass-soft);
+                border: 1px solid var(--stroke);
+                border-radius: 16px;
+                padding: 14px 16px;
+                display: flex;
+                flex-direction: column;
+                gap: 7px;
+                box-shadow: inset 0 1px 0 var(--highlight);
+                transition:
+                    transform 0.35s var(--spring),
+                    border-color 0.25s,
+                    background-color 0.25s,
+                    box-shadow 0.35s var(--ease);
             }
-            .card h3 {
-                margin: 0 0 8px;
-                font-size: 18px;
+            .card:hover {
+                transform: translateY(-3px);
+                background: var(--glass-hover);
+                border-color: var(--stroke-strong);
+                box-shadow:
+                    0 12px 30px rgba(0, 0, 0, 0.28),
+                    inset 0 1px 0 var(--highlight);
             }
-            .card p {
+            .card-head {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .card-name {
+                font-weight: 650;
+                color: var(--strong);
+                flex: 1;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
                 margin: 0;
-                color: var(--muted);
-            }
-            .card .tag {
-                color: var(--accent);
-                font-weight: 700;
-                font-size: 28px;
-                display: block;
-                margin-bottom: 6px;
-            }
-
-            /* Steps */
-            ol.steps {
-                list-style: none;
-                padding: 0;
-                margin: 0;
-                display: grid;
-                grid-template-columns: repeat(4, 1fr);
-                gap: 16px;
-                counter-reset: step;
-            }
-            ol.steps li {
-                counter-increment: step;
-            }
-            ol.steps li::before {
-                content: counter(step);
-                display: grid;
-                place-items: center;
-                width: 36px;
-                height: 36px;
-                border-radius: 50%;
-                background: var(--accent);
-                color: #0f1115;
-                font-weight: 700;
-                margin-bottom: 14px;
-            }
-
-            /* Warning */
-            .warn {
-                border-color: rgb(242 184 75 / 0.4);
-                background: rgb(242 184 75 / 0.06);
-            }
-            .warn h3 {
-                color: var(--warn);
-            }
-            table {
-                width: 100%;
-                border-collapse: collapse;
-                margin-top: 16px;
                 font-size: 15px;
             }
-            th,
-            td {
-                text-align: left;
-                padding: 10px 12px;
-                border-bottom: 1px solid var(--line);
-                vertical-align: top;
-            }
-            th {
+            .card-desc {
                 color: var(--muted);
-                font-weight: 600;
+                font-size: 13px;
+                margin: 0;
+                line-height: 1.45;
             }
-            td:first-child {
-                font-weight: 600;
-                white-space: nowrap;
+            .card-meta {
+                font-size: 12px;
+                color: var(--muted);
+            }
+            .stat {
+                font-size: 26px;
+                font-weight: 700;
+                color: var(--strong);
+            }
+            .step {
+                width: 28px;
+                height: 28px;
+                flex: none;
+                border-radius: 14px;
+                display: grid;
+                place-items: center;
+                font-weight: 700;
+                color: #fff;
+                background: var(--brand);
+                box-shadow: 0 0 12px color-mix(in srgb, var(--brand) 50%, transparent);
             }
 
-            /* FAQ */
+            /* Switch */
+            .switch {
+                position: relative;
+                flex: none;
+                width: 44px;
+                height: 26px;
+                border-radius: 13px;
+                border: 1px solid var(--stroke);
+                padding: 0;
+                cursor: pointer;
+                background: rgba(255, 255, 255, 0.1);
+                box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+                transition:
+                    background-color 0.3s var(--ease),
+                    border-color 0.3s,
+                    box-shadow 0.3s;
+            }
+            .switch[aria-checked="true"] {
+                background: var(--positive);
+                border-color: rgba(255, 255, 255, 0.25);
+                box-shadow:
+                    inset 0 1px 3px rgba(0, 0, 0, 0.15),
+                    0 0 14px color-mix(in srgb, var(--positive) 45%, transparent);
+            }
+            .switch::after {
+                content: "";
+                position: absolute;
+                top: 2px;
+                left: 2px;
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                background: radial-gradient(circle at 35% 30%, #fff, #e9eaee);
+                box-shadow:
+                    0 2px 6px rgba(0, 0, 0, 0.35),
+                    inset 0 -1px 1px rgba(0, 0, 0, 0.08);
+                transition:
+                    transform 0.4s var(--spring),
+                    width 0.25s var(--ease);
+            }
+            .switch[aria-checked="true"]::after {
+                transform: translateX(18px);
+            }
+            .switch:active::after {
+                width: 26px;
+            }
+            .switch[aria-checked="true"]:active::after {
+                transform: translateX(12px);
+            }
+
+            /* Search, tags, FAQ */
+            .input {
+                font: inherit;
+                flex: 1;
+                min-width: 200px;
+                color: var(--text);
+                background: rgba(0, 0, 0, 0.22);
+                border: 1px solid var(--stroke);
+                border-radius: 10px;
+                padding: 8px 12px;
+                box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+            }
+            .input:focus {
+                outline: none;
+                border-color: color-mix(in srgb, var(--brand) 70%, white);
+                box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 30%, transparent);
+            }
+            .tag {
+                display: inline-block;
+                font-size: 10.5px;
+                font-weight: 700;
+                letter-spacing: 0.03em;
+                padding: 2px 7px;
+                border-radius: 999px;
+                background: var(--glass-soft);
+                border: 1px solid var(--stroke);
+                color: var(--muted);
+                text-transform: uppercase;
+            }
             details {
-                background: var(--panel);
-                border: 1px solid var(--line);
-                border-radius: var(--radius);
-                padding: 18px 22px;
-                margin-top: 10px;
+                border-bottom: 1px solid var(--stroke);
+                padding: 12px 4px;
+            }
+            details:last-child {
+                border-bottom: 0;
             }
             summary {
                 cursor: pointer;
                 font-weight: 600;
+                color: var(--strong);
             }
             details p {
                 color: var(--muted);
-                margin: 12px 0 0;
+                margin: 8px 0 0;
+                max-width: 46em;
             }
 
-            footer {
-                border-top: 1px solid var(--line);
-                padding: 40px 0 56px;
-                color: var(--muted);
-                font-size: 14px;
-            }
-            footer .wrap {
-                display: flex;
-                flex-wrap: wrap;
-                justify-content: space-between;
-                gap: 16px;
-            }
-
-            @media (max-width: 900px) {
-                .hero {
-                    grid-template-columns: minmax(0, 1fr);
-                    padding-top: 56px;
+            @media (max-width: 720px) {
+                body {
+                    place-items: stretch;
                 }
-                .grid {
-                    grid-template-columns: 1fr 1fr;
+                .modal {
+                    width: 100%;
+                    height: 100%;
+                    border-radius: 0;
+                    flex-direction: column;
                 }
-                ol.steps {
-                    grid-template-columns: 1fr 1fr;
+                .nav {
+                    width: auto;
+                    flex-direction: row;
+                    align-items: center;
+                    overflow-x: auto;
+                    padding: 10px;
+                    border-right: 0;
+                    border-bottom: 1px solid var(--stroke);
                 }
-            }
-            @media (max-width: 600px) {
-                nav {
+                .nav-title {
+                    padding: 0 8px 0 4px;
+                }
+                .nav-title span,
+                .nav-foot {
                     display: none;
                 }
-                .grid,
-                ol.steps {
-                    grid-template-columns: 1fr;
+                .nav-item {
+                    flex: none;
                 }
-                td:first-child {
-                    white-space: normal;
+                .nav-item::before {
+                    display: none;
+                }
+                .content {
+                    padding: 20px 18px;
+                }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                *,
+                *::before,
+                *::after {
+                    animation: none !important;
+                    transition: none !important;
                 }
             }
         </style>
     </head>
     <body>
-        <header>
-            <div class="wrap">
-                <a class="brand" href="#"><img src="icon.png" alt="" />Vantacord</a>
-                <nav aria-label="Sections">
-                    <a href="#features">Features</a>
-                    <a href="#privacy">Privacy</a>
-                    <a href="#install">Install</a>
-                    <a href="#faq">FAQ</a>
-                </nav>
-            </div>
-        </header>
+        <div class="modal">
+            <nav class="nav" role="tablist" aria-label="Vantacord" aria-orientation="vertical">
+                <div class="nav-title"><img src="icon.png" alt="" /><span>VANTACORD</span></div>
+                <button class="nav-item" role="tab" data-tab="home">Home</button>
+                <button class="nav-item" role="tab" data-tab="plugins">Plugins</button>
+                <button class="nav-item" role="tab" data-tab="features">Features</button>
+                <button class="nav-item" role="tab" data-tab="privacy">Privacy</button>
+                <button class="nav-item" role="tab" data-tab="install">Install</button>
+                <button class="nav-item" role="tab" data-tab="faq">FAQ</button>
+                <div class="nav-foot">
+                    <a
+                        class="button"
+                        href="https://github.com/vantacord/vantacord/releases/latest/download/vantacord-0.1.0-injector-setup.exe"
+                        >Download</a
+                    >
+                    <!-- shortcut: no invite yet; put the server's discord.gg link in both "Join the Discord" buttons. -->
+                    <a class="button secondary" href="#discord">Join the Discord</a>
+                    <small>Version 0.1.0 · GPL-3.0</small>
+                </div>
+            </nav>
 
-        <main>
-            <div class="wrap hero">
-                <div>
-                    <h1>Your Discord, <span>your way.</span></h1>
-                    <p class="lead">
-                        Vantacord is a free, open-source mod for the Discord desktop app. 233 plugins, updates signed by
-                        the project, and nothing about you ever leaves your PC.
+            <main class="content">
+                <section class="panel" id="home" role="tabpanel">
+                    <h1 class="heading">Welcome to Vantacord</h1>
+                    <p class="text">
+                        A free, open-source mod for the Discord desktop app. 233 plugins, updates signed by the project,
+                        and nothing about you ever leaves your PC.
                     </p>
-                    <div class="actions">
+                    <div class="row">
                         <a
-                            class="button primary"
+                            class="button big"
                             href="https://github.com/vantacord/vantacord/releases/latest/download/vantacord-0.1.0-injector-setup.exe"
                             >Download for Windows</a
                         >
-                        <a class="button" href="https://github.com/vantacord/vantacord">View the source</a>
+                        <a class="button secondary big" href="#discord">Join the Discord</a>
+                        <a class="button secondary big" href="https://github.com/vantacord/vantacord">Source code</a>
                     </div>
-                    <p class="meta">Version 0.1.0 · Windows 10 and 11 · GPL-3.0 · No account needed</p>
-                </div>
+                    <p class="muted" style="margin-top: 12px">
+                        Windows 10 and 11 · Stable, PTB and Canary · No account needed
+                    </p>
 
-                <div class="mock" aria-label="Example of the Vantacord plugin list" role="img">
-                    <div class="mock-title">Plugins <small>233 available</small></div>
-                    <div class="plugin">
-                        <div><b>MessageLogger</b><span>Keeps deleted and edited messages visible.</span></div>
-                        <i class="toggle on"></i>
-                    </div>
-                    <div class="plugin">
-                        <div>
-                            <b>PlatformIndicators</b><span>Shows whether people are on desktop, mobile or web.</span>
+                    <h2 class="title">At a glance</h2>
+                    <div class="grid">
+                        <div class="card">
+                            <span class="stat">233</span>
+                            <p class="card-desc">plugins, each off until you turn it on</p>
                         </div>
-                        <i class="toggle on"></i>
-                    </div>
-                    <div class="plugin">
-                        <div>
-                            <b>Translate</b><span>Translates messages with Google Translate, DeepL or Kagi.</span>
+                        <div class="card">
+                            <span class="stat">0</span>
+                            <p class="card-desc">trackers, analytics or reads of your token</p>
                         </div>
-                        <i class="toggle"></i>
+                        <div class="card">
+                            <span class="stat">1 click</span>
+                            <p class="card-desc">to uninstall and get Discord's original files back</p>
+                        </div>
                     </div>
-                    <div class="plugin">
-                        <div><b>VolumeBooster</b><span>Turns people and streams up past 200%.</span></div>
-                        <i class="toggle on"></i>
-                    </div>
-                    <div class="plugin">
-                        <div><b>BetterFolders</b><span>Puts server folders in their own sidebar.</span></div>
-                        <i class="toggle"></i>
-                    </div>
-                </div>
-            </div>
+                </section>
 
-            <section id="features">
-                <div class="wrap">
-                    <h2>Everything off until you want it</h2>
-                    <p class="section-lead">
+                <section class="panel" id="plugins" role="tabpanel" hidden>
+                    <h1 class="heading">Plugins</h1>
+                    <p class="text muted">
+                        A few of the 233. Try the switches: in Discord they look and work just like this.
+                    </p>
+                    <div class="row" style="margin-bottom: 18px">
+                        <input class="input" type="search" placeholder="Search plugins" aria-label="Search plugins" />
+                        <span class="tag">233 in the app</span>
+                    </div>
+                    <div class="grid" id="plugin-grid">
+                        <article class="card">
+                            <div class="card-head">
+                                <h3 class="card-name">MessageLogger</h3>
+                                <button
+                                    class="switch"
+                                    role="switch"
+                                    aria-checked="true"
+                                    aria-label="MessageLogger"
+                                ></button>
+                            </div>
+                            <p class="card-desc">Temporarily logs deleted and edited messages.</p>
+                            <span class="card-meta">by rushii, V, AutumnVN and others</span>
+                        </article>
+                        <article class="card">
+                            <div class="card-head">
+                                <h3 class="card-name">PlatformIndicators</h3>
+                                <button
+                                    class="switch"
+                                    role="switch"
+                                    aria-checked="true"
+                                    aria-label="PlatformIndicators"
+                                ></button>
+                            </div>
+                            <p class="card-desc">Adds platform indicators (Desktop, Mobile, Web...) to users.</p>
+                            <span class="card-meta">by kemo, sunnie, Nuckyz, V</span>
+                        </article>
+                        <article class="card">
+                            <div class="card-head">
+                                <h3 class="card-name">Translate</h3>
+                                <button
+                                    class="switch"
+                                    role="switch"
+                                    aria-checked="false"
+                                    aria-label="Translate"
+                                ></button>
+                            </div>
+                            <p class="card-desc">Translate messages with Google Translate, DeepL or Kagi.</p>
+                            <span class="card-meta">by V, AshtonMemer, koish1</span>
+                        </article>
+                        <article class="card">
+                            <div class="card-head">
+                                <h3 class="card-name">VolumeBooster</h3>
+                                <button
+                                    class="switch"
+                                    role="switch"
+                                    aria-checked="true"
+                                    aria-label="VolumeBooster"
+                                ></button>
+                            </div>
+                            <p class="card-desc">Set user and stream volume above the default maximum.</p>
+                            <span class="card-meta">by Nuckyz, sadan</span>
+                        </article>
+                        <article class="card">
+                            <div class="card-head">
+                                <h3 class="card-name">BetterFolders</h3>
+                                <button
+                                    class="switch"
+                                    role="switch"
+                                    aria-checked="false"
+                                    aria-label="BetterFolders"
+                                ></button>
+                            </div>
+                            <p class="card-desc">
+                                Shows server folders on a dedicated sidebar, with folder improvements.
+                            </p>
+                            <span class="card-meta">by Juby210, AutumnVN, Nuckyz</span>
+                        </article>
+                        <article class="card">
+                            <div class="card-head">
+                                <h3 class="card-name">ImageZoom</h3>
+                                <button
+                                    class="switch"
+                                    role="switch"
+                                    aria-checked="true"
+                                    aria-label="ImageZoom"
+                                ></button>
+                            </div>
+                            <p class="card-desc">Zoom in to images and GIFs with the scroll wheel.</p>
+                            <span class="card-meta">by Syncxv</span>
+                        </article>
+                        <article class="card">
+                            <div class="card-head">
+                                <h3 class="card-name">SpotifyControls</h3>
+                                <button
+                                    class="switch"
+                                    role="switch"
+                                    aria-checked="false"
+                                    aria-label="SpotifyControls"
+                                ></button>
+                            </div>
+                            <p class="card-desc">Adds a Spotify player above the account panel.</p>
+                            <span class="card-meta">by V, afn, KraXen72 and others</span>
+                        </article>
+                        <article class="card">
+                            <div class="card-head">
+                                <h3 class="card-name">SilentTyping</h3>
+                                <button
+                                    class="switch"
+                                    role="switch"
+                                    aria-checked="false"
+                                    aria-label="SilentTyping"
+                                ></button>
+                            </div>
+                            <p class="card-desc">Hide that you are typing.</p>
+                            <span class="card-meta">by V, rini, Im_Banana</span>
+                        </article>
+                        <article class="card">
+                            <div class="card-head">
+                                <h3 class="card-name">PermissionsViewer</h3>
+                                <button
+                                    class="switch"
+                                    role="switch"
+                                    aria-checked="true"
+                                    aria-label="PermissionsViewer"
+                                ></button>
+                            </div>
+                            <p class="card-desc">View the permissions a user or channel has, and a server's roles.</p>
+                            <span class="card-meta">by Nuckyz, V</span>
+                        </article>
+                        <article class="card">
+                            <div class="card-head">
+                                <h3 class="card-name">ReverseImageSearch</h3>
+                                <button
+                                    class="switch"
+                                    role="switch"
+                                    aria-checked="false"
+                                    aria-label="ReverseImageSearch"
+                                ></button>
+                            </div>
+                            <p class="card-desc">Adds image search to image context menus.</p>
+                            <span class="card-meta">by V, Nuckyz</span>
+                        </article>
+                        <article class="card">
+                            <div class="card-head">
+                                <h3 class="card-name">NoReplyMention</h3>
+                                <button
+                                    class="switch"
+                                    role="switch"
+                                    aria-checked="true"
+                                    aria-label="NoReplyMention"
+                                ></button>
+                            </div>
+                            <p class="card-desc">Disables reply pings by default.</p>
+                            <span class="card-meta">by DustyAngel47, rae, pylix, outfoxxed</span>
+                        </article>
+                        <article class="card">
+                            <div class="card-head">
+                                <h3 class="card-name">ShowHiddenChannels</h3>
+                                <button
+                                    class="switch"
+                                    role="switch"
+                                    aria-checked="false"
+                                    aria-label="ShowHiddenChannels"
+                                ></button>
+                            </div>
+                            <p class="card-desc">Shows channels you can't open, with their names and topics.</p>
+                            <span class="card-meta">by BigDuck, D3SOX, V and others</span>
+                        </article>
+                    </div>
+                    <p class="muted" id="no-match" hidden>No plugin here matches. The app has 230 more.</p>
+                </section>
+
+                <section class="panel" id="features" role="tabpanel" hidden>
+                    <h1 class="heading">Features</h1>
+                    <p class="text muted">
                         Vantacord adds to the Discord you already have. It is not a separate client, and you can take it
                         out again at any time.
                     </p>
                     <div class="grid">
                         <div class="card">
-                            <span class="tag">233</span>
-                            <h3>Plugins</h3>
-                            <p>
-                                Ported from Vencord, Equicord and others after a security review, plus Vantacord's own.
-                                Each one is off until you turn it on.
+                            <h3 class="card-name">Keeps working after updates</h3>
+                            <p class="card-desc">
+                                When Discord updates itself, Vantacord moves into the new version when Discord quits.
                             </p>
                         </div>
                         <div class="card">
-                            <h3>Keeps working after updates</h3>
-                            <p>When Discord updates itself, Vantacord moves into the new version when Discord quits.</p>
-                        </div>
-                        <div class="card">
-                            <h3>Always starts</h3>
-                            <p>
+                            <h3 class="card-name">Always starts</h3>
+                            <p class="card-desc">
                                 If Discord crashes three starts in a row, Vantacord steps aside once, so Discord still
                                 opens.
                             </p>
                         </div>
                         <div class="card">
-                            <h3>Easy to undo</h3>
-                            <p>
-                                Discord's original files are backed up before anything changes, and put back exactly
-                                when you uninstall.
+                            <h3 class="card-name">Easy to undo</h3>
+                            <p class="card-desc">
+                                Discord's original files are backed up first and put back exactly when you uninstall.
                             </p>
                         </div>
                         <div class="card">
-                            <h3>Stable, PTB and Canary</h3>
-                            <p>One installer handles every Discord channel on your PC, with no administrator rights.</p>
+                            <h3 class="card-name">Stable, PTB and Canary</h3>
+                            <p class="card-desc">
+                                One installer handles every Discord on your PC, with no administrator rights.
+                            </p>
                         </div>
                         <div class="card">
-                            <h3>In your browser too</h3>
-                            <p>Extensions for Chrome, Edge and Firefox bring the plugins to Discord on the web.</p>
+                            <h3 class="card-name">Plugins from everywhere</h3>
+                            <p class="card-desc">
+                                Ported from Vencord, Equicord and others after a security review, plus Vantacord's own.
+                            </p>
+                        </div>
+                        <div class="card">
+                            <h3 class="card-name">In your browser too</h3>
+                            <p class="card-desc">
+                                Extensions for Chrome, Edge and Firefox bring plugins to Discord on the web.
+                            </p>
                         </div>
                     </div>
-                </div>
-            </section>
+                </section>
 
-            <section id="privacy">
-                <div class="wrap">
-                    <h2>Built by someone who didn't trust the other mods</h2>
-                    <p class="section-lead">
-                        A Discord mod runs inside your logged-in account, so it has to be trustworthy. These are rules
-                        in the code, checked on every build:
+                <section class="panel" id="privacy" role="tabpanel" hidden>
+                    <h1 class="heading">Privacy</h1>
+                    <p class="text muted">
+                        A Discord mod runs inside your logged-in account, so it has to be trustworthy. Vantacord was
+                        built by someone who didn't trust the other mods. These rules are in the code and checked on
+                        every build.
                     </p>
                     <div class="grid">
                         <div class="card">
-                            <h3>Never touches your token</h3>
-                            <p>
-                                Vantacord never reads, stores or sends your Discord token or anything another app saved.
+                            <h3 class="card-name">Never touches your token</h3>
+                            <p class="card-desc">
+                                Vantacord never reads, stores or sends your Discord token, or anything other apps saved.
                             </p>
                         </div>
                         <div class="card">
-                            <h3>No telemetry</h3>
-                            <p>No analytics, no tracking, no phoning home. Plugins say which websites they contact.</p>
+                            <h3 class="card-name">No telemetry</h3>
+                            <p class="card-desc">
+                                No analytics, no tracking, no phoning home. Each plugin says which websites it contacts.
+                            </p>
                         </div>
                         <div class="card">
-                            <h3>Signed updates</h3>
-                            <p>
-                                Every release is signed by the project and checked with SHA-256 before it is installed.
-                                Nothing updates without you.
+                            <h3 class="card-name">Signed updates</h3>
+                            <p class="card-desc">
+                                Every release is signed by the project and checked before it installs. Nothing updates
+                                without you.
+                            </p>
+                        </div>
+                        <div class="card">
+                            <h3 class="card-name">Open source</h3>
+                            <p class="card-desc">
+                                Every line is public under the GNU GPL, so anyone can check what it does.
                             </p>
                         </div>
                     </div>
-                </div>
-            </section>
+                </section>
 
-            <section id="install">
-                <div class="wrap">
-                    <h2>Install in a minute</h2>
-                    <p class="section-lead">Windows 10 or 11 with the Discord desktop app.</p>
-                    <ol class="steps">
-                        <li class="card">
-                            <h3>Download</h3>
-                            <p>Get <code>vantacord-0.1.0-injector-setup.exe</code> from the download button.</p>
-                        </li>
-                        <li class="card">
-                            <h3>Run it</h3>
-                            <p>
+                <section class="panel" id="install" role="tabpanel" hidden>
+                    <h1 class="heading">Install</h1>
+                    <p class="text muted">Windows 10 or 11 with the Discord desktop app. About a minute.</p>
+                    <div class="grid">
+                        <div class="card">
+                            <div class="card-head">
+                                <span class="step">1</span>
+                                <h3 class="card-name">Download</h3>
+                            </div>
+                            <p class="card-desc">Get the setup from the Download button.</p>
+                        </div>
+                        <div class="card">
+                            <div class="card-head">
+                                <span class="step">2</span>
+                                <h3 class="card-name">Run it</h3>
+                            </div>
+                            <p class="card-desc">
                                 If Windows says "Unknown publisher", choose <b>More info</b>, then <b>Run anyway</b>.
                                 Releases are not code-signed yet.
                             </p>
-                        </li>
-                        <li class="card">
-                            <h3>Install</h3>
-                            <p>In the Vantacord Injector, pick your Discord and choose <b>Install</b>.</p>
-                        </li>
-                        <li class="card">
-                            <h3>Turn on plugins</h3>
-                            <p>Open Discord's settings and find <b>Vantacord</b> at the bottom of the list.</p>
-                        </li>
-                    </ol>
-                </div>
-            </section>
-
-            <section id="risks">
-                <div class="wrap">
-                    <div class="card warn">
-                        <h3>Read this before turning on these five</h3>
-                        <p>
-                            Every Discord mod is against Discord's Terms of Service. Most plugins only change what you
-                            see, but these act on your account in ways Discord does not allow, and can get it flagged or
-                            banned. They are off by default.
-                        </p>
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th scope="col">Plugin</th>
-                                    <th scope="col">What it does</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td>NitroSniper</td>
-                                    <td>Redeems Nitro gift links posted in chats you can see, automatically.</td>
-                                </tr>
-                                <tr>
-                                    <td>FakeNitro</td>
-                                    <td>Sends emojis and stickers you have not paid for, as links.</td>
-                                </tr>
-                                <tr>
-                                    <td>FakePerm</td>
-                                    <td>
-                                        Shows moderation controls your roles do not give you; simulated on your PC only.
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td>SilentGroupCall</td>
-                                    <td>Starts DM and group calls without ringing the other members.</td>
-                                </tr>
-                                <tr>
-                                    <td>DmPurger</td>
-                                    <td>Deletes your own messages in DMs in bulk, after you confirm.</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                        </div>
+                        <div class="card">
+                            <div class="card-head">
+                                <span class="step">3</span>
+                                <h3 class="card-name">Install</h3>
+                            </div>
+                            <p class="card-desc">
+                                In the Vantacord Injector, pick your Discord and choose <b>Install</b>.
+                            </p>
+                        </div>
+                        <div class="card">
+                            <div class="card-head">
+                                <span class="step">4</span>
+                                <h3 class="card-name">Turn on plugins</h3>
+                            </div>
+                            <p class="card-desc">Open Discord's settings and find <b>Vantacord</b> in the list.</p>
+                        </div>
                     </div>
-                </div>
-            </section>
+                    <div class="row" style="margin-top: 20px">
+                        <a
+                            class="button big"
+                            href="https://github.com/vantacord/vantacord/releases/latest/download/vantacord-0.1.0-injector-setup.exe"
+                            >Download for Windows</a
+                        >
+                    </div>
+                </section>
 
-            <section id="faq">
-                <div class="wrap">
-                    <h2>Questions</h2>
+                <section class="panel" id="faq" role="tabpanel" hidden>
+                    <h1 class="heading">FAQ</h1>
                     <details>
                         <summary>Is it free?</summary>
                         <p>
-                            Yes. Vantacord is free software under the GNU GPL v3 or later. The full source is public,
-                            and every download comes with its licence.
+                            Yes. Vantacord is free software under the GNU GPL v3 or later, and the full source is
+                            public.
                         </p>
                     </details>
                     <details>
                         <summary>Can I get banned for using it?</summary>
                         <p>
                             Discord's Terms of Service forbid client mods, so there is always some risk. Discord rarely
-                            acts on mods that only change what you see; the five plugins listed above are the risky
-                            ones.
+                            acts on mods that only change what you see. A few plugins act on your account; they are off
+                            by default and say so in their description.
                         </p>
                     </details>
                     <details>
                         <summary>How do I remove it?</summary>
                         <p>
                             Open the Vantacord Injector and choose <b>Uninstall</b>: Discord's original files come back.
-                            To remove the injector itself, use Windows Settings → Apps.
+                            To remove the injector, use Windows Settings → Apps.
                         </p>
                     </details>
                     <details>
@@ -638,15 +919,44 @@
                             quits. If it is still missing, open the injector and choose <b>Repair</b>.
                         </p>
                     </details>
-                </div>
-            </section>
-        </main>
+                    <p class="muted" style="margin-top: 24px">Not affiliated with or endorsed by Discord Inc.</p>
+                </section>
+            </main>
+        </div>
 
-        <footer>
-            <div class="wrap">
-                <span>Vantacord · free software under the GNU GPL v3 or later</span>
-                <span>Not affiliated with or endorsed by Discord Inc.</span>
-            </div>
-        </footer>
+        <script>
+            // Menu: one panel at a time, kept in the address (#plugins) so links and Back work.
+            const tabs = [...document.querySelectorAll(".nav-item")];
+            function show(name) {
+                if (!document.getElementById(name)) name = "home";
+                for (const tab of tabs) {
+                    const on = tab.dataset.tab === name;
+                    tab.setAttribute("aria-selected", on);
+                    document.getElementById(tab.dataset.tab).hidden = !on;
+                }
+            }
+            for (const tab of tabs) tab.addEventListener("click", () => (location.hash = tab.dataset.tab));
+            addEventListener("hashchange", () => show(location.hash.slice(1)));
+            show(location.hash.slice(1));
+
+            // Switches flip, like the real ones.
+            for (const sw of document.querySelectorAll(".switch"))
+                sw.addEventListener("click", () =>
+                    sw.setAttribute("aria-checked", sw.getAttribute("aria-checked") !== "true"),
+                );
+
+            // Plugin search.
+            const cards = [...document.querySelectorAll("#plugin-grid .card")];
+            document.querySelector(".input").addEventListener("input", e => {
+                const q = e.target.value.trim().toLowerCase();
+                let shown = 0;
+                for (const card of cards) {
+                    const hit = card.textContent.toLowerCase().includes(q);
+                    card.hidden = !hit;
+                    shown += hit;
+                }
+                document.getElementById("no-match").hidden = shown > 0;
+            });
+        </script>
     </body>
 </html>
