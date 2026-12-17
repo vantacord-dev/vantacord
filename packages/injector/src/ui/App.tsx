@@ -42,6 +42,11 @@ export interface PageProps {
     refresh: () => Promise<void>;
 }
 
+// Opened in the default browser by the main process (only https links are allowed out).
+const GITHUB_URL = "https://github.com/vantacord/vantacord";
+// shortcut: empty until the project has a Discord invite; the button stays disabled until then.
+const DISCORD_URL = "";
+
 const MAX_LOGS = 2000;
 const MAX_BUILD_OUTPUT = 200_000;
 
@@ -152,7 +157,23 @@ export function App() {
                         {label}
                     </a>
                 ))}
-                <div className="footer">Injector {snapshot?.version ?? ""}</div>
+                <div className="footer">
+                    <div className="links">
+                        <a className="link-button" href={GITHUB_URL} target="_blank" rel="noreferrer">
+                            GitHub
+                        </a>
+                        {DISCORD_URL ? (
+                            <a className="link-button" href={DISCORD_URL} target="_blank" rel="noreferrer">
+                                Discord
+                            </a>
+                        ) : (
+                            <button className="link-button" disabled title="Invite link coming soon">
+                                Discord
+                            </button>
+                        )}
+                    </div>
+                    Injector {snapshot?.version ?? ""}
+                </div>
             </nav>
             <main>
                 {error && snapshot && <Notice tone="bad">Refresh failed: {error}</Notice>}
