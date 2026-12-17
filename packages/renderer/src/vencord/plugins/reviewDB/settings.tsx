@@ -26,7 +26,7 @@ import { Button } from "@components/Button";
 import { openInviteModal } from "@utils/discord";
 import { OptionType } from "@utils/types";
 
-import { authorize, getToken } from "./auth";
+import { authorize } from "./auth";
 import { openBlockModal } from "./components/BlockedUserModal";
 import { cl } from "./utils";
 
@@ -91,14 +91,8 @@ export const settings = definePluginSettings({
                     Support ReviewDB development
                 </Button>
 
-                <Button variant="link" onClick={async () => {
-                    let url = "https://reviewdb.mantikafasi.dev";
-                    const token = await getToken();
-                    if (token)
-                        url += "/api/redirect?token=" + encodeURIComponent(token);
-
-                    VencordNative.native.openExternal(url);
-                }}>
+                {/* Vantacord: no token in the URL; browser history, proxies and the site's logs would keep it. Log in on the site. */}
+                <Button variant="link" onClick={() => VencordNative.native.openExternal("https://reviewdb.mantikafasi.dev")}>
                     ReviewDB website
                 </Button>
 

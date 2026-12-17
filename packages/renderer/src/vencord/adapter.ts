@@ -90,6 +90,7 @@ function flattenPatches(p: VencordPlugin): PatchDefinition[] {
                     replace: ((code: string) => applyGroup(code, replacements)) as never,
                     ...(predicates.length ? { predicate: () => predicates.every(f => f()) } : {}),
                     ...(patch.all ? { all: true } : {}),
+                    ...(patch.noWarn || replacements.some(r => r.noWarn) ? { noWarn: true } : {}),
                 },
             });
             continue;
@@ -103,6 +104,7 @@ function flattenPatches(p: VencordPlugin): PatchDefinition[] {
                     replace: r.replace as never,
                     ...(predicates.length ? { predicate: () => predicates.every(f => f()) } : {}),
                     ...(patch.all ? { all: true } : {}),
+                    ...(patch.noWarn || r.noWarn ? { noWarn: true } : {}),
                 },
             });
         }

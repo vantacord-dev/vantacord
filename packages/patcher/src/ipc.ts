@@ -102,18 +102,31 @@ export function validatePluginHelperCall(
     if (!Array.isArray(args) || args.length > IPC_LIMITS.pluginHelperArgs)
         throw new IpcValidationError("Invalid helper arguments");
     let json: string;
+    let binaryBytes = 0;
     try {
-        json = JSON.stringify(args);
+        // Binary values (a file to upload) are counted, not serialized.
+        json = JSON.stringify(args, (_key, value: unknown) => {
+            if (!isBinary(value)) return value;
+            binaryBytes += value.byteLength;
+            return null;
+        });
     } catch {
         throw new IpcValidationError("Helper arguments must be JSON");
     }
-    if (json.length > IPC_LIMITS.pluginHelperArgsBytes) throw new IpcValidationError("Helper arguments are too large");
+    if (json.length > IPC_LIMITS.pluginHelperArgsBytes || binaryBytes > IPC_LIMITS.pluginHelperBinaryBytes)
+        throw new IpcValidationError("Helper arguments are too large");
     if (JSON.stringify(JSON.parse(json)) !== json || !isPlainJson(args))
         throw new IpcValidationError("Helper arguments must be JSON");
     return fn as (...args: unknown[]) => unknown;
 }
 
+function isBinary(value: unknown): value is ArrayBuffer | ArrayBufferView {
+    return value instanceof ArrayBuffer || ArrayBuffer.isView(value);
+}
+
+/** Plain JSON values, plus binary leaves (ArrayBuffer, typed arrays) that IPC copies as they are. */
 function isPlainJson(value: unknown): boolean {
+    if (isBinary(value)) return true;
     if (value === null || ["string", "boolean"].includes(typeof value)) return true;
     if (typeof value === "number") return Number.isFinite(value);
     if (Array.isArray(value)) return value.every(isPlainJson);

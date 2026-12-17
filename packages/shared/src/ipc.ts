@@ -44,7 +44,10 @@ export const IPC_LIMITS = {
     logDataItems: 8,
     urlLength: 2048,
     pluginHelperArgs: 8,
-    pluginHelperArgsBytes: 256 * 1024,
+    /** JSON part of a helper call; savedMessages' vault and base64 media pass through here. */
+    pluginHelperArgsBytes: 64 * 1024 * 1024,
+    /** Binary (ArrayBuffer, typed array) part of a helper call: BigFileUpload's file. */
+    pluginHelperBinaryBytes: 1024 * 1024 * 1024,
 } as const;
 
 /** Protocols openExternal accepts. Anything else (file:, javascript:, custom schemes) is refused. */

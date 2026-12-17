@@ -79,6 +79,34 @@ export function decideBoot(state: BootState): { safeMode: boolean; next: BootSta
     return { safeMode: false, next: { pending: state.pending + 1 } };
 }
 
+/** Renderer exits that are not a crash: a normal close, a kill from outside, the OS reclaiming memory. */
+const NOT_A_CRASH = new Set(["clean-exit", "killed", "memory-eviction"]);
+
+/** The part of a WebContents the start-health watch needs. */
+export interface WatchedPage {
+    isDestroyed(): boolean;
+    once(event: "render-process-gone", listener: (event: unknown, details: { reason: string }) => void): unknown;
+    once(event: "destroyed", listener: () => void): unknown;
+}
+
+/**
+ * Called when Discord's page loads with Vantacord. A loaded page takes back this start's pending
+ * count, so a program that force-closes a freshly started Discord (a security tool relaunching it)
+ * never trips the guard; a renderer crash before healthyMs counts again, and staying up resets it.
+ */
+export function watchStartHealth(page: WatchedPage, file: string, next: BootState, healthyMs: number): void {
+    writeBootState(file, { pending: Math.max(0, next.pending - 1) });
+    const timer = setTimeout(() => {
+        if (!page.isDestroyed()) writeBootState(file, { pending: 0 });
+    }, healthyMs);
+    page.once("render-process-gone", (_event, details) => {
+        if (NOT_A_CRASH.has(details.reason)) return;
+        clearTimeout(timer);
+        writeBootState(file, next);
+    });
+    page.once("destroyed", () => clearTimeout(timer));
+}
+
 export function readBootState(file: string): BootState {
     try {
         const raw = JSON.parse(readFileSync(file, "utf8")) as { pending?: unknown };

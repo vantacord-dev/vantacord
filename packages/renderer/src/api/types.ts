@@ -93,6 +93,8 @@ export interface PatchReplacement<TThis = unknown, TArgs extends unknown[] = unk
     predicate?: () => boolean;
     /** Apply in every module that contains `find`, not only the first. */
     all?: boolean;
+    /** Expected to miss sometimes: no warning when it changes nothing or its module is not found. */
+    noWarn?: boolean;
 }
 
 export interface PatchDefinition<TThis = unknown, TArgs extends unknown[] = unknown[]> {

@@ -258,6 +258,14 @@ describe("validatePluginHelperCall", () => {
             "function",
         );
     });
+    it("accepts binary arguments such as a file to upload, and counts their size", () => {
+        const file = new ArrayBuffer(1024);
+        expect(typeof validatePluginHelperCall(helpers, on, "P", "f", ["u", file, new Uint8Array(4)])).toBe("function");
+        const tooBig = Object.create(ArrayBuffer.prototype, {
+            byteLength: { value: IPC_LIMITS.pluginHelperBinaryBytes + 1 },
+        }) as ArrayBuffer;
+        expect(() => validatePluginHelperCall(helpers, on, "P", "f", [tooBig])).toThrow(/too large/);
+    });
     it("refuses disabled plugins, inherited names and non-JSON or oversized arguments", () => {
         expect(() => validatePluginHelperCall(helpers, {}, "P", "f", [])).toThrow(/not enabled/);
         expect(() => validatePluginHelperCall(helpers, { plugins: { P: { enabled: "yes" } } }, "P", "f", [])).toThrow(

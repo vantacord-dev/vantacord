@@ -19,7 +19,6 @@ import { InstallState, loadSettings, saveSettings } from "./state";
 import type { BackupInfo, InjectorSettings, InstallationInfo, OperationName, OperationResult } from "./types";
 import { uninstall } from "./uninstall";
 
-/** Walks up from `start` to the Vantacord source checkout, if the injector runs from one. */
 /**
  * Where the runtime to deploy comes from. A packaged injector carries one in `runtime/` next to its
  * code and ignores any checkout around it; run from a checkout, it deploys the checkout's build.

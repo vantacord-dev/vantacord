@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { EventEmitter } from "node:events";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     checkCompatibility,
     CRASH_LOOP_THRESHOLD,
     decideBoot,
     readBootState,
+    watchStartHealth,
     resolveBootContext,
     startDiscord,
     writeBootState,
@@ -95,6 +97,37 @@ describe("crash-loop guard", () => {
         const tripped = decideBoot(state);
         expect(tripped.safeMode).toBe(true);
         expect(decideBoot(tripped.next).safeMode).toBe(false);
+    });
+
+    it("does not count a start that loaded and was then closed from outside", () => {
+        vi.useFakeTimers();
+        try {
+            const file = join(dir, "state", "boot.json");
+            const page = () => {
+                const events = new EventEmitter();
+                return Object.assign(events, { isDestroyed: () => false });
+            };
+
+            // Loaded, then force-killed before it counted as healthy: back to the count before this start.
+            watchStartHealth(page(), file, { pending: 2 }, 20_000);
+            expect(readBootState(file)).toEqual({ pending: 1 });
+
+            // A renderer crash before healthy counts; an outside kill does not.
+            const crashed = page();
+            watchStartHealth(crashed, file, { pending: 2 }, 20_000);
+            crashed.emit("render-process-gone", {}, { reason: "crashed" });
+            expect(readBootState(file)).toEqual({ pending: 2 });
+            const killed = page();
+            watchStartHealth(killed, file, { pending: 2 }, 20_000);
+            killed.emit("render-process-gone", {}, { reason: "killed" });
+            expect(readBootState(file)).toEqual({ pending: 1 });
+
+            // Staying up resets it.
+            vi.advanceTimersByTime(20_000);
+            expect(readBootState(file)).toEqual({ pending: 0 });
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("persists state and treats damaged files as clean", () => {

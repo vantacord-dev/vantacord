@@ -21,6 +21,7 @@ import {
     readBootState,
     resolveBootContext,
     startDiscord,
+    watchStartHealth,
     writeBootState,
 } from "./bootstrap";
 import { onceGlobalDefined, preloadEverySession, watchDiscordPages } from "./browserWindow";
@@ -78,10 +79,7 @@ function setUp(): void {
 
     const onRendererReady = (sender: WebContents) => {
         log.info(`Discord page loaded with Vantacord (${sender.getURL()})`);
-        const timer = setTimeout(() => {
-            if (!sender.isDestroyed()) writeBootState(paths.bootStateFile, { pending: 0 });
-        }, HEALTHY_AFTER_MS);
-        sender.once("destroyed", () => clearTimeout(timer));
+        watchStartHealth(sender, paths.bootStateFile, boot.next, HEALTHY_AFTER_MS);
     };
 
     registerIpc({

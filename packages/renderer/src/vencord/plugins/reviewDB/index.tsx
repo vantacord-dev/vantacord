@@ -146,14 +146,9 @@ export default definePlugin({
                     const props = notification.type === NotificationType.Ban ? {
                         cancelText: "Appeal",
                         confirmText: "Ok",
+                        // Vantacord: no token in the URL (see settings.tsx); the site asks the user to log in.
                         onCancel: async () =>
-                            VencordNative.native.openExternal(
-                                "https://reviewdb.mantikafasi.dev/api/redirect?"
-                                + new URLSearchParams({
-                                    token: Auth.token!,
-                                    page: "dashboard/appeal"
-                                })
-                            )
+                            VencordNative.native.openExternal("https://reviewdb.mantikafasi.dev/dashboard/appeal")
                     } : {};
 
                     openModal(modalProps => (

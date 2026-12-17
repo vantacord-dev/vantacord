@@ -34,6 +34,8 @@ export interface PatchStatus {
     applied: string[];
     /** Last error, when compiling the patched module failed. */
     error?: string;
+    /** The plugin expects this patch to miss sometimes; reports skip it. */
+    noWarn?: true;
 }
 
 interface RegisteredPatch {
@@ -44,6 +46,7 @@ interface RegisteredPatch {
     replace: PatchReplacement["replace"];
     fallback?: PatchReplacement["fallback"];
     all: boolean;
+    noWarn: boolean;
     status: PatchStatus;
     done: boolean;
 }
@@ -98,6 +101,7 @@ function prepare(plugin: string, patches: readonly PatchDefinition[]): Registere
                 ? expandIntl(patch.find, false)
                 : withoutStatefulFlags(canonicalizeMatch(patch.find) as RegExp);
         const status: PatchStatus = { plugin, find: String(find), match: String(replacement.match), applied: [] };
+        if (replacement.noWarn) status.noWarn = true;
         out.push({
             plugin,
             find,
@@ -105,6 +109,7 @@ function prepare(plugin: string, patches: readonly PatchDefinition[]): Registere
             replace: replacement.replace,
             fallback: replacement.fallback,
             all: replacement.all === true,
+            noWarn: replacement.noWarn === true,
             status,
             done: false,
         });
@@ -221,6 +226,7 @@ export function patchFactory(id: string, original: Factory): Factory {
             continue;
         }
         if (next === code) {
+            if (patch.noWarn) continue;
             log.warn(`Patch by ${patch.plugin} had no effect in module ${id}: ${String(patch.match)}`);
             continue;
         }

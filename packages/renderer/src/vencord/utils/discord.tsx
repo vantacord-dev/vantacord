@@ -47,11 +47,22 @@ export function getIntlMessage(key: string, values?: Record<PropertyKey, any>): 
  */
 export function getIntlMessageFromHash(hashedKey: string, values?: Record<PropertyKey, any>, originalKey?: string): any {
     try {
-        return values == null ? i18n.intl.string(i18n.t[hashedKey]) : i18n.intl.format(i18n.t[hashedKey], values);
+        // Vantacord: intlText, see below.
+        return values == null ? intlText(i18n.intl.string(i18n.t[hashedKey])) : i18n.intl.format(i18n.t[hashedKey], values);
     } catch (e) {
         IntlManagerLogger.error(`Failed to get intl message for key: ${originalKey ?? hashedKey}`, e);
         return originalKey ?? "";
     }
+}
+
+/**
+ * Vantacord: current Discord builds can return the message object ({ locale, ast }) from intl.string
+ * instead of its text, which React refuses to render (error #31). Turns such an object into text.
+ */
+export function intlText(value: any): any {
+    if (value == null || typeof value !== "object" || !Array.isArray(value.ast)) return value;
+    if (typeof value.reserialize === "function") return value.reserialize();
+    return value.ast.filter((node: unknown) => typeof node === "string").join("");
 }
 
 /**

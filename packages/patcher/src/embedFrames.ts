@@ -155,7 +155,9 @@ export function watchEmbedFrames(
     void app.whenReady().then(() => {
         allowPageSources(defaultSession(), () => pageSources(settings.get()));
         const { frame, connect, img } = pageSources(settings.get());
-        log.info(`Discord's page policy also allows: ${[...frame, ...connect, ...img].join(" ") || "nothing extra"}`);
+        log.info(
+            `Discord's page policy also allows: ${[...new Set([...frame, ...connect, ...img])].join(" ") || "nothing extra"}`,
+        );
     });
 
     const spotifyFrames = new Set<WebFrameMain>();

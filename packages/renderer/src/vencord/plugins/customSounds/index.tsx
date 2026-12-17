@@ -17,14 +17,15 @@ import { Heading } from "@components/Heading";
 import { Devs } from "@utils/constants";
 import { classNameFactory } from "@utils/css";
 import definePlugin, { OptionType, StartAt } from "@utils/types";
-import { findLazy, mapMangledModuleLazy } from "@webpack";
+import { find, mapMangledModuleLazy } from "@webpack";
 import { React, showToast, SoundpackStore, TextInput } from "@webpack/common";
 
 import { getAllAudio, getAudioDataURI } from "./audioStore";
 import { SoundOverrideComponent } from "./SoundOverrideComponent";
 import { makeEmptyOverride, SoundOverride, soundTypes } from "./types";
 
-const Soundpacks: Record<string, string> = findLazy(m => m.WINTER_HOLIDAY === "winter_holiday");
+// Vantacord: looked up on each use without throwing; Discord may not have loaded (or may have renamed) the list yet.
+const getSoundpacks = (): Record<string, string> => find(m => m.WINTER_HOLIDAY === "winter_holiday", { isIndirect: true }) ?? {};
 const { getSoundpackMap } = mapMangledModuleLazy('message1:"bit_message1"', {
     getSoundpackMap: m => typeof m === "function"
 });
@@ -221,7 +222,7 @@ const settings = definePluginSettings({
         get options() {
             return [
                 { label: "Discord Default", value: "", default: true },
-                ...Object.entries(Soundpacks).map(([key, value]) => ({
+                ...Object.entries(getSoundpacks()).map(([key, value]) => ({
                     label: key.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
                     value
                 }))

@@ -132,7 +132,7 @@ function start(): void {
             }, PATCH_REPORT_DELAY_MS / 3);
         }
         setTimeout(() => {
-            for (const patch of unappliedPatches(patchStatuses()))
+            for (const patch of unappliedPatches(patchStatuses()).filter(p => !p.noWarn))
                 logger.warn(
                     `Patch by ${patch.plugin} has not found its module yet (find: ${patch.find}): Discord loads that code later, or changed it`,
                 );
