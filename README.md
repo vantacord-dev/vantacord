@@ -9,7 +9,7 @@ patches the client you already have; it is not a separate Discord client.
 > It runs daily in Discord Stable; many plugins have not been checked in use. See [PROGRESS.md](PROGRESS.md) for what
 > is implemented and verified, and [SECURITY.md](SECURITY.md) for the security review.
 
-**Just want to use it?** See [docs/USING.md](docs/USING.md): install, plugins, updates, troubleshooting, uninstall.
+**Just want to use it?** See [docs/USING.md](docs/USING.md): install, plugins, updates, troubleshooting, uninstall. Before a release, [docs/TESTING.md](docs/TESTING.md) lists what to check by hand; [CHANGELOG.md](CHANGELOG.md) says what changed.
 
 ## Why Vantacord exists
 
@@ -51,19 +51,20 @@ pnpm validate
 
 ## Commands
 
-| Command           | What it does                                                                     |
-| ----------------- | -------------------------------------------------------------------------------- |
-| `pnpm build`      | Cleans, type-checks, bundles every target and writes `dist/build-manifest.json`. |
-| `pnpm build:prod` | Same as `build`, minified.                                                       |
-| `pnpm dev`        | Builds once, then rebuilds bundles and declarations on save.                     |
-| `pnpm dev:deploy` | Like `dev`, and copies the runtime into the data folder after each rebuild.      |
-| `pnpm injector`   | Opens the injector window (run `pnpm build` first).                              |
-| `pnpm test`       | Runs the Vitest suite.                                                           |
-| `pnpm typecheck`  | Type-checks packages, scripts and tests without bundling.                        |
-| `pnpm lint`       | Runs ESLint.                                                                     |
-| `pnpm format`     | Formats the repository with Prettier.                                            |
-| `pnpm validate`   | Runs every check: metadata, license headers, types, build, exports, lint, tests. |
-| `pnpm release`    | Validates, builds for production and packs a release (see "Releases").           |
+| Command              | What it does                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `pnpm build`         | Cleans, type-checks, bundles every target and writes `dist/build-manifest.json`.         |
+| `pnpm build:prod`    | Same as `build`, minified.                                                               |
+| `pnpm dev`           | Builds once, then rebuilds bundles and declarations on save.                             |
+| `pnpm dev:deploy`    | Like `dev`, and copies the runtime into the data folder after each rebuild.              |
+| `pnpm injector`      | Opens the injector window (run `pnpm build` first).                                      |
+| `pnpm test`          | Runs the Vitest suite.                                                                   |
+| `pnpm typecheck`     | Type-checks packages, scripts and tests without bundling.                                |
+| `pnpm lint`          | Runs ESLint.                                                                             |
+| `pnpm format`        | Formats the repository with Prettier.                                                    |
+| `pnpm validate`      | Runs every check: metadata, license headers, types, build, exports, lint, tests.         |
+| `pnpm release`       | Validates, builds for production and packs a release (see "Releases").                   |
+| `pnpm check-patches` | Checks every plugin patch against Discord's current web app (downloads its public code). |
 
 ## Repository layout
 

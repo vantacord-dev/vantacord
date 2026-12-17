@@ -341,9 +341,9 @@ const settings = definePluginSettings({
     },
     noStickers: {
         type: OptionType.BOOLEAN,
-        description: "Prevent Lottie animated stickers from autoplaying",
+        description: "Hide animated stickers (Discord's own Accessibility → Sticker animation can stop them instead)",
         default: false,
-        restartNeeded: false
+        onChange() { if (started) injectCss(); }
     },
     noActivities: {
         type: OptionType.BOOLEAN,
@@ -455,15 +455,7 @@ export default definePlugin({
                 }
             ]
         },
-        // Disable animated Lottie stickers
-        {
-            find: /StickerType\.STANDARD/,
-            predicate: () => settings.store.noStickers,
-            replacement: {
-                match: /shouldAnimate:!0/g,
-                replace: "shouldAnimate:!1"
-            }
-        },
+        // Vantacord: removed the sticker patch; minified code never says StickerType.STANDARD. The CSS stays.
     ],
 
     start() {

@@ -21,6 +21,7 @@
         "test": "vitest run",
         "validate": "tsx scripts/validate.ts",
         "release": "tsx scripts/release.ts",
+        "check-patches": "tsx scripts/check-patches.ts",
         "dev:deploy": "tsx scripts/dev.ts --deploy"
     },
     "devDependencies": {

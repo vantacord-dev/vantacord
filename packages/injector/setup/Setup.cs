@@ -102,8 +102,12 @@ static class Setup
         type.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { target });
         type.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { workingDir });
         type.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Install, update and remove Vantacord" });
+        type.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { IconPath(workingDir) + ",0" });
         type.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
     }
+
+    // Electron's exe keeps Electron's icon; the injector ships its own .ico next to its code.
+    static string IconPath(string dir) { return Path.Combine(dir, "resources", "app", "icon.ico"); }
 
     static void Register(string dir)
     {
@@ -115,7 +119,7 @@ static class Setup
             key.SetValue("DisplayVersion", SetupInfo.Version);
             key.SetValue("Publisher", "Vantacord");
             key.SetValue("InstallLocation", dir);
-            key.SetValue("DisplayIcon", Path.Combine(dir, ExeName));
+            key.SetValue("DisplayIcon", IconPath(dir));
             key.SetValue("UninstallString", "\"" + Path.Combine(dir, "uninstall.cmd") + "\"");
             key.SetValue("NoModify", 1, RegistryValueKind.DWord);
             key.SetValue("NoRepair", 1, RegistryValueKind.DWord);

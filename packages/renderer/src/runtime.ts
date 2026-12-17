@@ -132,9 +132,12 @@ function start(): void {
             }, PATCH_REPORT_DELAY_MS / 3);
         }
         setTimeout(() => {
-            for (const patch of unappliedPatches(patchStatuses()).filter(p => !p.noWarn))
-                logger.warn(
-                    `Patch by ${patch.plugin} has not found its module yet (find: ${patch.find}): Discord loads that code later, or changed it`,
+            // Most of these are features Discord loads on first use, so one line, not a warning per patch.
+            const waiting = unappliedPatches(patchStatuses()).filter(p => !p.noWarn);
+            if (waiting.length)
+                logger.info(
+                    `${waiting.length} patches are waiting for code Discord loads on first use (${[...new Set(waiting.map(p => p.plugin))].join(", ")}). ` +
+                        'To check that none is broken, set "patchReportOnStart" under "core" and restart Discord.',
                 );
         }, PATCH_REPORT_DELAY_MS);
     });

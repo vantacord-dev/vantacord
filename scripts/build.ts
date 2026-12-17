@@ -96,7 +96,10 @@ export const TARGETS: BuildTarget[] = [
         outfile: "dist/ui/renderer.js",
         platform: "browser",
         format: "iife",
-        assets: [{ from: "src/ui/index.html", to: "dist/ui/index.html" }],
+        assets: [
+            { from: "src/ui/index.html", to: "dist/ui/index.html" },
+            { from: "assets/icon.ico", to: "dist/icon.ico" },
+        ],
     },
     // The runtime: what the injector deploys to <data>/dist and Discord's loader requires.
     {

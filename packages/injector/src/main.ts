@@ -254,6 +254,7 @@ async function main(): Promise<void> {
         minWidth: 900,
         minHeight: 600,
         title: "Vantacord Injector",
+        icon: join(__dirname, "icon.ico"),
         backgroundColor: "#0f1115",
         show: false,
         autoHideMenuBar: true,

@@ -34,9 +34,33 @@ Each level means the check was actually performed, not that it should pass.
 
 ## Resume point
 
-All ten phases are built. Vantacord was first run inside Discord on 2026-12-12 (see "Verification in Discord"
-below); most individual plugin features are still unverified there. Next: exercise plugin features one by one in PTB
-and record them in the plugin tables.
+Release candidate 0.1.0 (2026-12-17). Vantacord runs daily in Discord Stable 1.0.9274 (128 plugins started), and
+every plugin patch applies there: the in-Discord patch report and `pnpm check-patches` (web build 696846) both find
+nothing missing or broken. Before release: the owner's signing key, the GitHub repository and the choice of which
+risky plugins ship (see CHANGELOG.md). Plugin features are checked one by one with docs/TESTING.md.
+
+## Release preparation (2026-12-14 to 2026-12-17)
+
+- **Windows setup.** `pnpm release` also writes `vantacord-<version>-injector-setup.exe`, compiled with the C#
+  compiler that ships with Windows. Tested 2026-12-17: it installs the injector per user, adds a Start menu shortcut
+  and an Apps & features entry, and opens the injector.
+- **Discord updates.** The loader copies itself into a newer `app-<version>` folder when Discord quits (unit tested
+  with a simulated update; not yet seen on a real Discord update).
+- **Packaged apps.** Started from inside a Microsoft Store (MSIX) app, Windows redirects the injector's new files
+  under `%APPDATA%` into that app's private storage, where Discord cannot see them ("Runtime not found … ENOENT" in
+  loader.log). This was the cause of Vantacord not starting on 2026-12-16. The injector now refuses to deploy there.
+- **Patch report in Stable (2026-12-17).** Of 444 patches, 30 found nothing, did nothing or broke their module. Fixed:
+  LastSeen, ShowID, FakeMuteAndDeafen, TypingFriends, Lightcord (broke the guild list module), AntiStereo,
+  AudioLimiter, FastGifPicker, FastDiscord, LarpCord, CustomProfile, ValidSearch. Patches that could never match
+  Discord's minified code were removed. The rerun: 427 of 427 apply. `pnpm check-patches` then found FastDiscord's
+  sticker patch (setting off, so not in the in-Discord report), also removed.
+- **Start-up hang of 738bd47/cd0c9d1** (see the audit notes below): not seen in Stable since the MSIX fix; Vantacord
+  starts fully on every restart.
+- **Tests and CI.** Tests for DiscordHardened's policies and log redaction and for SilentGroupCall; GitHub Actions
+  runs `pnpm validate` on Windows and Linux, and `pnpm check-patches` weekly. Not run yet: the repository is not on
+  GitHub.
+- **Still unverified:** most plugin features in use; uninstall through Apps & features and the injector's
+  uninstall/reinstall (being tested); the FakePerm "reading 'FakePerm'" crash seen once on 2026-12-14.
 
 ## Verification in Discord (PTB 1.0.1239, Electron 44, 2026-12-12)
 

@@ -313,6 +313,8 @@ export interface DryRunResult {
 export function dryRunPatches(
     sources: ReadonlyMap<string, string>,
     plugins?: Iterable<{ name: string; patches?: readonly PatchDefinition[] }>,
+    /** Throws if patched module code is not valid; outside Discord, a parser instead of eval. */
+    check: (code: string, id: string) => unknown = compile,
 ): DryRunResult[] {
     const patches = plugins ? [...plugins].flatMap(p => prepare(p.name, p.patches ?? [])) : registered;
     return patches.map(patch => {
@@ -331,7 +333,7 @@ export function dryRunPatches(
             }
             if (next === source) continue;
             try {
-                compile(next, id);
+                check(next, id);
                 changed.push(id);
             } catch (e) {
                 error ??= `${id}: ${String(e)} near ${snippet(source, patch.match)}`;

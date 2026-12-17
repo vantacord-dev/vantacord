@@ -102,11 +102,11 @@ function git(args: string[]): string {
     return result.stdout.trim();
 }
 
-function zipFolder(target: string, dir: string, prefix = ""): void {
-    writeZip(
-        target,
-        listFiles(dir).map(file => ({ name: prefix + relative(dir, file).split(sep).join("/"), file })),
-    );
+function zipFolder(target: string, dir: string, prefix = "", extra: { name: string; file: string }[] = []): void {
+    writeZip(target, [
+        ...listFiles(dir).map(file => ({ name: prefix + relative(dir, file).split(sep).join("/"), file })),
+        ...extra,
+    ]);
 }
 
 /** Where the installed Electron keeps its prebuilt app for this platform. */
@@ -130,7 +130,8 @@ function packInjector(stage: string, version: string): string {
     const app = join(resources, "app");
     const injectorDist = join(ROOT, "packages", "injector", "dist");
     mkdirSync(app, { recursive: true });
-    for (const file of ["main.cjs", "preload.cjs", "cli.cjs"]) cpSync(join(injectorDist, file), join(app, file));
+    for (const file of ["main.cjs", "preload.cjs", "cli.cjs", "icon.ico"])
+        cpSync(join(injectorDist, file), join(app, file));
     cpSync(join(injectorDist, "ui"), join(app, "ui"), { recursive: true });
     cpSync(join(ROOT, "dist", "runtime"), join(app, "runtime"), { recursive: true });
     cpSync(join(ROOT, "LICENSE"), join(app, "LICENSE"));
@@ -177,6 +178,7 @@ export function buildSetupExe(target: string, injectorZip: string, version: stri
                 "/nologo",
                 "/target:winexe",
                 "/optimize+",
+                `/win32icon:${join(ROOT, "packages", "injector", "assets", "icon.ico")}`,
                 `/out:${target}`,
                 "/r:System.IO.Compression.dll",
                 "/r:System.IO.Compression.FileSystem.dll",
@@ -240,7 +242,9 @@ export async function release(options: ReleaseOptions): Promise<string> {
         {
             name: `vantacord-${version}-runtime.zip`,
             kind: "runtime",
-            make: f => zipFolder(f, join(ROOT, "dist", "runtime")),
+            // GPL: the licence travels with every copy (the injector ignores extra files here).
+            make: f =>
+                zipFolder(f, join(ROOT, "dist", "runtime"), "", [{ name: "LICENSE", file: join(ROOT, "LICENSE") }]),
         },
         {
             name: `vantacord-${version}-chrome.zip`,
