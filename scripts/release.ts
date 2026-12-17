@@ -147,6 +147,52 @@ function packInjector(stage: string, version: string): string {
     return dir;
 }
 
+/** The .NET Framework compiler that ships with Windows; builds the setup without extra downloads. */
+const CSC = join(process.env["WINDIR"] ?? "C:\\Windows", "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
+
+/**
+ * Windows only: a single-file "Vantacord Injector Setup.exe" that carries the injector zip
+ * (packages/injector/setup/Setup.cs installs it for the current user).
+ */
+export function buildSetupExe(target: string, injectorZip: string, version: string): void {
+    if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`Bad version for the setup: ${version}`);
+    if (!existsSync(CSC)) throw new Error(`The .NET Framework compiler was not found at ${CSC}`);
+    const info = join(dirname(target), `setup-info-${process.pid}.cs`);
+    writeFileSync(
+        info,
+        [
+            "using System.Reflection;",
+            '[assembly: AssemblyTitle("Vantacord Injector Setup")]',
+            '[assembly: AssemblyProduct("Vantacord")]',
+            `[assembly: AssemblyVersion("${version}.0")]`,
+            `[assembly: AssemblyFileVersion("${version}.0")]`,
+            `static class SetupInfo { public const string Version = "${version}"; }`,
+            "",
+        ].join("\n"),
+    );
+    try {
+        const result = spawnSync(
+            CSC,
+            [
+                "/nologo",
+                "/target:winexe",
+                "/optimize+",
+                `/out:${target}`,
+                "/r:System.IO.Compression.dll",
+                "/r:System.IO.Compression.FileSystem.dll",
+                "/r:System.Windows.Forms.dll",
+                `/resource:${injectorZip},injector.zip`,
+                join(ROOT, "packages", "injector", "setup", "Setup.cs"),
+                info,
+            ],
+            { encoding: "utf8", shell: false },
+        );
+        if (result.status !== 0) throw new Error(`Compiling the setup failed:\n${result.stdout}${result.stderr}`);
+    } finally {
+        rmSync(info, { force: true });
+    }
+}
+
 interface ReleaseOptions {
     keyFile: string | null;
     unsigned: boolean;
@@ -212,6 +258,18 @@ export async function release(options: ReleaseOptions): Promise<string> {
             platform,
             make: f => zipFolder(f, packInjector(stage, version), "Vantacord Injector/"),
         },
+        ...(process.platform === "win32"
+            ? [
+                  {
+                      name: `vantacord-${version}-injector-setup.exe`,
+                      kind: "injector-setup" as const,
+                      platform,
+                      // Runs after the injector zip above, which it embeds.
+                      make: (f: string) =>
+                          buildSetupExe(f, join(out, `vantacord-${version}-injector-${platform}.zip`), version),
+                  },
+              ]
+            : []),
     ];
     const files: ReleaseFile[] = [];
     for (const archive of archives) {

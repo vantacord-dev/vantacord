@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { copyFileSync, existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -101,12 +101,65 @@ describe("generated loader", () => {
     });
 });
 
+describe("loader re-patch after a Discord update", () => {
+    // Needs a Discord.exe inside app-<version>: a copy of this Node binary stands in for it.
+    it.runIf(process.platform === "win32")(
+        "installs itself into the newer app-<version> on quit when the runtime is missing",
+        async () => {
+            const current = join(dir, "app-1.0.1");
+            const resources = join(current, "resources");
+            const loaderDir = join(resources, "app");
+            const loaderLog = join(dir, "data", "logs", "loader.log");
+            await mkdir(loaderDir, { recursive: true });
+            for (const [name, content] of Object.entries(
+                loaderFiles({ version: "0.1.0", patcherFile: join(dir, "missing", "patcher.js"), loaderLog }),
+            ))
+                await writeFile(join(loaderDir, name), content);
+            await mkdir(join(resources, "_app.asar"), { recursive: true });
+            await writeFile(join(resources, "_app.asar", "package.json"), JSON.stringify({ main: "bundle.js" }));
+            await writeFile(join(resources, "_app.asar", "bundle.js"), "");
+            await mkdir(join(resources, "node_modules", "electron"), { recursive: true });
+            await writeFile(
+                join(resources, "node_modules", "electron", "index.js"),
+                `module.exports = { app: { setAppPath() {}, on(event, listener) { if (event === "before-quit") process.once("beforeExit", listener); } } };`,
+            );
+            const newer = join(dir, "app-1.0.2", "resources");
+            await mkdir(join(newer, "app.asar"), { recursive: true });
+            await writeFile(
+                join(newer, "app.asar", "package.json"),
+                JSON.stringify({ name: "discord", main: "index.js" }),
+            );
+            const exe = join(current, "Discord.exe");
+            copyFileSync(process.execPath, exe);
+
+            execFileSync(exe, [join(loaderDir, "index.js")], {
+                env: { ...process.env, VANTACORD_DISABLE: "" },
+                stdio: "pipe",
+            });
+
+            const patched = JSON.parse(await readFile(join(newer, "app.asar", "package.json"), "utf8")) as Record<
+                string,
+                unknown
+            >;
+            expect(patched["vantacord"]).toBeTruthy();
+            const original = JSON.parse(await readFile(join(newer, "_app.asar", "package.json"), "utf8")) as Record<
+                string,
+                unknown
+            >;
+            expect(original["name"]).toBe("discord");
+            expect(await readFile(loaderLog, "utf8")).toMatch(
+                /app-1\.0\.1 -> app-1\.0\.2; the loader re-applied Vantacord/,
+            );
+        },
+    );
+});
+
 describe("loader metadata", () => {
     it("parses its own marker and rejects incomplete ones", () => {
         const pkg = JSON.parse(
             loaderFiles({ version: "1.2.3", patcherFile: "/p", loaderLog: "/l" })["package.json"] ?? "{}",
         ) as Record<string, unknown>;
-        expect(parseLoaderInfo(pkg)).toEqual({ format: 3, version: "1.2.3", patcherFile: "/p", loaderLog: "/l" });
+        expect(parseLoaderInfo(pkg)).toEqual({ format: 4, version: "1.2.3", patcherFile: "/p", loaderLog: "/l" });
         expect(parseLoaderInfo({ vantacord: { version: "1" } })).toBeNull();
         expect(parseLoaderInfo(null)).toBeNull();
         expect(pkg["name"]).toBe("discord");

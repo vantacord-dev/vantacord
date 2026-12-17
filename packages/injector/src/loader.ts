@@ -4,7 +4,7 @@
 export const LOADER_MARKER = "vantacord";
 
 /** Bumped when the generated loader's behavior changes, so the injector can rewrite old loaders. */
-export const LOADER_FORMAT = 3;
+export const LOADER_FORMAT = 4;
 
 export interface LoaderInfo {
     format: number;
@@ -88,7 +88,59 @@ if (process.env.VANTACORD_DISABLE) {
     }
 }
 
+// When the runtime did not start, its own re-patch-after-update hook is not there either; this
+// copy keeps Vantacord installed across a Discord update anyway (Windows' app-<version> folders).
+function repatchOnQuit() {
+    if (process.platform !== "win32") return;
+    let ofs = fs;
+    try {
+        ofs = require("original-fs"); // treats .asar archives as files
+    } catch {}
+    require("electron").app.on("before-quit", () => {
+        try {
+            const APP_DIR = /^app-\\d+(\\.\\d+)*$/;
+            const currentDir = path.dirname(process.execPath);
+            const current = path.basename(currentDir);
+            if (!APP_DIR.test(current)) return;
+            const installDir = path.dirname(currentDir);
+            const parts = name => name.slice(4).split(".").map(Number);
+            const newer = (a, b) => {
+                const x = parts(a), y = parts(b);
+                for (let i = 0; i < Math.max(x.length, y.length); i++) {
+                    const d = (x[i] || 0) - (y[i] || 0);
+                    if (d) return d > 0;
+                }
+                return false;
+            };
+            const newest = ofs.readdirSync(installDir).filter(n => APP_DIR.test(n)).reduce((a, b) => (newer(b, a) ? b : a), current);
+            if (newest === current) return;
+            const resources = path.join(installDir, newest, "resources");
+            const app = path.join(resources, "app.asar");
+            const original = path.join(resources, "_app.asar");
+            if (ofs.existsSync(original) || ofs.existsSync(path.join(resources, "app")) || !ofs.existsSync(app))
+                return log("Discord " + newest + " was not re-patched: it has no original app.asar to replace.");
+            const pkg = JSON.parse(fs.readFileSync(path.join(app, "package.json"), "utf8"));
+            if (pkg.name !== "discord" || typeof pkg.main !== "string" || pkg.${LOADER_MARKER})
+                return log("Discord " + newest + " was not re-patched: its app.asar is not Discord's own.");
+            ofs.renameSync(app, original);
+            try {
+                ofs.cpSync(__dirname, app, { recursive: true });
+            } catch (error) {
+                ofs.rmSync(app, { recursive: true, force: true });
+                ofs.renameSync(original, app);
+                throw error;
+            }
+            log("Discord updated " + current + " -> " + newest + "; the loader re-applied Vantacord.");
+        } catch (error) {
+            log("Re-patching after a Discord update failed; run Repair in the injector. " + (error && error.stack ? error.stack : String(error)));
+        }
+    });
+}
+
 if (!started) {
+    try {
+        repatchOnQuit();
+    } catch {}
     const original = path.join(__dirname, "..", "_app.asar");
     const pkg = require(path.join(original, "package.json"));
     require.main.filename = path.join(original, pkg.main);

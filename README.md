@@ -3,12 +3,13 @@
 Vantacord is an open-source modification framework for the official Discord desktop client, written in TypeScript. It
 patches the client you already have; it is not a separate Discord client.
 
-> **Status: all 10 phases built; first run inside Discord PTB on 2026-12-12.** Installs into Discord with a plugin
-> framework, settings UI and 211 feature plugins (ported from Vencord, Equicord and, after review, Nightcord and Illegalcord, plus
-> AIAssistant, GhostClient, SilentDelete and SupportHelper), has a browser extension for Discord's web app, and packs signed releases. In PTB the core, the
-> settings section and 75 plugins load and Discord connects normally, and the browser extension starts on
-> discord.com in Edge; most plugin features, and the extension's settings screens, have not been checked in use yet. See [PROGRESS.md](PROGRESS.md) for exactly what is implemented, built,
-> tested and verified, and [SECURITY.md](SECURITY.md) for the security review.
+> **Status: release candidate.** Installs into Discord Stable, PTB and Canary on Windows with a plugin framework, a
+> settings UI and about 230 plugins (ported from Vencord, Equicord and, after review, Nightcord and Illegalcord, plus
+> Vantacord's own), has a browser extension for Discord's web app, and packs signed releases with a Windows setup.
+> It runs daily in Discord Stable; many plugins have not been checked in use. See [PROGRESS.md](PROGRESS.md) for what
+> is implemented and verified, and [SECURITY.md](SECURITY.md) for the security review.
+
+**Just want to use it?** See [docs/USING.md](docs/USING.md): install, plugins, updates, troubleshooting, uninstall.
 
 ## Why Vantacord exists
 
@@ -115,8 +116,13 @@ files are moved to `quarantine/`, never deleted. Run `pnpm build` before install
 Inside Discord, Vantacord keeps its settings in `settings/`, logs in `logs/vantacord.log` and nothing else outside the
 data folder. Set `"core": { "enableDevTools": true }` in `settings/settings.json` to let Discord open DevTools.
 
-A Discord update installs a new `app-<version>` folder without the loader. On Windows, Vantacord copies the loader into
-it when Discord quits. If that is not possible, the injector reports "Repair required", and Repair installs again.
+A Discord update installs a new `app-<version>` folder without the loader. On Windows, the loader copies itself into
+it when Discord quits, even in a session where Vantacord itself did not start. If that is not possible, the injector
+reports "Repair required", and Repair installs again.
+
+Run the injector from a normal terminal or the Start menu, not from inside a Microsoft Store (MSIX) app: Windows
+redirects new files such a program creates under `%APPDATA%` into that app's private storage, where Discord cannot see
+them. The injector detects this and refuses to deploy.
 
 ### Choosing plugins
 
@@ -166,13 +172,16 @@ This runs every validation check (type check, build, lint, tests), makes a produ
 
 | File                                             | What it is                                                         |
 | ------------------------------------------------ | ------------------------------------------------------------------ |
+| `vantacord-<version>-injector-setup.exe`         | Windows: one-file setup that installs the injector for the user    |
 | `vantacord-<version>-injector-<os>-<arch>.zip`   | The injector as a standalone app for the platform it was packed on |
 | `vantacord-<version>-runtime.zip`                | The runtime alone, for updating without a new injector             |
 | `vantacord-<version>-chrome.zip`, `-firefox.xpi` | The browser extensions (unsigned by the stores)                    |
 | `release.json`, `release.json.sig`               | File list with sizes and SHA-256, signed with Ed25519              |
 | `SHA256SUMS`, `build-manifest.json`              | Hashes for manual checks; every built file's hash                  |
 
-The injector is packed only for the platform the release is made on (it bundles that platform's Electron); make the
+The setup is compiled with the C# compiler that ships with Windows (`csc.exe` from .NET Framework 4), so it needs no
+extra tools; it installs to `%LOCALAPPDATA%\Programs\Vantacord Injector` with a Start menu shortcut and an Apps &
+features entry. The injector is packed only for the platform the release is made on (it bundles that platform's Electron); make the
 macOS and Linux injectors on those systems. A release refuses to start with uncommitted changes (`--allow-dirty`
 overrides) and never replaces an existing release folder without `--force`.
 
@@ -215,7 +224,9 @@ Every release publishes SHA-256 hashes. Compare the hash of your download before
 ## Discord's Terms of Service
 
 Client modifications are against Discord's Terms of Service. Accounts are rarely actioned for using them, but the risk
-is yours. Vantacord does not automate accounts or act as a self-bot.
+is yours. A few plugins act on your account automatically (NitroSniper redeems gift links, DmPurger deletes messages in
+bulk) or send things Discord does not allow (FakeNitro). They are off by default and listed in
+[docs/USING.md](docs/USING.md#plugins); turning them on raises the risk.
 
 ## License
 

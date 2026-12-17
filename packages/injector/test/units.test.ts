@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -15,6 +16,7 @@ import {
     validateSettingsUpdate,
 } from "../src/api";
 import { parseArgs } from "../src/cli";
+import { packageHolding } from "../src/install";
 import { parsePs, parseTasklist } from "../src/process";
 import { findRepoRoot } from "../src/service";
 import { InstallState, sanitizeSettings } from "../src/state";
@@ -207,5 +209,23 @@ describe("CLI arguments", () => {
 describe("findRepoRoot", () => {
     it("finds this checkout from inside a package", () => {
         expect(findRepoRoot(__dirname)).toBe(join(__dirname, "..", "..", ".."));
+    });
+});
+
+describe("packageHolding", () => {
+    it.runIf(process.platform === "win32")("names the packaged app whose storage received a new file", async () => {
+        const { dir, cleanup } = await tempDir();
+        try {
+            const env = { APPDATA: join(dir, "Roaming"), LOCALAPPDATA: join(dir, "Local") };
+            const target = join(dir, "Roaming", "Vantacord", "dist");
+            expect(await packageHolding(target, env)).toBeNull();
+            await mkdir(join(dir, "Local", "Packages", "Some.App_1234", "LocalCache", "Roaming", "Vantacord", "dist"), {
+                recursive: true,
+            });
+            expect(await packageHolding(target, env)).toBe("Some.App_1234");
+            expect(await packageHolding(join(dir, "Elsewhere"), env)).toBeNull();
+        } finally {
+            await cleanup();
+        }
     });
 });

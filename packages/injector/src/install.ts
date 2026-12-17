@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { cp, readdir, readFile, rename, rm } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 
 import type { Logger } from "@vantacord/shared";
 
@@ -106,6 +106,24 @@ async function hashTree(dir: string): Promise<Map<string, string>> {
 }
 
 /**
+ * A program started by a packaged (MSIX / Store) app inherits its identity, and Windows quietly
+ * redirects new files it creates under %APPDATA% into that app's own storage
+ * (%LOCALAPPDATA%\\Packages\\<package>\\LocalCache\\Roaming). Returns the package that received
+ * `path`, or null when it landed where everyone can see it.
+ */
+export async function packageHolding(path: string, env: NodeJS.ProcessEnv = process.env): Promise<string | null> {
+    const roaming = env["APPDATA"];
+    const local = env["LOCALAPPDATA"];
+    if (process.platform !== "win32" || !roaming || !local) return null;
+    const inside = relative(roaming, path);
+    if (!inside || inside.startsWith("..") || isAbsolute(inside)) return null;
+    const packages = join(local, "Packages");
+    const names = await readdir(packages).catch(() => [] as string[]);
+    for (const name of names) if (await exists(join(packages, name, "LocalCache", "Roaming", inside))) return name;
+    return null;
+}
+
+/**
  * Copies the built runtime into the data folder as one unit: stage a verified copy, move the old
  * runtime aside, move the staged copy in. Returns an undo that puts the old runtime back.
  */
@@ -121,6 +139,15 @@ export async function deployRuntime(
     }
     const staging = tempSibling(paths.runtimeDir);
     await cp(source, staging, { recursive: true });
+    const packageName = await packageHolding(staging);
+    if (packageName) {
+        await rm(staging, { recursive: true, force: true });
+        throw new Error(
+            `Windows put Vantacord's files into the private storage of the app "${packageName}" that started ` +
+                "the injector, where Discord cannot see them. Start the injector from the Start menu or a " +
+                "normal terminal instead.",
+        );
+    }
     const expected = await hashTree(source);
     const actual = await hashTree(staging);
     for (const [file, hash] of expected) {

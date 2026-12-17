@@ -14,7 +14,13 @@ export const RELEASE_SIGNATURE_FILE = "release.json.sig";
  */
 export const RELEASE_PUBLIC_KEYS: readonly string[] = [];
 
-export const RELEASE_FILE_KINDS = ["runtime", "injector", "extension-chrome", "extension-firefox"] as const;
+export const RELEASE_FILE_KINDS = [
+    "runtime",
+    "injector",
+    "injector-setup",
+    "extension-chrome",
+    "extension-firefox",
+] as const;
 export type ReleaseFileKind = (typeof RELEASE_FILE_KINDS)[number];
 
 export interface ReleaseFile {
