@@ -139,7 +139,8 @@ export function App() {
         <div className="shell">
             <nav className="sidebar" aria-label="Sections">
                 <div className="brand">
-                    Vanta<span>cord</span>
+                    <img src="./icon.png" alt="" />
+                    <span>Vantacord</span>
                 </div>
                 {PAGES.map(([id, label]) => (
                     <a
