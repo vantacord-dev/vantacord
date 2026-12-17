@@ -8,11 +8,10 @@ export const RELEASE_MANIFEST_FILE = "release.json";
 export const RELEASE_SIGNATURE_FILE = "release.json.sig";
 
 /**
- * Public keys allowed to sign releases: Ed25519, SPKI DER, base64. Empty until the project owner
- * creates the signing key (`pnpm release keygen <folder outside the repository>`); while empty,
- * the injector refuses every downloaded release.
+ * Public keys allowed to sign releases: Ed25519, SPKI DER, base64. The project owner's key, made with
+ * `pnpm release keygen` on 2026-12-17; its private half is kept outside the repository.
  */
-export const RELEASE_PUBLIC_KEYS: readonly string[] = [];
+export const RELEASE_PUBLIC_KEYS: readonly string[] = ["MCowBQYDK2VwAyEAgeF0JFETbr3W8xfmLjuhtrh1U+z1jLlyxYAoXziOFso="];
 
 export const RELEASE_FILE_KINDS = [
     "runtime",
