@@ -36,8 +36,8 @@ Each level means the check was actually performed, not that it should pass.
 
 Release candidate 0.1.0 (2026-12-17). Vantacord runs daily in Discord Stable 1.0.9274 (128 plugins started), and
 every plugin patch applies there: the in-Discord patch report and `pnpm check-patches` (web build 696846) both find
-nothing missing or broken. The signing key exists (2026-12-17). Before release: the GitHub repository and the choice of which
-risky plugins ship (see CHANGELOG.md). Plugin features are checked one by one with docs/TESTING.md.
+nothing missing or broken. The signing key exists, and the owner decided to keep the risky plugins in the public build, off by default
+(2026-12-17). Before release: the GitHub repository. Plugin features are checked one by one with docs/TESTING.md.
 
 ## Release preparation (2026-12-14 to 2026-12-17)
 
