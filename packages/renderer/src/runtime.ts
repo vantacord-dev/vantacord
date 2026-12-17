@@ -15,6 +15,7 @@ import { logger } from "./core/logger";
 import { getNative } from "./core/native";
 import { patchStatuses } from "./core/patcher/source";
 import { PluginManager, setActivePlugins } from "./core/plugins";
+import { startServerRules } from "./core/profiles";
 import { startQuickCss } from "./core/quickcss";
 import type { SettingsBackend } from "./core/settings";
 import { memoryBackend, setActiveSettings, SettingsStore } from "./core/settings";
@@ -123,6 +124,7 @@ function start(): void {
 
     void commonsReady.then(async () => {
         await manager.startAll();
+        startServerRules(settings, manager);
         // Development: a one-off report on every patch (see core/patcher/report.ts).
         if (settings.getCore("patchReportOnStart", false)) {
             settings.setCore("patchReportOnStart", false);

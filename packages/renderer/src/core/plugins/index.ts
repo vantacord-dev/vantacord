@@ -341,10 +341,27 @@ export class PluginManager {
             entry.restartNeeded = !entry.restartNeeded;
             this.#emit();
             if (!enabled) await this.stop(name);
+            // Turned back on before a reload: its patches are still in place, so it can simply start again.
+            else if (!entry.restartNeeded) {
+                const ok = await this.start(name);
+                return { ok, restartNeeded: false, ...(entry.error ? { error: entry.error } : {}) };
+            }
             return { ok: true, restartNeeded: entry.restartNeeded };
         }
         const ok = enabled ? await this.start(name) : await this.stop(name);
         return { ok, restartNeeded: false, ...(entry.error ? { error: entry.error } : {}) };
+    }
+
+    /** The on/off choice for each optional plugin: the user's, or its default when they never chose. */
+    choices(): Record<string, boolean> {
+        const out: Record<string, boolean> = {};
+        for (const [name, entry] of this.#entries) if (!entry.def.required) out[name] = this.#wanted(name);
+        return out;
+    }
+
+    /** Whether turning the plugin on or off waits for a reload (it changes Discord's code). */
+    needsReloadToSwitch(name: string): boolean {
+        return !!this.#entries.get(name)?.def.patches?.length;
     }
 
     status(): PluginStatus[] {

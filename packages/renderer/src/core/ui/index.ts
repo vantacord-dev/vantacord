@@ -103,7 +103,7 @@ export function useVantacord() {
     return { settings, manager };
 }
 
-export type SettingsTab = "plugins" | "quickcss" | "vantacord";
+export type SettingsTab = "plugins" | "profiles" | "quickcss" | "vantacord";
 
 type SettingsOpener = (tab: SettingsTab, plugin?: string) => void;
 let opener: SettingsOpener | undefined;

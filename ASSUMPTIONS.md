@@ -678,3 +678,22 @@ embeddedURLs, expandedWidgets, fastGifPicker, hisakosOptimizations, openOptimize
 screenShareAlert, silentEdit, soundPad, staffDetector, stereoScreenshareAudio, twoFaHider, typingFriends,
 voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer, and later badgesSelector, larpCord, serverBadges, fakeMuteAndDeafen, serverCloner, discordHardened, Silentcall, dmPurger, NitroSniper (folder names in `packages/renderer/src/vencord/plugins/`; each
 header names the source path). `scamLinkDetector/native.ts` is written for Vantacord.
+
+## Profiles and moving from other mods
+
+- **Profiles live in core settings** (`profiles`, `activeProfile`, `profileReturn`), so they sync like every other
+  setting. A profile stores on/off choices for optional plugins only; required plugins and plugins installed after
+  it was saved are left as they are when switching.
+- **Server rules switch live plugins only.** Plugins with source patches change Discord's code when it loads, so
+  switching them waits for a reload; doing that on every server change would be unusable. Automatic switches skip
+  them, and the Profiles tab says so. The state before a rule took effect is saved in `profileReturn`, so leaving
+  the rule's servers (or starting Discord somewhere else) goes back to it. A switch by hand clears it.
+- **Turning off goes dependents-first**, retrying while that unblocks more; a plugin something still needs is
+  reported, not forced.
+- **Import reads one file the user picks** (security rule 1: Vantacord never looks in another app's folders). From a
+  Vencord/Equicord export it reads `settings.plugins` and `quickCss` only; `dataStore`, where Vencord keeps its
+  cloud-sync secret, is never read. A plugin setting is imported only when it decodes against Vantacord's own
+  option definition, so options Vantacord does not show (Vencord's hidden and CUSTOM ones) and wrong types are
+  dropped. BetterDiscord plugin names are matched ignoring case, spaces and dashes; BetterDiscord plugins
+  themselves are JavaScript and are never imported. CSS is appended to QuickCSS under a comment, never replacing
+  it; when the result would pass the 1 MiB limit nothing is imported at all.

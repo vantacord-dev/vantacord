@@ -1,20 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Vantacord's settings: the Plugins, QuickCSS and Vantacord tabs, shown in Vantacord's own window
+// Vantacord's settings: the Plugins, Profiles, QuickCSS and Vantacord tabs, shown in Vantacord's own window
 // (openSettings) and, when the Settings plugin's patch applies, inside Discord's settings.
 
 import type { RuntimeInfo } from "@vantacord/shared";
 import { IPC_LIMITS, VERSION } from "@vantacord/shared";
 
 import { copyToClipboard } from "../api/utils";
+import type { ImportPlan, ImportPreview } from "../core/migrate";
+import { applyImport, MAX_IMPORT_BYTES, parseImport, previewImport } from "../core/migrate";
 import { getNative } from "../core/native";
 import { patchStatuses } from "../core/patcher/source";
 import type { PluginStatus } from "../core/plugins";
+import type { SwitchResult } from "../core/profiles";
+import {
+    ACTIVE_PROFILE_SETTING,
+    deleteProfile,
+    isProfileCurrent,
+    listProfiles,
+    PROFILE_RETURN_SETTING,
+    saveProfile,
+    setProfileServers,
+    switchProfile,
+} from "../core/profiles";
 import { QUICKCSS_SETTING } from "../core/quickcss";
 import type { SettingsTab } from "../core/ui";
 import { removeLayer, setLayer, setSettingsOpener, useVantacord } from "../core/ui";
 import { React } from "../core/ui/react";
 import { showToast } from "../core/toast";
+import { findStore } from "../core/webpack";
 import { PluginCard } from "./PluginCard";
 import { hasSettings, PluginSettings } from "./PluginSettings";
 import { Button, ErrorBoundary, Forms, Select, Switch, TextArea, TextInput, useClosing } from "./ui";
@@ -78,18 +92,10 @@ export function PluginsTab({ initialPlugin }: { initialPlugin?: string }) {
     }
 
     const shown = statuses.filter(s => matchesFilter(s, filter) && matchesSearch(s, query));
-    const needReload = statuses.filter(s => s.restartNeeded);
     return (
         <div>
             <Forms.FormTitle tag="h2">Plugins</Forms.FormTitle>
-            {needReload.length > 0 && (
-                <div className="vc-banner" role="status">
-                    <span>Reload Discord to apply changes to {needReload.map(s => s.name).join(", ")}.</span>
-                    <Button size="small" onClick={reloadDiscord}>
-                        Reload
-                    </Button>
-                </div>
-            )}
+            <ReloadBanner statuses={statuses} />
             <div className="vc-toolbar-row" role="search">
                 <TextInput
                     type="search"
@@ -131,6 +137,321 @@ export function PluginsTab({ initialPlugin }: { initialPlugin?: string }) {
                 </div>
             )}
         </div>
+    );
+}
+
+const list = (names: string[], max = 6) =>
+    names.length > max ? `${names.slice(0, max).join(", ")} and ${names.length - max} more` : names.join(", ");
+
+/** One toast that says what a profile switch or an import did. */
+function reportSwitch(result: SwitchResult, done: string): void {
+    if (result.failed.length)
+        showToast(
+            `${done}, but ${list(
+                result.failed.map(f => `${f.name} (${f.error})`),
+                3,
+            )} did not switch.`,
+            {
+                type: "failure",
+            },
+        );
+    else if (result.restartNeeded.length)
+        showToast(`${done}. Reload Discord to finish switching ${list(result.restartNeeded)}.`);
+    else showToast(`${done}.`, { type: "success" });
+}
+
+function ReloadBanner({ statuses }: { statuses: PluginStatus[] }) {
+    const needReload = statuses.filter(s => s.restartNeeded);
+    if (!needReload.length) return null;
+    return (
+        <div className="vc-banner" role="status">
+            <span>Reload Discord to apply changes to {list(needReload.map(s => s.name))}.</span>
+            <Button size="small" onClick={reloadDiscord}>
+                Reload
+            </Button>
+        </div>
+    );
+}
+
+interface GuildStores {
+    selected?: { getGuildId?(): string | null | undefined };
+    guilds?: { getGuild?(id: string): { name?: string } | undefined };
+}
+
+function guildStores(): GuildStores {
+    try {
+        return {
+            selected: findStore("SelectedGuildStore") ?? undefined,
+            guilds: findStore("GuildStore") ?? undefined,
+        } as GuildStores;
+    } catch {
+        return {};
+    }
+}
+
+export function ProfilesTab() {
+    const { settings, manager } = useVantacord();
+    const [name, setName] = React.useState("");
+    const [error, setError] = React.useState<string>();
+    const [busy, setBusy] = React.useState(false);
+    if (!manager) return <Forms.FormText>The plugin manager is not running.</Forms.FormText>;
+
+    const profiles = listProfiles(settings);
+    const active = settings.getCore(ACTIVE_PROFILE_SETTING, "");
+    const ret = settings.core[PROFILE_RETURN_SETTING];
+    const byRule =
+        ret && typeof ret === "object" && !Array.isArray(ret) ? (ret["profile"] as string | undefined) : undefined;
+    const stores = guildStores();
+    const here = stores.selected?.getGuildId?.() ?? null;
+    const guildName = (id: string) => stores.guilds?.getGuild?.(id)?.name ?? `Server ${id}`;
+
+    const save = () => {
+        try {
+            saveProfile(settings, manager, name);
+            setName("");
+            setError(undefined);
+            showToast(`Saved the profile ${name.trim()}.`, { type: "success" });
+        } catch (e) {
+            setError((e as Error).message);
+        }
+    };
+    const switchTo = async (profile: string) => {
+        setBusy(true);
+        try {
+            reportSwitch(await switchProfile(settings, manager, profile), `Switched to ${profile}`);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div>
+            <Forms.FormTitle tag="h2">Profiles</Forms.FormTitle>
+            <Forms.FormText muted className="vc-mb16">
+                A profile remembers which plugins are on. Switch between them in one click, or tie one to servers: in
+                those servers its plugins turn on and off by themselves. Plugins that change Discord&apos;s code only
+                switch after a reload, so servers switch only the others.
+            </Forms.FormText>
+            <ReloadBanner statuses={manager.status()} />
+            <Forms.FormField label="Save the plugins that are on now" {...(error ? { error } : {})}>
+                {({ id, describedBy }) => (
+                    <div className="vc-toolbar-row">
+                        <TextInput
+                            id={id}
+                            aria-describedby={describedBy}
+                            placeholder="Profile name, like Gaming"
+                            maxLength={40}
+                            value={name}
+                            onChange={setName}
+                            onKeyDown={e => e.key === "Enter" && name.trim() && save()}
+                        />
+                        <Button disabled={!name.trim()} onClick={save}>
+                            Save profile
+                        </Button>
+                    </div>
+                )}
+            </Forms.FormField>
+            {profiles.length === 0 ? (
+                <Forms.FormText muted>No profiles yet.</Forms.FormText>
+            ) : (
+                profiles.map(profile => {
+                    const on = Object.values(profile.plugins).filter(Boolean).length;
+                    const current = isProfileCurrent(manager, profile);
+                    return (
+                        <Forms.FormSection key={profile.name} title={profile.name}>
+                            <Forms.FormText muted>
+                                {on} plugins on
+                                {byRule === profile.name
+                                    ? " · in effect for this server"
+                                    : active === profile.name
+                                      ? current
+                                          ? " · active"
+                                          : " · active, changed since"
+                                      : ""}
+                            </Forms.FormText>
+                            <div className="vc-toolbar-row vc-mt8">
+                                <Button
+                                    size="small"
+                                    disabled={busy || (active === profile.name && current)}
+                                    onClick={() => void switchTo(profile.name)}
+                                >
+                                    Switch to it
+                                </Button>
+                                <Button
+                                    size="small"
+                                    variant="secondary"
+                                    onClick={() => {
+                                        saveProfile(settings, manager, profile.name);
+                                        showToast(`${profile.name} now has the plugins that are on.`, {
+                                            type: "success",
+                                        });
+                                    }}
+                                >
+                                    Save current plugins to it
+                                </Button>
+                                <Button
+                                    size="small"
+                                    variant="secondary"
+                                    onClick={() => {
+                                        deleteProfile(settings, profile.name);
+                                        showToast(`Deleted ${profile.name}.`);
+                                    }}
+                                >
+                                    Delete
+                                </Button>
+                            </div>
+                            <Forms.FormText className="vc-mt8">
+                                Servers: {profile.servers.length ? "" : <span className="vc-text-muted">none</span>}
+                            </Forms.FormText>
+                            <div className="vc-toolbar-row">
+                                {profile.servers.map(id => (
+                                    <Button
+                                        key={id}
+                                        size="small"
+                                        variant="ghost"
+                                        aria-label={`Remove ${guildName(id)}`}
+                                        onClick={() =>
+                                            setProfileServers(
+                                                settings,
+                                                profile.name,
+                                                profile.servers.filter(s => s !== id),
+                                            )
+                                        }
+                                    >
+                                        {guildName(id)} ✕
+                                    </Button>
+                                ))}
+                                <Button
+                                    size="small"
+                                    variant="secondary"
+                                    disabled={!here || profile.servers.includes(here)}
+                                    title={here ? undefined : "Open a server first"}
+                                    onClick={() =>
+                                        here && setProfileServers(settings, profile.name, [...profile.servers, here])
+                                    }
+                                >
+                                    {here ? `Add ${guildName(here)}` : "Add the server you're in"}
+                                </Button>
+                            </div>
+                        </Forms.FormSection>
+                    );
+                })
+            )}
+        </div>
+    );
+}
+
+/** Carries plugins, their settings and CSS over from Vencord, Equicord or BetterDiscord. */
+function ImportSection() {
+    const { settings, manager } = useVantacord();
+    const native = getNative();
+    const input = React.useRef<HTMLInputElement>(null);
+    const [picked, setPicked] = React.useState<{ file: string; plan: ImportPlan; preview: ImportPreview }>();
+    const [error, setError] = React.useState<string>();
+    const [busy, setBusy] = React.useState(false);
+    if (!manager) return null;
+
+    const pick = async (file: File | undefined) => {
+        if (input.current) input.current.value = "";
+        if (!file) return;
+        try {
+            if (file.size > MAX_IMPORT_BYTES) throw new Error("That file is too large to be a settings export.");
+            const plan = parseImport(file.name, await file.text());
+            setPicked({ file: file.name, plan, preview: previewImport(manager, plan) });
+            setError(undefined);
+        } catch (e) {
+            setPicked(undefined);
+            setError((e as Error).message);
+        }
+    };
+    const run = async () => {
+        if (!picked) return;
+        setBusy(true);
+        try {
+            const report = await applyImport(manager, settings, picked.plan, native?.quickCss);
+            const extras = [
+                report.settingsImported && `${report.settingsImported} settings`,
+                report.cssAdded && "CSS added to QuickCSS",
+            ].filter(Boolean);
+            reportSwitch(
+                report,
+                `Imported from ${picked.plan.source}${extras.length ? ` (${extras.join(", ")})` : ""}`,
+            );
+            setPicked(undefined);
+        } catch (e) {
+            setError((e as Error).message);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const p = picked?.preview;
+    const settingCount = p ? Object.values(p.settings).reduce((a, b) => a + b, 0) : 0;
+    const nothing = p && !p.turnOn.length && !p.turnOff.length && !settingCount && !p.cssBytes;
+    return (
+        <Forms.FormSection title="Move from another mod">
+            <Forms.FormText muted>
+                Vencord or Equicord: open their settings, Backup &amp; Restore, Export Settings, and pick that file.
+                BetterDiscord: pick plugins.json from its data folder, or your custom.css or a theme. Only the file you
+                pick is read, and you see what changes before anything does.
+            </Forms.FormText>
+            <input
+                ref={input}
+                type="file"
+                accept=".json,.css,application/json,text/css"
+                hidden
+                onChange={e => void pick(e.target.files?.[0])}
+            />
+            <div className="vc-toolbar-row vc-mt8">
+                <Button variant="secondary" onClick={() => input.current?.click()}>
+                    Pick a file…
+                </Button>
+                {error && (
+                    <span className="vc-error" role="alert">
+                        {error}
+                    </span>
+                )}
+            </div>
+            {picked && p && (
+                <div className="vc-mt8" role="status">
+                    <Forms.FormText>
+                        From {picked.file} ({picked.plan.source}):
+                    </Forms.FormText>
+                    {nothing ? (
+                        <Forms.FormText muted>Nothing to change: Vantacord already matches it.</Forms.FormText>
+                    ) : (
+                        <ul className="vc-list">
+                            {p.turnOn.length > 0 && <li>Turn on: {list(p.turnOn, 12)}</li>}
+                            {p.turnOff.length > 0 && <li>Turn off: {list(p.turnOff, 12)}</li>}
+                            {settingCount > 0 && (
+                                <li>
+                                    {settingCount} settings for {list(Object.keys(p.settings).sort(), 8)}
+                                </li>
+                            )}
+                            {p.cssBytes > 0 && (
+                                <li>
+                                    {(p.cssBytes / 1024).toFixed(1)} KB of CSS, added after your QuickCSS
+                                    {!native && " (needs the desktop runtime; skipped here)"}
+                                    {p.cssImports.length > 0 &&
+                                        `. It loads files from ${p.cssImports.join(", ")}, which Discord may block`}
+                                </li>
+                            )}
+                        </ul>
+                    )}
+                    {p.missing.length > 0 && (
+                        <Forms.FormText muted>Not in Vantacord, so left out: {list(p.missing, 12)}</Forms.FormText>
+                    )}
+                    <div className="vc-toolbar-row vc-mt8">
+                        <Button disabled={busy || nothing} onClick={() => void run()}>
+                            Import
+                        </Button>
+                        <Button variant="secondary" disabled={busy} onClick={() => setPicked(undefined)}>
+                            Cancel
+                        </Button>
+                    </div>
+                </div>
+            )}
+        </Forms.FormSection>
     );
 }
 
@@ -274,6 +595,7 @@ export function VantacordTab() {
                     Reload Discord
                 </Button>
             </Forms.FormSection>
+            <ImportSection />
             <Forms.FormSection title="About">
                 <pre className="vc-pre" aria-label="Version and diagnostics">
                     {text}
@@ -298,6 +620,7 @@ export function VantacordTab() {
 
 const TABS: { id: SettingsTab; label: string }[] = [
     { id: "plugins", label: "Plugins" },
+    { id: "profiles", label: "Profiles" },
     { id: "quickcss", label: "QuickCSS" },
     { id: "vantacord", label: "Vantacord" },
 ];
@@ -307,6 +630,8 @@ export function SettingsTabContent({ tab, plugin }: { tab: SettingsTab; plugin?:
         <ErrorBoundary what="This page">
             {tab === "plugins" ? (
                 <PluginsTab {...(plugin ? { initialPlugin: plugin } : {})} />
+            ) : tab === "profiles" ? (
+                <ProfilesTab />
             ) : tab === "quickcss" ? (
                 <QuickCssTab />
             ) : (

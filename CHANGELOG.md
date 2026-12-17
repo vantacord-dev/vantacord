@@ -1,5 +1,16 @@
 # Changelog
 
+## Next
+
+- **Profiles:** save which plugins are on as a profile (say Gaming or Work) and switch in one click from the new
+  Profiles tab. A profile can be tied to servers: opening one switches to its plugins and leaving switches back.
+  Server switches only touch plugins that switch without a reload.
+- **Move from another mod:** in the Vantacord tab, pick a Vencord or Equicord settings export, or BetterDiscord's
+  plugins.json or a CSS file. You see what changes before anything does: plugins turned on and off, their settings
+  (only values that fit Vantacord's options) and CSS added after your QuickCSS. Only the picked file is read.
+- **Fixed:** a plugin that changes Discord's code, turned off and back on before reloading, now starts again
+  instead of showing as on while doing nothing.
+
 ## 0.1.0 (unreleased)
 
 The first release.

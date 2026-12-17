@@ -156,6 +156,50 @@ describe("settings window", () => {
         expect($$(".vc-card").length).toBe(4);
     });
 
+    it("saves a profile and switches back to it from the Profiles tab", async () => {
+        act(() => openSettings("profiles"));
+        expect($(".vc-content")?.textContent).toContain("No profiles yet.");
+        type($("input[placeholder^='Profile name']"), "Gaming");
+        click(byText("button", "Save profile"));
+        expect($(".vc-content")?.textContent).toContain("1 plugins on · active");
+
+        await act(async () => void (await manager.setEnabled("Alpha", false)));
+        expect($(".vc-content")?.textContent).toContain("active, changed since");
+        await act(async () => byText("button", "Switch to it")?.click());
+        await act(() => new Promise(r => setTimeout(r, 0)));
+        expect(manager.choices()["Alpha"]).toBe(true);
+        // Outside a server (no Discord stores here) there is nothing to add.
+        expect((byText("button", "Add the server you're in") as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it("imports a Vencord export after showing what it changes", async () => {
+        act(() => openSettings("vantacord"));
+        const input = $<HTMLInputElement>("input[type=file]") as HTMLInputElement;
+        const file = new File(
+            [
+                JSON.stringify({
+                    settings: { plugins: { Beta: { enabled: true }, Alpha: { count: 7 }, Gone: { enabled: true } } },
+                }),
+            ],
+            "vencord-settings-backup.json",
+            { type: "application/json" },
+        );
+        Object.defineProperty(input, "files", { value: [file], configurable: true });
+        await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
+        await act(() => new Promise(r => setTimeout(r, 0)));
+        const preview = $(".vc-content")?.textContent ?? "";
+        expect(preview).toContain("Turn on: Beta");
+        expect(preview).toContain("1 settings for Alpha");
+        expect(preview).toContain("Not in Vantacord, so left out: Gone");
+        expect(settings.getPluginEnabled("Beta")).toBeUndefined();
+
+        await act(async () => byText("button", "Import")?.click());
+        await act(() => new Promise(r => setTimeout(r, 0)));
+        expect(settings.getPluginEnabled("Beta")).toBe(true);
+        expect(settings.pluginSettings("Alpha", schema).count).toBe(7);
+        expect(byText("button", "Import")).toBeUndefined();
+    });
+
     it("contains a page that throws", () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
         const Broken = () => {
