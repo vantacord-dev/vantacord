@@ -1,0 +1,652 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Vantacord: an open-source mod for the Discord desktop app</title>
+        <meta
+            name="description"
+            content="Vantacord is a free, open-source mod for the Discord desktop app: 233 plugins, signed updates and no telemetry."
+        />
+        <link rel="icon" href="icon.png" />
+        <style>
+            :root {
+                --bg: #0f1115;
+                --panel: #171a21;
+                --panel-2: #1e222b;
+                --line: #2a2f3a;
+                --text: #e8e9ee;
+                --muted: #9aa0ad;
+                --accent: #8b7cf6;
+                --accent-2: #a99dfa;
+                --warn: #f2b84b;
+                --radius: 14px;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            html {
+                scroll-behavior: smooth;
+            }
+            @media (prefers-reduced-motion: reduce) {
+                html {
+                    scroll-behavior: auto;
+                }
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: var(--text);
+                font:
+                    16px/1.6 system-ui,
+                    -apple-system,
+                    "Segoe UI",
+                    Roboto,
+                    sans-serif;
+            }
+            a {
+                color: var(--accent-2);
+            }
+            a:focus-visible,
+            .button:focus-visible {
+                outline: 2px solid var(--accent-2);
+                outline-offset: 3px;
+            }
+            .wrap {
+                max-width: 1080px;
+                margin: 0 auto;
+                padding: 0 24px;
+            }
+            code {
+                font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+                font-size: 0.9em;
+                background: var(--panel-2);
+                padding: 1px 6px;
+                border-radius: 6px;
+            }
+
+            /* Header */
+            header {
+                position: sticky;
+                top: 0;
+                z-index: 10;
+                background: rgb(15 17 21 / 0.85);
+                backdrop-filter: blur(10px);
+                border-bottom: 1px solid var(--line);
+            }
+            header .wrap {
+                display: flex;
+                align-items: center;
+                gap: 24px;
+                height: 64px;
+            }
+            .brand {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                color: var(--text);
+                text-decoration: none;
+                font-weight: 700;
+                font-size: 18px;
+            }
+            .brand img {
+                width: 32px;
+                height: 32px;
+            }
+            nav {
+                margin-left: auto;
+                display: flex;
+                gap: 20px;
+            }
+            nav a {
+                color: var(--muted);
+                text-decoration: none;
+                font-size: 15px;
+            }
+            nav a:hover {
+                color: var(--text);
+            }
+
+            /* Buttons */
+            .button {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                padding: 12px 20px;
+                border-radius: 10px;
+                font-weight: 600;
+                text-decoration: none;
+                border: 1px solid var(--line);
+                color: var(--text);
+                background: var(--panel);
+            }
+            .button.primary {
+                background: var(--accent);
+                border-color: var(--accent);
+                color: #0f1115;
+            }
+            .button.primary:hover {
+                background: var(--accent-2);
+            }
+            .button:not(.primary):hover {
+                border-color: var(--muted);
+            }
+
+            /* Hero */
+            .hero {
+                display: grid;
+                grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+                gap: 48px;
+                align-items: center;
+                padding-top: 88px;
+                padding-bottom: 72px;
+            }
+            .hero h1 {
+                font-size: clamp(36px, 5vw, 56px);
+                line-height: 1.1;
+                margin: 0 0 20px;
+                letter-spacing: -0.02em;
+            }
+            .hero h1 span {
+                color: var(--accent);
+            }
+            .lead {
+                font-size: 19px;
+                color: var(--muted);
+                margin: 0 0 32px;
+                max-width: 34em;
+            }
+            .actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+            .meta {
+                margin-top: 18px;
+                color: var(--muted);
+                font-size: 14px;
+            }
+
+            /* Plugin list mock in the hero */
+            .mock {
+                background: var(--panel);
+                border: 1px solid var(--line);
+                border-radius: var(--radius);
+                padding: 20px;
+                box-shadow: 0 30px 80px rgb(139 124 246 / 0.12);
+            }
+            .mock-title {
+                display: flex;
+                justify-content: space-between;
+                font-weight: 600;
+                margin-bottom: 14px;
+            }
+            .mock-title small {
+                color: var(--muted);
+                font-weight: 400;
+            }
+            .plugin {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                padding: 12px;
+                border-radius: 10px;
+                background: var(--panel-2);
+                margin-top: 8px;
+            }
+            .plugin div {
+                flex: 1;
+                min-width: 0;
+            }
+            .plugin b {
+                display: block;
+                font-size: 15px;
+            }
+            .plugin span {
+                display: block;
+                color: var(--muted);
+                font-size: 13px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .toggle {
+                flex: none;
+                width: 38px;
+                height: 22px;
+                border-radius: 11px;
+                background: var(--line);
+                position: relative;
+            }
+            .toggle::after {
+                content: "";
+                position: absolute;
+                top: 3px;
+                left: 3px;
+                width: 16px;
+                height: 16px;
+                border-radius: 50%;
+                background: var(--muted);
+            }
+            .toggle.on {
+                background: var(--accent);
+            }
+            .toggle.on::after {
+                left: 19px;
+                background: #fff;
+            }
+
+            /* Sections */
+            section {
+                padding: 72px 0;
+                border-top: 1px solid var(--line);
+            }
+            h2 {
+                font-size: 32px;
+                margin: 0 0 12px;
+                letter-spacing: -0.01em;
+            }
+            .section-lead {
+                color: var(--muted);
+                margin: 0 0 40px;
+                max-width: 40em;
+            }
+            .grid {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 16px;
+            }
+            .card {
+                background: var(--panel);
+                border: 1px solid var(--line);
+                border-radius: var(--radius);
+                padding: 24px;
+            }
+            .card h3 {
+                margin: 0 0 8px;
+                font-size: 18px;
+            }
+            .card p {
+                margin: 0;
+                color: var(--muted);
+            }
+            .card .tag {
+                color: var(--accent);
+                font-weight: 700;
+                font-size: 28px;
+                display: block;
+                margin-bottom: 6px;
+            }
+
+            /* Steps */
+            ol.steps {
+                list-style: none;
+                padding: 0;
+                margin: 0;
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 16px;
+                counter-reset: step;
+            }
+            ol.steps li {
+                counter-increment: step;
+            }
+            ol.steps li::before {
+                content: counter(step);
+                display: grid;
+                place-items: center;
+                width: 36px;
+                height: 36px;
+                border-radius: 50%;
+                background: var(--accent);
+                color: #0f1115;
+                font-weight: 700;
+                margin-bottom: 14px;
+            }
+
+            /* Warning */
+            .warn {
+                border-color: rgb(242 184 75 / 0.4);
+                background: rgb(242 184 75 / 0.06);
+            }
+            .warn h3 {
+                color: var(--warn);
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 16px;
+                font-size: 15px;
+            }
+            th,
+            td {
+                text-align: left;
+                padding: 10px 12px;
+                border-bottom: 1px solid var(--line);
+                vertical-align: top;
+            }
+            th {
+                color: var(--muted);
+                font-weight: 600;
+            }
+            td:first-child {
+                font-weight: 600;
+                white-space: nowrap;
+            }
+
+            /* FAQ */
+            details {
+                background: var(--panel);
+                border: 1px solid var(--line);
+                border-radius: var(--radius);
+                padding: 18px 22px;
+                margin-top: 10px;
+            }
+            summary {
+                cursor: pointer;
+                font-weight: 600;
+            }
+            details p {
+                color: var(--muted);
+                margin: 12px 0 0;
+            }
+
+            footer {
+                border-top: 1px solid var(--line);
+                padding: 40px 0 56px;
+                color: var(--muted);
+                font-size: 14px;
+            }
+            footer .wrap {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: space-between;
+                gap: 16px;
+            }
+
+            @media (max-width: 900px) {
+                .hero {
+                    grid-template-columns: minmax(0, 1fr);
+                    padding-top: 56px;
+                }
+                .grid {
+                    grid-template-columns: 1fr 1fr;
+                }
+                ol.steps {
+                    grid-template-columns: 1fr 1fr;
+                }
+            }
+            @media (max-width: 600px) {
+                nav {
+                    display: none;
+                }
+                .grid,
+                ol.steps {
+                    grid-template-columns: 1fr;
+                }
+                td:first-child {
+                    white-space: normal;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <div class="wrap">
+                <a class="brand" href="#"><img src="icon.png" alt="" />Vantacord</a>
+                <nav aria-label="Sections">
+                    <a href="#features">Features</a>
+                    <a href="#privacy">Privacy</a>
+                    <a href="#install">Install</a>
+                    <a href="#faq">FAQ</a>
+                </nav>
+            </div>
+        </header>
+
+        <main>
+            <div class="wrap hero">
+                <div>
+                    <h1>Your Discord, <span>your way.</span></h1>
+                    <p class="lead">
+                        Vantacord is a free, open-source mod for the Discord desktop app. 233 plugins, updates signed by
+                        the project, and nothing about you ever leaves your PC.
+                    </p>
+                    <div class="actions">
+                        <a
+                            class="button primary"
+                            href="https://github.com/vantacord/vantacord/releases/latest/download/vantacord-0.1.0-injector-setup.exe"
+                            >Download for Windows</a
+                        >
+                        <a class="button" href="https://github.com/vantacord/vantacord">View the source</a>
+                    </div>
+                    <p class="meta">Version 0.1.0 · Windows 10 and 11 · GPL-3.0 · No account needed</p>
+                </div>
+
+                <div class="mock" aria-label="Example of the Vantacord plugin list" role="img">
+                    <div class="mock-title">Plugins <small>233 available</small></div>
+                    <div class="plugin">
+                        <div><b>MessageLogger</b><span>Keeps deleted and edited messages visible.</span></div>
+                        <i class="toggle on"></i>
+                    </div>
+                    <div class="plugin">
+                        <div>
+                            <b>PlatformIndicators</b><span>Shows whether people are on desktop, mobile or web.</span>
+                        </div>
+                        <i class="toggle on"></i>
+                    </div>
+                    <div class="plugin">
+                        <div>
+                            <b>Translate</b><span>Translates messages with Google Translate, DeepL or Kagi.</span>
+                        </div>
+                        <i class="toggle"></i>
+                    </div>
+                    <div class="plugin">
+                        <div><b>VolumeBooster</b><span>Turns people and streams up past 200%.</span></div>
+                        <i class="toggle on"></i>
+                    </div>
+                    <div class="plugin">
+                        <div><b>BetterFolders</b><span>Puts server folders in their own sidebar.</span></div>
+                        <i class="toggle"></i>
+                    </div>
+                </div>
+            </div>
+
+            <section id="features">
+                <div class="wrap">
+                    <h2>Everything off until you want it</h2>
+                    <p class="section-lead">
+                        Vantacord adds to the Discord you already have. It is not a separate client, and you can take it
+                        out again at any time.
+                    </p>
+                    <div class="grid">
+                        <div class="card">
+                            <span class="tag">233</span>
+                            <h3>Plugins</h3>
+                            <p>
+                                Ported from Vencord, Equicord and others after a security review, plus Vantacord's own.
+                                Each one is off until you turn it on.
+                            </p>
+                        </div>
+                        <div class="card">
+                            <h3>Keeps working after updates</h3>
+                            <p>When Discord updates itself, Vantacord moves into the new version when Discord quits.</p>
+                        </div>
+                        <div class="card">
+                            <h3>Always starts</h3>
+                            <p>
+                                If Discord crashes three starts in a row, Vantacord steps aside once, so Discord still
+                                opens.
+                            </p>
+                        </div>
+                        <div class="card">
+                            <h3>Easy to undo</h3>
+                            <p>
+                                Discord's original files are backed up before anything changes, and put back exactly
+                                when you uninstall.
+                            </p>
+                        </div>
+                        <div class="card">
+                            <h3>Stable, PTB and Canary</h3>
+                            <p>One installer handles every Discord channel on your PC, with no administrator rights.</p>
+                        </div>
+                        <div class="card">
+                            <h3>In your browser too</h3>
+                            <p>Extensions for Chrome, Edge and Firefox bring the plugins to Discord on the web.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="privacy">
+                <div class="wrap">
+                    <h2>Built by someone who didn't trust the other mods</h2>
+                    <p class="section-lead">
+                        A Discord mod runs inside your logged-in account, so it has to be trustworthy. These are rules
+                        in the code, checked on every build:
+                    </p>
+                    <div class="grid">
+                        <div class="card">
+                            <h3>Never touches your token</h3>
+                            <p>
+                                Vantacord never reads, stores or sends your Discord token or anything another app saved.
+                            </p>
+                        </div>
+                        <div class="card">
+                            <h3>No telemetry</h3>
+                            <p>No analytics, no tracking, no phoning home. Plugins say which websites they contact.</p>
+                        </div>
+                        <div class="card">
+                            <h3>Signed updates</h3>
+                            <p>
+                                Every release is signed by the project and checked with SHA-256 before it is installed.
+                                Nothing updates without you.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="install">
+                <div class="wrap">
+                    <h2>Install in a minute</h2>
+                    <p class="section-lead">Windows 10 or 11 with the Discord desktop app.</p>
+                    <ol class="steps">
+                        <li class="card">
+                            <h3>Download</h3>
+                            <p>Get <code>vantacord-0.1.0-injector-setup.exe</code> from the download button.</p>
+                        </li>
+                        <li class="card">
+                            <h3>Run it</h3>
+                            <p>
+                                If Windows says "Unknown publisher", choose <b>More info</b>, then <b>Run anyway</b>.
+                                Releases are not code-signed yet.
+                            </p>
+                        </li>
+                        <li class="card">
+                            <h3>Install</h3>
+                            <p>In the Vantacord Injector, pick your Discord and choose <b>Install</b>.</p>
+                        </li>
+                        <li class="card">
+                            <h3>Turn on plugins</h3>
+                            <p>Open Discord's settings and find <b>Vantacord</b> at the bottom of the list.</p>
+                        </li>
+                    </ol>
+                </div>
+            </section>
+
+            <section id="risks">
+                <div class="wrap">
+                    <div class="card warn">
+                        <h3>Read this before turning on these five</h3>
+                        <p>
+                            Every Discord mod is against Discord's Terms of Service. Most plugins only change what you
+                            see, but these act on your account in ways Discord does not allow, and can get it flagged or
+                            banned. They are off by default.
+                        </p>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Plugin</th>
+                                    <th scope="col">What it does</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>NitroSniper</td>
+                                    <td>Redeems Nitro gift links posted in chats you can see, automatically.</td>
+                                </tr>
+                                <tr>
+                                    <td>FakeNitro</td>
+                                    <td>Sends emojis and stickers you have not paid for, as links.</td>
+                                </tr>
+                                <tr>
+                                    <td>FakePerm</td>
+                                    <td>
+                                        Shows moderation controls your roles do not give you; simulated on your PC only.
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>SilentGroupCall</td>
+                                    <td>Starts DM and group calls without ringing the other members.</td>
+                                </tr>
+                                <tr>
+                                    <td>DmPurger</td>
+                                    <td>Deletes your own messages in DMs in bulk, after you confirm.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="faq">
+                <div class="wrap">
+                    <h2>Questions</h2>
+                    <details>
+                        <summary>Is it free?</summary>
+                        <p>
+                            Yes. Vantacord is free software under the GNU GPL v3 or later. The full source is public,
+                            and every download comes with its licence.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Can I get banned for using it?</summary>
+                        <p>
+                            Discord's Terms of Service forbid client mods, so there is always some risk. Discord rarely
+                            acts on mods that only change what you see; the five plugins listed above are the risky
+                            ones.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>How do I remove it?</summary>
+                        <p>
+                            Open the Vantacord Injector and choose <b>Uninstall</b>: Discord's original files come back.
+                            To remove the injector itself, use Windows Settings → Apps.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Does it work on Mac or Linux?</summary>
+                        <p>
+                            Not with a ready-made download yet. The injector can be built from source on those systems.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Discord updated and Vantacord is gone. What now?</summary>
+                        <p>
+                            Fully quit Discord and start it again; Vantacord moves into the new version when Discord
+                            quits. If it is still missing, open the injector and choose <b>Repair</b>.
+                        </p>
+                    </details>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <div class="wrap">
+                <span>Vantacord · free software under the GNU GPL v3 or later</span>
+                <span>Not affiliated with or endorsed by Discord Inc.</span>
+            </div>
+        </footer>
+    </body>
+</html>
