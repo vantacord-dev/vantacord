@@ -29,3 +29,6 @@ desktop.ini
 # User plugins are local and untrusted; only the placeholder is tracked
 userplugins/*
 !userplugins/.gitkeep
+
+# Local Claude Code helper scripts and settings
+.claude/
