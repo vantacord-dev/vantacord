@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 0.1.2
 
 - **Tags on every plugin:** each plugin card shows what it's about (Voice, Privacy, Chat…) and the slash commands it
   adds, such as `/fakemute`, under its authors. Search finds plugins by tag and command too.

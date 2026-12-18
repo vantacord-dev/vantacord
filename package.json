@@ -1,6 +1,6 @@
 {
     "name": "vantacord",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "private": true,
     "description": "Vantacord: an open-source Discord desktop client modification framework.",
     "license": "GPL-3.0-or-later",

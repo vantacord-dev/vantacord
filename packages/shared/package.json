@@ -1,6 +1,6 @@
 {
     "name": "@vantacord/shared",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "private": true,
     "description": "Types, constants, events and logging shared by every Vantacord package.",
     "license": "GPL-3.0-or-later",
