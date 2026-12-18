@@ -138,6 +138,8 @@ box-shadow:inset 0 1px 0 var(--vc-highlight);transition:transform .35s ${SPRING}
 .vc-card-name{font-weight:650;color:${strong};flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0;font-size:15px}
 .vc-card-desc{color:${muted};font-size:13px;margin:0;line-height:1.45}
 .vc-card-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:${muted}}
+.vc-card-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.vc-tag[data-kind=command]{text-transform:none;letter-spacing:0;font-family:${code}}
 
 .vc-backdrop{position:fixed;inset:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;
 background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(6px) saturate(120%);backdrop-filter:blur(6px) saturate(120%);animation:vc-blur-in .3s ${EASE} both}
@@ -183,6 +185,9 @@ transition:background-color .2s,transform .3s ${SPRING},color .2s}
 .vc-list li:hover{background:var(--vc-glass-soft)}
 .vc-list li:last-child{border-bottom:0}
 .vc-list li .vc-field{margin-bottom:0}
+.vc-quick-row{display:flex;align-items:center;gap:4px}.vc-quick-row .vc-field{flex:1;min-width:0}
+.vc-quick-options{margin:0 0 6px 10px;padding-left:8px;border-left:2px solid var(--vc-stroke)}
+.vc-quick-options li{border-bottom:0}
 .vc-pre{font-family:${code};font-size:12px;background:rgba(0,0,0,.25);border:1px solid var(--vc-stroke);border-radius:12px;padding:12px;white-space:pre-wrap;word-break:break-word;margin:0}
 .vc-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.vc-root,.vc-root *,.vc-root *::before,.vc-root *::after{animation:none!important;transition:none!important}}

@@ -119,6 +119,10 @@ export interface PluginDefinition<S extends SettingsSchema = SettingsSchema> {
     settings?: S;
     /** Hosts outside Discord that the plugin contacts, shown on its card. Required for any plugin that does. */
     hosts?: string[];
+    /** Words for what it is about, shown on its card and matched by search. */
+    tags?: string[];
+    /** Slash commands it adds, shown on its card (Vencord's command objects; only the name is read here). */
+    commands?: { name: string }[];
     patches?: PatchDefinition[];
     flux?: Record<string, (...args: unknown[]) => void>;
     /** Addition: context-menu patches by navId, added on start and removed on stop. */

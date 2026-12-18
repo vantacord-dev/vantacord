@@ -16,6 +16,7 @@ import { addSourcePatches } from "../patcher/source";
 import type { SettingsStore } from "../settings";
 import { validateSchema } from "../settings";
 import { Common } from "../webpack/common";
+import { PLUGIN_TAGS } from "./tags";
 
 const log = logger.child("Plugins");
 
@@ -81,6 +82,10 @@ export interface PluginStatus {
     authors: string[];
     /** Hosts outside Discord it contacts; left out when there are none. */
     hosts?: string[];
+    /** Its tags, or the ones Vantacord gives it; left out when there are none. */
+    tags?: string[];
+    /** Names of the slash commands it adds; left out when there are none. */
+    commands?: string[];
     required: boolean;
     /** Whether it is set to run (by the user, by default, as required, or as a dependency). */
     enabled: boolean;
@@ -371,6 +376,7 @@ export class PluginManager {
             description: e.def.description,
             authors: [...e.def.authors],
             ...(e.def.hosts?.length ? { hosts: [...e.def.hosts] } : {}),
+            ...tagsOf(e.def),
             required: e.def.required,
             enabled: running.has(e.def.name),
             started: e.started,
@@ -378,6 +384,14 @@ export class PluginManager {
             ...(e.error ? { error: e.error } : {}),
         }));
     }
+}
+
+function tagsOf(def: PluginDefinition): Pick<PluginStatus, "tags" | "commands"> {
+    const tags = def.tags?.length
+        ? def.tags
+        : (PLUGIN_TAGS[def.name] ?? (def.name.endsWith("API") ? ["Library"] : undefined));
+    const commands = def.commands?.map(c => c.name).filter(Boolean);
+    return { ...(tags?.length ? { tags: [...tags] } : {}), ...(commands?.length ? { commands } : {}) };
 }
 
 let active: PluginManager | undefined;

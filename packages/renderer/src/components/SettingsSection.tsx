@@ -46,7 +46,15 @@ const FILTERS: { label: string; value: Filter }[] = [
 
 /** Search by name, description or author; every word must match. */
 export function matchesSearch(status: PluginStatus, query: string): boolean {
-    const haystack = `${status.name} ${status.description} ${status.authors.join(" ")}`.toLowerCase();
+    const haystack = [
+        status.name,
+        status.description,
+        ...status.authors,
+        ...(status.tags ?? []),
+        ...(status.commands ?? []),
+    ]
+        .join(" ")
+        .toLowerCase();
     return query
         .toLowerCase()
         .split(/\s+/)

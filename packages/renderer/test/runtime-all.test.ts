@@ -20,7 +20,7 @@ interface Global {
     Vantacord?: {
         version: string;
         manager: {
-            status(): { name: string; enabled: boolean; started: boolean; error?: string }[];
+            status(): { name: string; enabled: boolean; started: boolean; error?: string; tags?: string[] }[];
             stop(name: string): Promise<boolean>;
         };
         api: { addProfileBadge(b: object): () => void; showToast(m: string): unknown };
@@ -78,6 +78,8 @@ describe("built renderer bundle, every plugin enabled", () => {
 
         const status = g.Vantacord?.manager.status() ?? [];
         expect(status.map(p => p.name).sort()).toEqual(catalog.map(p => p.name).sort());
+        // Every plugin card shows tags: its own, or the ones core/plugins/tags.ts gives it.
+        expect(status.filter(p => !p.tags?.length).map(p => p.name)).toEqual([]);
         // These start() calls use Discord code that this page does not have (IndexedDB, UserStore,
         // the DeveloperMode setting, Constants, Discord's state library, Web Workers, RTCPeerConnection and
         // main-process helpers);

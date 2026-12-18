@@ -2,12 +2,15 @@
 
 // The floating toolbar: opens Vantacord's settings and a quick-toggle panel for plugins.
 
+import type { PluginDefinition, SettingValue } from "../api/types";
+import { OptionType } from "../api/types";
 import { activeSettings } from "../core/settings";
 import { openSettings, useVantacord } from "../core/ui";
 import { React } from "../core/ui/react";
 import { showToast } from "../core/toast";
+import { labelFor } from "./PluginSettings";
 import { matchesSearch } from "./SettingsSection";
-import { EXIT_MS, prefersReducedMotion, Switch, TextInput } from "./ui";
+import { Button, EXIT_MS, prefersReducedMotion, Switch, TextInput } from "./ui";
 
 export type ToolbarCorner = "bottom-right" | "bottom-left" | "top-right" | "top-left";
 
@@ -58,9 +61,40 @@ export function dockStyle(corner: ToolbarCorner, offset: DockOffset, width: numb
 }
 
 /** Switches for every plugin the user can turn on or off, with search. */
+/** A plugin's on/off settings, which the quick panel can show as switches. */
+function switchKeys(plugin: PluginDefinition | undefined): string[] {
+    return Object.entries(plugin?.settings ?? {})
+        .filter(([, def]) => def.type === OptionType.BOOLEAN)
+        .map(([key]) => key);
+}
+
+function QuickOptions({ plugin, keys }: { plugin: PluginDefinition; keys: string[] }) {
+    const { settings } = useVantacord();
+    const values = settings.pluginSettings(plugin.name, plugin.settings ?? {}) as Record<
+        string,
+        SettingValue | undefined
+    >;
+    return (
+        <ul className="vc-list vc-quick-options" aria-label={`${plugin.name} options`}>
+            {keys.map(key => (
+                <li key={key}>
+                    <Switch
+                        label={labelFor(key)}
+                        checked={values[key] === true}
+                        onChange={value => {
+                            values[key] = value;
+                        }}
+                    />
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 export function QuickToggles({ id, closing }: { id: string; closing?: boolean }) {
     const { manager } = useVantacord();
     const [query, setQuery] = React.useState("");
+    const [open, setOpen] = React.useState<string | null>(null);
     if (!manager) return null;
     const plugins = manager
         .status()
@@ -86,20 +120,40 @@ export function QuickToggles({ id, closing }: { id: string; closing?: boolean })
                 <p className="vc-text-muted">No plugins match.</p>
             ) : (
                 <ul className="vc-list">
-                    {plugins.map(s => (
-                        <li key={s.name}>
-                            <Switch
-                                label={s.restartNeeded ? `${s.name} (reload needed)` : s.name}
-                                checked={s.enabled}
-                                onChange={enabled =>
-                                    void manager.setEnabled(s.name, enabled).then(result => {
-                                        if (result.error) showToast(`${s.name}: ${result.error}`, { type: "failure" });
-                                        else if (result.restartNeeded) showToast(`Reload Discord to apply ${s.name}.`);
-                                    })
-                                }
-                            />
-                        </li>
-                    ))}
+                    {plugins.map(s => {
+                        const plugin = manager.definition(s.name);
+                        const keys = switchKeys(plugin);
+                        return (
+                            <li key={s.name}>
+                                <div className="vc-quick-row">
+                                    <Switch
+                                        label={s.restartNeeded ? `${s.name} (reload needed)` : s.name}
+                                        checked={s.enabled}
+                                        onChange={enabled =>
+                                            void manager.setEnabled(s.name, enabled).then(result => {
+                                                if (result.error)
+                                                    showToast(`${s.name}: ${result.error}`, { type: "failure" });
+                                                else if (result.restartNeeded)
+                                                    showToast(`Reload Discord to apply ${s.name}.`);
+                                            })
+                                        }
+                                    />
+                                    {keys.length > 0 && (
+                                        <Button
+                                            variant="ghost"
+                                            size="small"
+                                            aria-expanded={open === s.name}
+                                            aria-label={`${s.name} options`}
+                                            onClick={() => setOpen(open === s.name ? null : s.name)}
+                                        >
+                                            {open === s.name ? "Hide" : "Options"}
+                                        </Button>
+                                    )}
+                                </div>
+                                {open === s.name && plugin && <QuickOptions plugin={plugin} keys={keys} />}
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
         </div>

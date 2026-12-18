@@ -1,5 +1,12 @@
 # Changelog
 
+## Next
+
+- **Tags on every plugin:** each plugin card shows what it's about (Voice, Privacy, Chat…) and the slash commands it
+  adds, such as `/fakemute`, under its authors. Search finds plugins by tag and command too.
+- **Plugin options in the quick panel:** plugins with on/off settings get an Options button in the toolbar's quick
+  toggles, so you can flip them without opening Settings.
+
 ## 0.1.1
 
 - **Profiles:** save which plugins are on as a profile (say Gaming or Work) and switch in one click from the new

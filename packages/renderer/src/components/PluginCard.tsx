@@ -50,6 +50,20 @@ export function PluginCard({ status, hasSettings, onToggle, onOpenSettings }: Pl
                     <span className="vc-tag">Starting</span>
                 )}
             </div>
+            {status.tags || status.commands ? (
+                <div className="vc-card-tags">
+                    {status.tags?.map(tag => (
+                        <span key={tag} className="vc-tag">
+                            {tag}
+                        </span>
+                    ))}
+                    {status.commands?.map(command => (
+                        <span key={command} className="vc-tag" data-kind="command" title="Slash command">
+                            /{command}
+                        </span>
+                    ))}
+                </div>
+            ) : null}
             {status.error && (
                 <p className="vc-error" role="status">
                     {status.error}

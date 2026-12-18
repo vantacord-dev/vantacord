@@ -127,6 +127,22 @@ describe("settings window", () => {
         expect($("[aria-label='Disable Beta']")?.getAttribute("aria-checked")).toBe("true");
     });
 
+    it("shows tags and slash commands under the authors, and finds plugins by them", () => {
+        manager.register(
+            plugin("Gamma", { tags: ["Voice"], commands: [{ name: "fakemute" }, { name: "fakedeafen" }] }),
+        );
+        act(() => openSettings("plugins"));
+        const tagsOf = (name: string) =>
+            $$(".vc-card")
+                .find(c => c.querySelector(".vc-card-name")?.textContent === name)
+                ?.querySelectorAll(".vc-card-tags .vc-tag");
+        expect([...(tagsOf("Gamma") ?? [])].map(t => t.textContent)).toEqual(["Voice", "/fakemute", "/fakedeafen"]);
+        expect([...(tagsOf("Settings") ?? [])].map(t => t.textContent)).toEqual(["Utility"]);
+        expect(tagsOf("Beta")?.length ?? 0).toBe(0);
+        type($("input[type=search]"), "fakedeafen");
+        expect($$(".vc-card-name").map(e => e.textContent)).toEqual(["Gamma"]);
+    });
+
     it("edits a plugin's settings with validation", () => {
         act(() => openSettings("plugins", "Alpha"));
         const values = settings.pluginSettings("Alpha", schema);
@@ -227,6 +243,18 @@ describe("toolbar and quick toggles", () => {
 
         click($("[aria-label='Vantacord settings']"));
         expect($("[role=dialog][aria-modal=true]")).not.toBeNull();
+    });
+
+    it("shows a plugin's on/off settings in the quick panel", () => {
+        click($("[aria-label='Quick plugin toggles']"));
+        expect($("[aria-label='Beta options']")).toBeNull();
+        click($("[aria-label='Alpha options']"));
+        expect($$(".vc-quick-options .vc-field-label").map(e => e.textContent)).toEqual(["Loud"]);
+        click($(".vc-quick-options [role=switch]"));
+        expect(settings.pluginSettings("Alpha", schema).loud).toBe(true);
+        expect($(".vc-quick-options [role=switch]")?.getAttribute("aria-checked")).toBe("true");
+        click($("[aria-label='Alpha options']"));
+        expect($(".vc-quick-options")).toBeNull();
     });
 
     it("follows the showToolbar setting", () => {
