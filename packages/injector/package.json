@@ -1,6 +1,6 @@
 {
     "name": "@vantacord/injector",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "private": true,
     "description": "Vantacord's desktop installer: detects Discord installations and installs, repairs, backs up and removes Vantacord.",
     "license": "GPL-3.0-or-later",

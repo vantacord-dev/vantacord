@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 0.1.1
 
 - **Profiles:** save which plugins are on as a profile (say Gaming or Work) and switch in one click from the new
   Profiles tab. A profile can be tied to servers: opening one switches to its plugins and leaving switches back.

@@ -6,7 +6,7 @@ export const PACKAGE_SCOPE = "@vantacord";
 export const LICENSE = "GPL-3.0-or-later";
 
 /** Must equal the root package.json version; `pnpm validate` enforces this. */
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 
 /** Minimum Node.js for development tooling; must match "engines" in the root package.json. */
 export const MIN_NODE_VERSION = "22.12.0";

@@ -12,7 +12,7 @@ import { join, resolve } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { IPC_CHANNELS } from "@vantacord/shared";
+import { IPC_CHANNELS, VERSION } from "@vantacord/shared";
 
 import { loaderFiles } from "../../injector/src/loader";
 import { CRASH_LOOP_THRESHOLD } from "../src/bootstrap";
@@ -81,7 +81,7 @@ function setUpInstall(settings?: unknown) {
 
     mkdirSync(join(resources, "app"), { recursive: true });
     const loader = loaderFiles({
-        version: "0.1.0",
+        version: VERSION,
         patcherFile: join(data, "dist", "patcher.js"),
         loaderLog: join(data, "logs", "loader.log"),
     });
@@ -146,7 +146,7 @@ describe("built runtime, started by the loader", () => {
         ]);
 
         const log = readFileSync(join(data, "logs", "vantacord.log"), "utf8");
-        expect(log).toMatch(/Vantacord 0\.1\.0 starting in Discord ptb 1\.0\.1239/);
+        expect(log).toContain(`Vantacord ${VERSION} starting in Discord ptb 1.0.1239`);
         expect(log).toMatch(/Main-process integration ready/);
         expect(existsSync(join(data, "logs", "loader.log"))).toBe(false); // no fallback happened
     });

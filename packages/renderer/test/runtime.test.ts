@@ -14,7 +14,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
-import type { JsonObject } from "@vantacord/shared";
+import { type JsonObject, VERSION } from "@vantacord/shared";
 
 import { makeRuntime } from "./helpers";
 
@@ -51,7 +51,7 @@ describe("built renderer bundle", () => {
 
         (0, eval)(readFileSync(RENDERER, "utf8"));
         const g = globalThis as Global;
-        expect(g.Vantacord?.version).toBe("0.1.0");
+        expect(g.Vantacord?.version).toBe(VERSION);
 
         const flux = { dispatch() {}, subscribe() {}, unsubscribe() {} };
         const wreq = makeRuntime({

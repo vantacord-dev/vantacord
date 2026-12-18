@@ -4,6 +4,7 @@
 import * as React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { VERSION } from "@vantacord/shared";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PluginDefinition } from "../src/api/types";
@@ -98,7 +99,7 @@ describe("settings window", () => {
         expect(dialog?.getAttribute("aria-modal")).toBe("true");
         expect(byText("[role=tab]", "Plugins")?.getAttribute("aria-selected")).toBe("true");
         click(byText("[role=tab]", "Vantacord"));
-        expect($(".vc-pre")?.textContent).toContain("Vantacord 0.1.0");
+        expect($(".vc-pre")?.textContent).toContain(`Vantacord ${VERSION}`);
         act(() => {
             document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         });
