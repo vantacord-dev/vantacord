@@ -23,6 +23,7 @@
         "packages/renderer/test/aiAssistant.test.ts",
         "packages/renderer/test/ghostClient.test.ts",
         "packages/renderer/test/nitroSniper.test.ts",
+        "packages/renderer/test/platformSpoofer.test.ts",
         "packages/renderer/test/intlText.test.ts",
         "packages/renderer/test/silentcall.test.ts",
         "packages/renderer/test/discordHardened.test.ts",

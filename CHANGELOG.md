@@ -8,6 +8,9 @@
 - **Move from another mod:** in the Vantacord tab, pick a Vencord or Equicord settings export, or BetterDiscord's
   plugins.json or a CSS file. You see what changes before anything does: plugins turned on and off, their settings
   (only values that fit Vantacord's options) and CSS added after your QuickCSS. Only the picked file is read.
+- **Fixed: PlatformSpoofer logged you out.** It faked your whole device and cut Discord's connection every time it
+  started, and Discord ended those sessions. It now changes only the platform name when Discord connects, as
+  Equicord's version does, and applies when Discord reloads.
 - **Fixed:** a plugin that changes Discord's code, turned off and back on before reloading, now starts again
   instead of showing as on while doing nothing.
 

@@ -11,6 +11,8 @@ export default defineConfig(
         "release/**",
         "coverage/**",
         ".cache/**",
+        // Local helper scripts, not part of Vantacord (the folder is not committed).
+        ".claude/**",
         // Copied from Vencord and kept as upstream wrote it (checked by tsconfig.vencord.json instead).
         "packages/renderer/vendor/**",
         // Vencord's scripts for YouTube embed frames, run in those frames, kept as upstream wrote them.

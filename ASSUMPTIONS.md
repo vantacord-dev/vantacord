@@ -425,6 +425,10 @@ review. Nightcord is GPL-3.0-or-later. The review:
     - ported with changes: antiDMAll, autoJoin, autoReply, bigFileUpload, customStream, encryptedMessage,
       EnhancedRandomVoice, exportDM, messageCleaner, passcodeLock, platformSpoofer, previewHTML, savedMessages,
       SaveThem, SaveVideos, screenFreeze, SecureBookmarks, snipeAttachments, validSearch. The changes:
+        - platformSpoofer was later (2026-12-17) replaced by Equicord's version, as copied into Illegalcord at 36c7015:
+          Nightcord's faked the OS, device and user agent and closed the gateway on every start and stop, and Discord
+          logged the owner out. Equicord's patches the identify payload to change only `browser` (and, for VR, `os`
+          and `device`), applied on reload.
         - exportDM read the Discord token for direct API calls; Discord's own request module is used instead. Its HTML
           export, when opened in a browser, loads a component script and styles from cdn.jsdelivr.net and emoji from
           cdnjs (left as is: it runs in the browser that opens the file, not in Discord).
