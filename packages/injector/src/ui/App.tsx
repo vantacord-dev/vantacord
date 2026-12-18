@@ -44,8 +44,7 @@ export interface PageProps {
 
 // Opened in the default browser by the main process (only https links are allowed out).
 const GITHUB_URL = "https://github.com/vantacord/vantacord";
-// shortcut: empty until the project has a Discord invite; the button stays disabled until then.
-const DISCORD_URL = "";
+const DISCORD_URL = "https://discord.gg/vantacord";
 
 const MAX_LOGS = 2000;
 const MAX_BUILD_OUTPUT = 200_000;
