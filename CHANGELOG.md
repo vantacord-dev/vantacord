@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- **Discord button in the injector:** the button next to GitHub now opens the Vantacord server, discord.gg/vantacord,
+  in your browser.
+
 ## 0.1.2
 
 - **Tags on every plugin:** each plugin card shows what it's about (Voice, Privacy, Chat…) and the slash commands it
