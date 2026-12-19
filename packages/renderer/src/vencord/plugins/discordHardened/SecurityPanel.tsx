@@ -130,7 +130,7 @@ export function SecurityPanel() {
                 </div>
                 <Paragraph>Desktop proxy: {security.proxyStatus}.</Paragraph>
                 {security.proxyStatus === "Failed" ? <Notice.Warning>The desktop proxy could not be configured. Session requests remain blocked. Check the proxy settings and restart Discord.</Notice.Warning> : null}
-                {security.sandbox === false ? <Notice.Warning>The current Illegalcord loader requires an unsandboxed renderer. The sandbox is not active.</Notice.Warning> : null}
+                {security.sandbox === false ? <Notice.Warning>The renderer sandbox is not active in this window.</Notice.Warning> : null}
             </> : <Paragraph>Desktop protections could not be verified in this window.</Paragraph>}
         </section>
 

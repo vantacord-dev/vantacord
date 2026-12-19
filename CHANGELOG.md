@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4
+
+- **New GitHub home:** the injector's GitHub button opens github.com/vantacord-dev/vantacord, and the site moved to
+  vantacord-dev.github.io/vantacord.
+- **No other mods' names in plugin text:** CustomProfile's examples and a DiscordHardened warning named other mods.
+
 ## 0.1.3
 
 - **Discord button in the injector:** the button next to GitHub now opens the Vantacord server, discord.gg/vantacord,

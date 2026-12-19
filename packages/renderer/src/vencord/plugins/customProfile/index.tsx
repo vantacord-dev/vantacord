@@ -407,7 +407,7 @@ interface FakeConnection {
 const FAKE_PLATFORMS = [
     { id: "domain", label: "Domain / Site Web", icon: "/assets/b4376756bcbbf1ef.svg", placeholder: "nightcord.st", defaultUrl: (name: string) => name.startsWith("http") ? name : `https://${name}` },
     { id: "twitter", label: "X (Twitter)", icon: "/assets/a61999ae9bfb9658.svg", placeholder: "nightcord", defaultUrl: (name: string) => `https://x.com/${name.replace(/^@/, "")}` },
-    { id: "github", label: "GitHub", icon: "/assets/a35ff3e86ffa1eb2.svg", placeholder: "nightcord", defaultUrl: (name: string) => `https://github.com/${name}` },
+    { id: "github", label: "GitHub", icon: "/assets/a35ff3e86ffa1eb2.svg", placeholder: "vantacord-dev", defaultUrl: (name: string) => `https://github.com/${name}` },
     { id: "youtube", label: "YouTube", icon: "/assets/0fa530ba9c04ac32.svg", placeholder: "nightcord", defaultUrl: (name: string) => `https://youtube.com/@${name.replace(/^@/, "")}` },
     { id: "twitch", label: "Twitch", icon: "/assets/4fda00c96319c8ae.svg", placeholder: "nightcord", defaultUrl: (name: string) => `https://twitch.tv/${name}` },
     { id: "spotify", label: "Spotify", icon: "/assets/d5719388ffc613da.svg", placeholder: "nightcord", defaultUrl: (name: string) => `https://open.spotify.com/user/${name}` },
@@ -1666,7 +1666,7 @@ function ConnectionsPicker({ connections, onChange }: {
             }}>
                 <strong>{t("Profile Connections")}</strong>
                 <br />
-                {t("Add social links or custom domains (e.g. nightcord.st, X @tag, GitHub, Spotify, TikTok). These connections will appear directly on your Discord profile.")}
+                {t("Add social links or custom domains (e.g. vantacord-dev.github.io, X @tag, GitHub, Spotify, TikTok). These connections will appear directly on your Discord profile.")}
             </div>
 
             {/* List of active connections */}
@@ -1771,7 +1771,7 @@ function ConnectionsPicker({ connections, onChange }: {
                 {/* Form fields */}
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                     <Field
-                        label={platform === "domain" ? t("Domain / Website Name (e.g. nightcord.st)") : t("Account Name / Username")}
+                        label={platform === "domain" ? t("Domain / Website Name (e.g. vantacord-dev.github.io)") : t("Account Name / Username")}
                         value={name}
                         placeholder={currentPlat.placeholder || "nightcord"}
                         onChange={setName}
