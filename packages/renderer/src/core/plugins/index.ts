@@ -112,8 +112,12 @@ export class PluginManager {
     readonly #listeners = new Set<() => void>();
     #version = 0;
 
-    constructor(settings: SettingsStore) {
+    /** Safe mode: only required plugins run this session; choices are kept, not changed. */
+    readonly safeMode: boolean;
+
+    constructor(settings: SettingsStore, { safeMode = false } = {}) {
         this.#settings = settings;
+        this.safeMode = safeMode;
     }
 
     /** Bumped whenever a plugin starts, stops, fails or is turned on or off; lets the UI re-render. */
@@ -159,10 +163,15 @@ export class PluginManager {
         return true;
     }
 
-    #wanted(name: string): boolean {
+    /** The user's choice, or the default when they never chose. */
+    #chosen(name: string): boolean {
         const { def } = this.#entries.get(name) as Entry;
-        if (def.required) return true;
         return this.#settings.getPluginEnabled(name) ?? def.enabledByDefault === true;
+    }
+
+    #wanted(name: string): boolean {
+        if ((this.#entries.get(name) as Entry).def.required) return true;
+        return !this.safeMode && this.#chosen(name);
     }
 
     /**
@@ -341,6 +350,13 @@ export class PluginManager {
                 };
         }
         this.#settings.setPluginEnabled(name, enabled);
+        if (this.safeMode) {
+            // Saved for the next normal start; nothing runs in safe mode.
+            if (!enabled) await this.stop(name);
+            entry.restartNeeded = enabled;
+            this.#emit();
+            return { ok: true, restartNeeded: enabled };
+        }
         const hasPatches = !!entry.def.patches?.length;
         if (hasPatches && this.#patchesApplied) {
             entry.restartNeeded = !entry.restartNeeded;
@@ -360,7 +376,7 @@ export class PluginManager {
     /** The on/off choice for each optional plugin: the user's, or its default when they never chose. */
     choices(): Record<string, boolean> {
         const out: Record<string, boolean> = {};
-        for (const [name, entry] of this.#entries) if (!entry.def.required) out[name] = this.#wanted(name);
+        for (const [name, entry] of this.#entries) if (!entry.def.required) out[name] = this.#chosen(name);
         return out;
     }
 

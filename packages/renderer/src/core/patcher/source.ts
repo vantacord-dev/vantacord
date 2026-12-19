@@ -303,6 +303,8 @@ export interface DryRunResult {
     detail?: string;
     /** When it applies elsewhere: the first module it would break. */
     broken?: string;
+    /** The plugin expects this patch to miss sometimes. */
+    noWarn?: true;
 }
 
 /**
@@ -318,7 +320,12 @@ export function dryRunPatches(
 ): DryRunResult[] {
     const patches = plugins ? [...plugins].flatMap(p => prepare(p.name, p.patches ?? [])) : registered;
     return patches.map(patch => {
-        const base = { plugin: patch.plugin, find: String(patch.find), match: String(patch.match) };
+        const base = {
+            plugin: patch.plugin,
+            find: String(patch.find),
+            match: String(patch.match),
+            ...(patch.noWarn ? { noWarn: true as const } : {}),
+        };
         const candidates = [...sources].filter(([, source]) => contains(source, patch.find));
         if (candidates.length === 0) return { ...base, outcome: "noModule" };
         const changed: string[] = [];

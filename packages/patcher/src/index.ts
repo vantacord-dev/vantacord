@@ -7,7 +7,7 @@
 import { join } from "node:path";
 
 import type { WebContents } from "electron";
-import { app, ipcMain, session, shell, webFrameMain } from "electron";
+import { app, ipcMain, net, session, shell, webFrameMain } from "electron";
 import originalFs from "original-fs";
 
 import type { RuntimeInfo } from "@vantacord/shared";
@@ -50,7 +50,7 @@ function setUp(): void {
     log.info(
         `Vantacord ${VERSION} starting in Discord ${ctx.discord.channel ?? "?"} ${ctx.discord.version ?? "?"} (Electron ${process.versions.electron ?? "?"})`,
     );
-    const settings = new SettingsStore(paths.settingsFile, log.child("Settings"));
+    const settings = new SettingsStore(paths.settingsFile, log.child("Settings"), paths.settingsBackupsDir);
     const compatibility = checkCompatibility(process.versions.electron);
     const boot = decideBoot(readBootState(paths.bootStateFile));
     writeBootState(paths.bootStateFile, boot.next);
@@ -91,6 +91,11 @@ function setUp(): void {
         openExternal: url => shell.openExternal(url),
         onRendererReady,
         pluginHelpers,
+        fetchText: async url => {
+            const response = await net.fetch(url);
+            if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
+            return response.text();
+        },
     });
 
     preloadEverySession(app, paths.preloadFile, log.child("Window"));

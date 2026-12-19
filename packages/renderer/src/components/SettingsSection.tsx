@@ -3,18 +3,22 @@
 // Vantacord's settings: the Plugins, Profiles, QuickCSS and Vantacord tabs, shown in Vantacord's own window
 // (openSettings) and, when the Settings plugin's patch applies, inside Discord's settings.
 
-import type { RuntimeInfo } from "@vantacord/shared";
+import type { RuntimeInfo, SettingsBackup } from "@vantacord/shared";
 import { IPC_LIMITS, VERSION } from "@vantacord/shared";
 
 import { copyToClipboard } from "../api/utils";
 import type { ImportPlan, ImportPreview } from "../core/migrate";
 import { applyImport, MAX_IMPORT_BYTES, parseImport, previewImport } from "../core/migrate";
 import { getNative } from "../core/native";
+import { brokenPlugins } from "../core/health";
+import { runPatchReport } from "../core/patcher/report";
+import type { DryRunResult } from "../core/patcher/source";
 import { patchStatuses } from "../core/patcher/source";
-import type { PluginStatus } from "../core/plugins";
+import type { PluginManager, PluginStatus } from "../core/plugins";
 import type { SwitchResult } from "../core/profiles";
 import {
     ACTIVE_PROFILE_SETTING,
+    applyChoices,
     deleteProfile,
     isProfileCurrent,
     listProfiles,
@@ -24,16 +28,20 @@ import {
     switchProfile,
 } from "../core/profiles";
 import { QUICKCSS_SETTING } from "../core/quickcss";
+import { reloadInSafeMode } from "../core/safeMode";
+import type { SettingsStore } from "../core/settings";
+import { makeShareCode, parseShareCode } from "../core/share";
 import type { SettingsTab } from "../core/ui";
 import { removeLayer, setLayer, setSettingsOpener, useVantacord } from "../core/ui";
 import { React } from "../core/ui/react";
 import { showToast } from "../core/toast";
-import { findStore } from "../core/webpack";
+import { findStore, getWebpackRequire } from "../core/webpack";
 import { PluginCard } from "./PluginCard";
 import { hasSettings, PluginSettings } from "./PluginSettings";
 import { Button, ErrorBoundary, Forms, Select, Switch, TextArea, TextInput, useClosing } from "./ui";
 
 export const DEVTOOLS_SETTING = "enableDevTools";
+export const UPDATE_CHECK_SETTING = "checkForUpdates";
 
 type Filter = "all" | "enabled" | "disabled" | "failed";
 
@@ -256,6 +264,9 @@ export function ProfilesTab() {
                         <Button disabled={!name.trim()} onClick={save}>
                             Save profile
                         </Button>
+                        <Button variant="secondary" onClick={() => void copyShareCode(manager, settings)}>
+                            Copy share code
+                        </Button>
                     </div>
                 )}
             </Forms.FormField>
@@ -296,6 +307,13 @@ export function ProfilesTab() {
                                     }}
                                 >
                                     Save current plugins to it
+                                </Button>
+                                <Button
+                                    size="small"
+                                    variant="secondary"
+                                    onClick={() => void copyShareCode(manager, settings, profile.plugins)}
+                                >
+                                    Copy share code
                                 </Button>
                                 <Button
                                     size="small"
@@ -349,7 +367,163 @@ export function ProfilesTab() {
     );
 }
 
-/** Carries plugins, their settings and CSS over from Vencord, Equicord or BetterDiscord. */
+/** Broken plugins, safe mode and the full patch check. */
+export function HealthTab() {
+    const { settings, manager } = useVantacord();
+    const [checked, setChecked] = React.useState<DryRunResult[]>();
+    const [busy, setBusy] = React.useState<"check" | "off">();
+    if (!manager) return <Forms.FormText>The plugin manager is not running.</Forms.FormText>;
+
+    const broken = brokenPlugins(manager.status(), patchStatuses(), checked);
+    const fixable = broken.filter(b => !b.required);
+    const check = async () => {
+        const wreq = getWebpackRequire();
+        if (!wreq) return void showToast("Discord's code has not loaded yet.", { type: "failure" });
+        setBusy("check");
+        try {
+            const on = new Set(
+                manager
+                    .status()
+                    .filter(s => s.enabled)
+                    .map(s => s.name),
+            );
+            setChecked(
+                await runPatchReport(
+                    wreq,
+                    Object.values(manager.plugins).filter(p => on.has(p.name)),
+                ),
+            );
+        } catch (e) {
+            showToast(`The check failed: ${(e as Error).message}`, { type: "failure" });
+        } finally {
+            setBusy(undefined);
+        }
+    };
+    const turnOff = async () => {
+        setBusy("off");
+        try {
+            const result = await applyChoices(manager, Object.fromEntries(fixable.map(b => [b.name, false])));
+            reportSwitch(result, `Turned off ${list(fixable.map(b => b.name))}`);
+        } finally {
+            setBusy(undefined);
+        }
+    };
+
+    return (
+        <div>
+            <Forms.FormTitle tag="h2">Health</Forms.FormTitle>
+            {manager.safeMode && (
+                <div className="vc-banner" role="status">
+                    <span>Safe mode: only the plugins Vantacord needs are running. Your choices are kept.</span>
+                    <Button size="small" onClick={reloadDiscord}>
+                        Leave safe mode
+                    </Button>
+                </div>
+            )}
+            <Forms.FormSection title="Broken plugins">
+                <Forms.FormText muted>
+                    When Discord updates, plugins that change Discord&apos;s code can stop working. The full check loads
+                    every part of Discord and tests each patch without running it; it takes up to a minute.
+                </Forms.FormText>
+                {broken.length === 0 ? (
+                    <Forms.FormText className="vc-mt8">
+                        {checked ? "Every patch checked: nothing is broken." : "Nothing broken found so far."}
+                    </Forms.FormText>
+                ) : (
+                    <ul className="vc-list">
+                        {broken.map(b => (
+                            <li key={b.name}>
+                                <strong>{b.name}</strong>
+                                {b.required && " (needed by Vantacord, cannot be turned off)"}: {b.reasons.join("; ")}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                <div className="vc-toolbar-row vc-mt8">
+                    <Button disabled={!!busy || !fixable.length} onClick={() => void turnOff()}>
+                        Turn off broken plugins
+                    </Button>
+                    <Button variant="secondary" disabled={!!busy} onClick={() => void check()}>
+                        {busy === "check" ? "Checking…" : "Check every patch"}
+                    </Button>
+                </div>
+            </Forms.FormSection>
+            {!manager.safeMode && (
+                <Forms.FormSection title="Safe mode">
+                    <Forms.FormText muted>
+                        Starts Discord once with only the plugins Vantacord needs, so you can turn off the one causing
+                        trouble. You can also hold Shift while Discord starts (its window must have focus).
+                    </Forms.FormText>
+                    <Button variant="secondary" className="vc-mt8" onClick={() => void reloadInSafeMode(settings)}>
+                        Reload in safe mode
+                    </Button>
+                </Forms.FormSection>
+            )}
+        </div>
+    );
+}
+
+/** The automatic copies of the settings file (desktop), each one click from being put back. */
+function BackupsSection() {
+    const { settings } = useVantacord();
+    const native = getNative();
+    const [backups, setBackups] = React.useState<SettingsBackup[]>();
+    const [busy, setBusy] = React.useState(false);
+    React.useEffect(() => {
+        void native?.settings.backups?.().then(setBackups, () => setBackups([]));
+    }, [native]);
+    if (!native?.settings.restore) return null;
+
+    const restore = async (backup: SettingsBackup) => {
+        setBusy(true);
+        try {
+            await settings.flush();
+            await native.settings.restore?.(backup.name);
+            reloadDiscord();
+        } catch (e) {
+            showToast(`Could not restore: ${(e as Error).message}`, { type: "failure" });
+            setBusy(false);
+        }
+    };
+    return (
+        <Forms.FormSection title="Settings backups">
+            <Forms.FormText muted>
+                Vantacord keeps the last 10 versions of your settings, at most one an hour. Restoring one keeps a copy
+                of what you have now and reloads Discord.
+            </Forms.FormText>
+            {!backups ? null : backups.length === 0 ? (
+                <Forms.FormText className="vc-mt8">
+                    No backups yet: one is made the next time settings change.
+                </Forms.FormText>
+            ) : (
+                <ul className="vc-list">
+                    {backups.map(b => (
+                        <li key={b.name} className="vc-toolbar-row">
+                            <span>
+                                {new Date(b.time).toLocaleString()} ({(b.bytes / 1024).toFixed(1)} KB)
+                            </span>
+                            <Button size="small" variant="secondary" disabled={busy} onClick={() => void restore(b)}>
+                                Restore
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Forms.FormSection>
+    );
+}
+
+/** Copies a share code for `plugins` (default: the plugins on now). */
+async function copyShareCode(manager: PluginManager, settings: SettingsStore, plugins?: Record<string, boolean>) {
+    try {
+        await copyToClipboard(await makeShareCode(manager, settings, plugins));
+        showToast("Share code copied. Text settings are left out.", { type: "success" });
+    } catch (e) {
+        showToast(`Could not make a share code: ${(e as Error).message}`, { type: "failure" });
+    }
+}
+
+/** Carries plugins, their settings and CSS over from Vencord, Equicord or BetterDiscord, or from a share code. */
 function ImportSection() {
     const { settings, manager } = useVantacord();
     const native = getNative();
@@ -357,8 +531,19 @@ function ImportSection() {
     const [picked, setPicked] = React.useState<{ file: string; plan: ImportPlan; preview: ImportPreview }>();
     const [error, setError] = React.useState<string>();
     const [busy, setBusy] = React.useState(false);
+    const [code, setCode] = React.useState("");
     if (!manager) return null;
 
+    const readCode = async () => {
+        try {
+            const plan = await parseShareCode(code);
+            setPicked({ file: "the code", plan, preview: previewImport(manager, plan) });
+            setError(undefined);
+        } catch (e) {
+            setPicked(undefined);
+            setError((e as Error).message);
+        }
+    };
     const pick = async (file: File | undefined) => {
         if (input.current) input.current.value = "";
         if (!file) return;
@@ -386,6 +571,7 @@ function ImportSection() {
                 `Imported from ${picked.plan.source}${extras.length ? ` (${extras.join(", ")})` : ""}`,
             );
             setPicked(undefined);
+            setCode("");
         } catch (e) {
             setError((e as Error).message);
         } finally {
@@ -397,11 +583,12 @@ function ImportSection() {
     const settingCount = p ? Object.values(p.settings).reduce((a, b) => a + b, 0) : 0;
     const nothing = p && !p.turnOn.length && !p.turnOff.length && !settingCount && !p.cssBytes;
     return (
-        <Forms.FormSection title="Move from another mod">
+        <Forms.FormSection title="Import settings">
             <Forms.FormText muted>
                 Vencord or Equicord: open their settings, Backup &amp; Restore, Export Settings, and pick that file.
                 BetterDiscord: pick plugins.json from its data folder, or your custom.css or a theme. Only the file you
-                pick is read, and you see what changes before anything does.
+                pick is read, and you see what changes before anything does. A share code from a friend carries plugins
+                and their switches, numbers and choices, never text settings.
             </Forms.FormText>
             <input
                 ref={input}
@@ -413,6 +600,16 @@ function ImportSection() {
             <div className="vc-toolbar-row vc-mt8">
                 <Button variant="secondary" onClick={() => input.current?.click()}>
                     Pick a file…
+                </Button>
+                <TextInput
+                    aria-label="Share code"
+                    placeholder="Or paste a share code"
+                    value={code}
+                    onChange={setCode}
+                    onKeyDown={e => e.key === "Enter" && code.trim() && void readCode()}
+                />
+                <Button variant="secondary" disabled={!code.trim()} onClick={() => void readCode()}>
+                    Preview code
                 </Button>
                 {error && (
                     <span className="vc-error" role="alert">
@@ -594,6 +791,14 @@ export function VantacordTab() {
                         onChange={value => settings.setCore(DEVTOOLS_SETTING, value)}
                     />
                 )}
+                {native?.latestRelease && (
+                    <Switch
+                        label="Tell me when a new version is out"
+                        note="Asks GitHub for the latest release each time Discord starts. Off by default: it is the only time Vantacord goes online on its own. It never installs anything."
+                        checked={settings.getCore(UPDATE_CHECK_SETTING, false)}
+                        onChange={value => settings.setCore(UPDATE_CHECK_SETTING, value)}
+                    />
+                )}
                 {settingsPlugin && (
                     <ErrorBoundary what="Settings options">
                         <PluginSettings plugin={settingsPlugin} />
@@ -604,6 +809,7 @@ export function VantacordTab() {
                 </Button>
             </Forms.FormSection>
             <ImportSection />
+            <BackupsSection />
             <Forms.FormSection title="About">
                 <pre className="vc-pre" aria-label="Version and diagnostics">
                     {text}
@@ -630,6 +836,7 @@ const TABS: { id: SettingsTab; label: string }[] = [
     { id: "plugins", label: "Plugins" },
     { id: "profiles", label: "Profiles" },
     { id: "quickcss", label: "QuickCSS" },
+    { id: "health", label: "Health" },
     { id: "vantacord", label: "Vantacord" },
 ];
 
@@ -642,6 +849,8 @@ export function SettingsTabContent({ tab, plugin }: { tab: SettingsTab; plugin?:
                 <ProfilesTab />
             ) : tab === "quickcss" ? (
                 <QuickCssTab />
+            ) : tab === "health" ? (
+                <HealthTab />
             ) : (
                 <VantacordTab />
             )}

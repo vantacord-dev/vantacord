@@ -9,6 +9,7 @@ import type { RuntimeInfo } from "@vantacord/shared";
 import { IPC_CHANNELS, IPC_LIMITS } from "@vantacord/shared";
 
 import {
+    latestReleaseVersion,
     isTrustedSender,
     registerIpc,
     validateCss,
@@ -247,6 +248,27 @@ describe("registerIpc", () => {
         await expect(
             t.invoke(IPC_CHANNELS.pluginHelper, fakeEvent(7, "https://evil.example/"), "Echo", "echo", []),
         ).rejects.toThrow(/untrusted/);
+    });
+});
+
+describe("latestReleaseVersion", () => {
+    const manifest = JSON.stringify({
+        format: 1,
+        name: "vantacord",
+        version: "9.9.9",
+        commit: "c",
+        createdAt: "t",
+        buildHash: "h",
+        files: [],
+    });
+
+    it("stays offline unless the user turned the check on", async () => {
+        let asked = 0;
+        const fetchText = async () => (asked++, manifest);
+        expect(await latestReleaseVersion({}, fetchText)).toBeNull();
+        expect(asked).toBe(0);
+        expect(await latestReleaseVersion({ core: { checkForUpdates: true } }, fetchText)).toBe("9.9.9");
+        await expect(latestReleaseVersion({ core: { checkForUpdates: true } }, async () => "{}")).rejects.toThrow();
     });
 });
 

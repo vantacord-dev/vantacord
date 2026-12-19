@@ -4,6 +4,7 @@ export const APP_NAME = "Vantacord";
 export const APP_SLUG = "vantacord";
 export const PACKAGE_SCOPE = "@vantacord";
 export const LICENSE = "GPL-3.0-or-later";
+export const GITHUB_REPO_URL = "https://github.com/vantacord-dev/vantacord";
 
 /** Must equal the root package.json version; `pnpm validate` enforces this. */
 export const VERSION = "0.1.4";

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Health tab:** lists turned-on plugins that broke, usually after a Discord update: ones that failed to start,
+  patches that broke Discord's code, and, after "Check every patch", patches whose code Discord no longer has. One
+  button turns the broken ones off. A toast says so when new ones break.
+- **Safe mode:** "Reload in safe mode" in the Health tab, or hold Shift while Discord starts, runs Discord once with only
+  the plugins Vantacord needs. Your choices stay as they were.
+- **Share codes:** "Copy share code" in the Profiles tab makes a short code of your plugins and their switches, numbers
+  and choices. A friend pastes it under Import settings and sees what changes first. Text settings (keys, webhooks,
+  messages) never go in a code, and a code cannot set them.
+- **Settings backups:** the last 10 versions of your settings are kept, at most one an hour. Restore one from the
+  Vantacord tab; what you had is backed up first.
+- **New-version notice, off by default:** turn on "Tell me when a new version is out" and Vantacord asks GitHub at
+  start-up. A toast opens the download page; nothing is installed for you.
+
 ## 0.1.4
 
 - **New GitHub home:** the injector's GitHub button opens github.com/vantacord-dev/vantacord, and the site moved to

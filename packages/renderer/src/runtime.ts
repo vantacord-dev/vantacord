@@ -4,8 +4,8 @@
 // Order matters: settings and plugin patches must be in place before the webpack hook catches
 // Discord's modules. Any failure here is logged and leaves Discord running unmodified.
 
-import type { JsonObject } from "@vantacord/shared";
-import { VERSION } from "@vantacord/shared";
+import type { JsonObject, VantacordNative } from "@vantacord/shared";
+import { compareVersions, GITHUB_REPO_URL, VERSION } from "@vantacord/shared";
 
 import plugins, { installVencordCompat, startVencordCompat } from "~plugins";
 
@@ -19,7 +19,10 @@ import { startServerRules } from "./core/profiles";
 import { startQuickCss } from "./core/quickcss";
 import type { SettingsBackend } from "./core/settings";
 import { memoryBackend, setActiveSettings, SettingsStore } from "./core/settings";
-import { startUi } from "./core/ui";
+import { brokenPlugins } from "./core/health";
+import { takeSafeModeRequest, watchSafeModeKey } from "./core/safeMode";
+import { showToast } from "./core/toast";
+import { openSettings, startUi } from "./core/ui";
 import { runPatchReport } from "./core/patcher/report";
 import { getWebpackRequire, installWebpackHook, seenRuntimes, webpackFound } from "./core/webpack";
 import { Common, commonsReady, createRootReady, recheckCommons, watchCommons } from "./core/webpack/common";
@@ -59,6 +62,35 @@ function webpackChunkGlobals(): Record<string, number> {
     return found;
 }
 
+/** Core setting: the broken plugins last toasted about, so the same ones are not announced every start. */
+const HEALTH_NOTICE_SETTING = "healthNotified";
+const RELEASE_NOTICE_SETTING = "releaseNotified";
+
+function noticeBrokenPlugins(manager: PluginManager, settings: SettingsStore): void {
+    const broken = brokenPlugins(manager.status(), patchStatuses()).map(b => b.name);
+    const key = broken.join(",");
+    if (key === settings.getCore(HEALTH_NOTICE_SETTING, "")) return;
+    settings.setCore(HEALTH_NOTICE_SETTING, key);
+    if (!broken.length) return;
+    showToast(
+        `${broken.length === 1 ? `${broken[0]} looks` : `${broken.length} plugins look`} broken, maybe after a Discord update. Click to see.`,
+        { type: "failure", duration: 15_000, onClick: () => openSettings("health") },
+    );
+}
+
+/** Opt-in: a notice when GitHub has a newer release. It opens the download page; nothing is installed. */
+async function noticeNewRelease(native: VantacordNative | undefined, settings: SettingsStore): Promise<void> {
+    if (!settings.getCore("checkForUpdates", false) || !native?.latestRelease) return;
+    const latest = await native.latestRelease();
+    if (!latest || compareVersions(latest, VERSION) <= 0 || settings.getCore(RELEASE_NOTICE_SETTING, "") === latest)
+        return;
+    settings.setCore(RELEASE_NOTICE_SETTING, latest);
+    showToast(`Vantacord ${latest} is out (you have ${VERSION}). Click to open the download page.`, {
+        duration: 0,
+        onClick: () => void native.openExternal(`${GITHUB_REPO_URL}/releases/latest`),
+    });
+}
+
 function start(): void {
     const native = getNative();
     const capabilities = detectCapabilities();
@@ -82,7 +114,10 @@ function start(): void {
     installVencordCompat();
     startVencordCompat();
 
-    const manager = new PluginManager(settings);
+    const safeMode = takeSafeModeRequest(settings);
+    const manager = new PluginManager(settings, { safeMode });
+    // Holding Shift counts until Discord's shared modules load, when plugins start.
+    if (!safeMode) watchSafeModeKey(settings, commonsReady);
     setActivePlugins(manager);
     for (const plugin of plugins) manager.register(plugin);
 
@@ -124,16 +159,28 @@ function start(): void {
 
     void commonsReady.then(async () => {
         await manager.startAll();
-        startServerRules(settings, manager);
+        if (safeMode) {
+            logger.warn("Safe mode: only required plugins run this time");
+            showToast("Safe mode: only the plugins Vantacord needs are running. Reload Discord to leave it.", {
+                duration: 10_000,
+            });
+        } else startServerRules(settings, manager);
+        void noticeNewRelease(native, settings).catch((error: unknown) =>
+            logger.warn("Checking for a new version failed", error),
+        );
         // Development: a one-off report on every patch (see core/patcher/report.ts).
         if (settings.getCore("patchReportOnStart", false)) {
             settings.setCore("patchReportOnStart", false);
             setTimeout(() => {
                 const wreq = getWebpackRequire();
-                if (wreq) void runPatchReport(wreq, Object.values(manager.plugins));
+                if (wreq)
+                    runPatchReport(wreq, Object.values(manager.plugins)).catch((error: unknown) =>
+                        logger.error("Patch report failed", error),
+                    );
             }, PATCH_REPORT_DELAY_MS / 3);
         }
         setTimeout(() => {
+            noticeBrokenPlugins(manager, settings);
             // Most of these are features Discord loads on first use, so one line, not a warning per patch.
             const waiting = unappliedPatches(patchStatuses()).filter(p => !p.noWarn);
             if (waiting.length)

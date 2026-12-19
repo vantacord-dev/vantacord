@@ -36,6 +36,8 @@ const native: VantacordNative = {
             ipcRenderer.on(IPC_CHANNELS.settingsChanged, wrapped);
             return () => void ipcRenderer.removeListener(IPC_CHANNELS.settingsChanged, wrapped);
         },
+        backups: () => ipcRenderer.invoke(IPC_CHANNELS.listSettingsBackups),
+        restore: name => ipcRenderer.invoke(IPC_CHANNELS.restoreSettingsBackup, name),
     },
     quickCss: {
         get: () => ipcRenderer.invoke(IPC_CHANNELS.getQuickCss),
@@ -54,6 +56,7 @@ const native: VantacordNative = {
     },
     log: (level, scope, message, ...data) => ipcRenderer.send(IPC_CHANNELS.log, level, scope, message, data),
     openExternal: url => ipcRenderer.invoke(IPC_CHANNELS.openExternal, url),
+    latestRelease: () => ipcRenderer.invoke(IPC_CHANNELS.latestRelease),
     pluginHelper: (plugin, method, ...args) => ipcRenderer.invoke(IPC_CHANNELS.pluginHelper, plugin, method, args),
 };
 

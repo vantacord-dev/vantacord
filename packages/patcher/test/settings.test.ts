@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createFileSink, writeFileAtomicSync } from "../src/files";
 import { runtimePaths } from "../src/paths";
-import { coreFlag, SettingsStore } from "../src/settings";
+import { BACKUP_EVERY_MS, BACKUP_KEEP, coreFlag, SettingsStore } from "../src/settings";
 import { must, memoryLogger, tempDir } from "./helpers";
 
 let dir: string;
@@ -33,6 +33,28 @@ describe("SettingsStore", () => {
         store.set({ core: { enableDevTools: true } });
         expect(new SettingsStore(file, log).get()).toEqual({ core: { enableDevTools: true } });
         expect(readdirSync(dirname(file))).toEqual(["settings.json"]); // no temp files left behind
+    });
+
+    it("backs up at most once an hour, keeps the newest ones, and restores one", () => {
+        const file = join(dir, "settings", "settings.json");
+        const backups = join(dir, "settings", "backups");
+        let now = 1_700_000_000_000;
+        const store = new SettingsStore(file, memoryLogger().log, backups, () => now);
+        store.set({ n: 0 }); // nothing to back up yet
+        store.set({ n: 1 }); // backs up { n: 0 }
+        store.set({ n: 2 }); // too soon
+        expect(store.backups().map(b => b.time)).toEqual([now]);
+        for (let i = 3; i < 3 + BACKUP_KEEP + 2; i++) {
+            now += BACKUP_EVERY_MS;
+            store.set({ n: i });
+        }
+        const kept = store.backups();
+        expect(kept).toHaveLength(BACKUP_KEEP);
+        expect(JSON.parse(readFileSync(join(backups, must(kept[0]).name), "utf8"))).toEqual({ n: 3 + BACKUP_KEEP });
+        const oldest = must(kept[kept.length - 1]);
+        expect(store.restore(oldest.name)).toEqual(store.get());
+        expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(store.get());
+        expect(() => store.restore("../settings.json")).toThrow(/Not a settings backup/);
     });
 
     it("moves a damaged file aside instead of overwriting it", () => {

@@ -1,14 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { existsSync, readFileSync, renameSync } from "node:fs";
+import {
+    copyFileSync,
+    existsSync,
+    mkdirSync,
+    readdirSync,
+    readFileSync,
+    renameSync,
+    statSync,
+    unlinkSync,
+} from "node:fs";
+import { join } from "node:path";
 
-import type { JsonObject, Logger } from "@vantacord/shared";
+import type { JsonObject, Logger, SettingsBackup } from "@vantacord/shared";
 
 import { writeFileAtomicSync } from "./files";
 
 function isPlainObject(value: unknown): value is JsonObject {
     return !!value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype;
 }
+
+/** Backups kept, and how often a save makes one (the file as it was before that save). */
+export const BACKUP_KEEP = 10;
+export const BACKUP_EVERY_MS = 60 * 60 * 1000;
+const BACKUP_NAME = /^settings-(\d{13})\.json$/;
 
 /**
  * The renderer's settings, one JSON object in <data>/settings/settings.json. It lives outside the
@@ -20,9 +35,14 @@ export class SettingsStore {
     #cache: JsonObject | null = null;
     readonly #listeners = new Set<(settings: JsonObject) => void>();
 
-    constructor(file: string, log: Logger) {
+    readonly #backupsDir: string | undefined;
+    readonly #now: () => number;
+
+    constructor(file: string, log: Logger, backupsDir?: string, now = Date.now) {
         this.#file = file;
         this.#log = log;
+        this.#backupsDir = backupsDir;
+        this.#now = now;
     }
 
     get(): JsonObject {
@@ -32,6 +52,7 @@ export class SettingsStore {
     }
 
     set(settings: JsonObject): void {
+        this.#backUp(false);
         writeFileAtomicSync(this.#file, JSON.stringify(settings, null, 4) + "\n");
         this.#cache = settings;
         for (const listener of this.#listeners) {
@@ -46,6 +67,48 @@ export class SettingsStore {
     /** Calls `listener` after each save. */
     onChange(listener: (settings: JsonObject) => void): void {
         this.#listeners.add(listener);
+    }
+
+    /** Saved copies, newest first. */
+    backups(): SettingsBackup[] {
+        if (!this.#backupsDir || !existsSync(this.#backupsDir)) return [];
+        const out: SettingsBackup[] = [];
+        for (const name of readdirSync(this.#backupsDir)) {
+            const time = BACKUP_NAME.exec(name)?.[1];
+            if (!time) continue;
+            try {
+                out.push({ name, time: Number(time), bytes: statSync(join(this.#backupsDir, name)).size });
+            } catch {
+                // Removed meanwhile.
+            }
+        }
+        return out.sort((a, b) => b.time - a.time);
+    }
+
+    /** Puts a backup back (backing up the current settings first) and returns it. */
+    restore(name: string): JsonObject {
+        if (!this.#backupsDir || !BACKUP_NAME.test(name)) throw new Error("Not a settings backup");
+        const parsed: unknown = JSON.parse(readFileSync(join(this.#backupsDir, name), "utf8"));
+        if (!isPlainObject(parsed)) throw new Error("That backup is not a settings object");
+        this.#backUp(true);
+        this.set(parsed);
+        return parsed;
+    }
+
+    #backUp(force: boolean): void {
+        const dir = this.#backupsDir;
+        if (!dir || !existsSync(this.#file)) return;
+        try {
+            const now = this.#now();
+            const newest = this.backups()[0];
+            if (!force && newest && now - newest.time < BACKUP_EVERY_MS) return;
+            mkdirSync(dir, { recursive: true });
+            copyFileSync(this.#file, join(dir, `settings-${String(Math.max(now, (newest?.time ?? 0) + 1))}.json`));
+            for (const old of this.backups().slice(BACKUP_KEEP)) unlinkSync(join(dir, old.name));
+        } catch (error) {
+            // A failed backup must not stop the save.
+            this.#log.warn("Could not back up the settings", error);
+        }
     }
 
     #read(): JsonObject {

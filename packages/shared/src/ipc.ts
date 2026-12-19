@@ -12,6 +12,12 @@ export const IPC_CHANNELS = {
     setSettings: "vantacord:settings:set",
     /** main → renderer: JsonObject, when another Discord window saved the settings */
     settingsChanged: "vantacord:settings:changed",
+    /** invoke → SettingsBackup[], newest first */
+    listSettingsBackups: "vantacord:settings:backups",
+    /** invoke(name) → void. Every window gets settingsChanged with the restored settings. */
+    restoreSettingsBackup: "vantacord:settings:restore",
+    /** invoke → string | null: the version of the latest release on GitHub. Only when the user turned it on. */
+    latestRelease: "vantacord:release:latest",
     /** invoke → string */
     getQuickCss: "vantacord:quickcss:get",
     /** invoke(string) → void */
@@ -71,6 +77,14 @@ export interface RuntimeInfo {
     safeMode: boolean;
 }
 
+/** An automatic copy of the settings file. */
+export interface SettingsBackup {
+    name: string;
+    /** When it was made, in ms since 1970. */
+    time: number;
+    bytes: number;
+}
+
 /** What the preload exposes to Discord's page as `window.VantacordNative`. */
 export interface VantacordNative {
     settings: {
@@ -78,6 +92,9 @@ export interface VantacordNative {
         set(settings: JsonObject): Promise<void>;
         /** Called with the whole settings when another Discord window saved them; returns an unsubscribe function. */
         onChange(listener: (settings: JsonObject) => void): () => void;
+        /** Desktop only. */
+        backups?(): Promise<SettingsBackup[]>;
+        restore?(name: string): Promise<void>;
     };
     quickCss: {
         get(): Promise<string>;
@@ -91,6 +108,8 @@ export interface VantacordNative {
     };
     log(level: LogLevel, scope: string, message: string, ...data: JsonValue[]): void;
     openExternal(url: string): Promise<void>;
+    /** Asks GitHub for the latest release's version; null when it cannot tell. */
+    latestRelease?(): Promise<string | null>;
     /** Calls a plugin's main-process helper (its native.ts). Refused unless the plugin is enabled. */
     pluginHelper(plugin: string, method: string, ...args: JsonValue[]): Promise<unknown>;
 }

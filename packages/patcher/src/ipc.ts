@@ -8,12 +8,21 @@ import { basename, dirname } from "node:path";
 import type { IpcMain, IpcMainEvent, IpcMainInvokeEvent, WebContents } from "electron";
 
 import type { JsonObject, JsonValue, Logger, RuntimeInfo } from "@vantacord/shared";
-import { EXTERNAL_URL_PROTOCOLS, IPC_CHANNELS, IPC_LIMITS, isLogLevel } from "@vantacord/shared";
+import {
+    EXTERNAL_URL_PROTOCOLS,
+    GITHUB_REPO_URL,
+    IPC_CHANNELS,
+    IPC_LIMITS,
+    isLogLevel,
+    parseReleaseManifest,
+    RELEASE_MANIFEST_FILE,
+} from "@vantacord/shared";
 
 import { isDiscordUrl } from "./browserWindow";
 import { writeFileAtomicSync } from "./files";
 import type { RuntimePaths } from "./paths";
 import type { SettingsStore } from "./settings";
+import { coreFlag } from "./settings";
 
 export class IpcValidationError extends Error {
     constructor(message: string) {
@@ -145,6 +154,21 @@ export interface IpcDeps {
     onRendererReady: (sender: WebContents) => void;
     /** Plugins' main-process helpers, by plugin name. */
     pluginHelpers?: PluginHelpers;
+    /** GET a URL as text (for the opt-in release check). */
+    fetchText?: (url: string) => Promise<string>;
+}
+
+export const LATEST_RELEASE_URL = `${GITHUB_REPO_URL}/releases/latest/download/${RELEASE_MANIFEST_FILE}`;
+
+/** The latest release's version, when the user turned the check on. Only shown, never installed, so the signature is not needed here. */
+export async function latestReleaseVersion(
+    settings: JsonObject,
+    fetchText: ((url: string) => Promise<string>) | undefined,
+): Promise<string | null> {
+    if (!coreFlag(settings, "checkForUpdates") || !fetchText) return null;
+    const text = await fetchText(LATEST_RELEASE_URL);
+    if (text.length > 256 * 1024) return null;
+    return parseReleaseManifest(JSON.parse(text)).version;
 }
 
 /** Only the top frame of a page showing Discord may call the bridge; iframes and other pages may not. */
@@ -188,6 +212,19 @@ export function registerIpc(deps: IpcDeps): { broadcastQuickCss: () => Promise<v
         for (const contents of subscribers)
             if (contents !== event.sender && !contents.isDestroyed()) contents.send(IPC_CHANNELS.settingsChanged, next);
     });
+    handle(IPC_CHANNELS.listSettingsBackups, () => settings.backups());
+    handle(IPC_CHANNELS.restoreSettingsBackup, name => {
+        if (typeof name !== "string") throw new IpcValidationError("Backup name must be a string");
+        const restored = settings.restore(name);
+        for (const contents of subscribers)
+            if (!contents.isDestroyed()) contents.send(IPC_CHANNELS.settingsChanged, restored);
+    });
+    handle(IPC_CHANNELS.latestRelease, () =>
+        latestReleaseVersion(settings.get(), deps.fetchText).catch((error: unknown) => {
+            log.warn("Could not check for a new release", error);
+            return null;
+        }),
+    );
     handle(IPC_CHANNELS.getQuickCss, () => readFile(paths.quickCssFile, "utf8").catch(() => ""));
     handle(IPC_CHANNELS.setQuickCss, value => writeFileAtomicSync(paths.quickCssFile, validateCss(value)));
     sync(IPC_CHANNELS.getRuntimeInfo, () => deps.runtimeInfo);

@@ -13,6 +13,7 @@ export interface RuntimePaths {
     rendererFile: string;
     settingsDir: string;
     settingsFile: string;
+    settingsBackupsDir: string;
     quickCssFile: string;
     logsDir: string;
     stateDir: string;
@@ -30,6 +31,7 @@ export function runtimePaths(runtimeDir: string): RuntimePaths {
         rendererFile: join(runtimeDir, "renderer.js"),
         settingsDir,
         settingsFile: join(settingsDir, "settings.json"),
+        settingsBackupsDir: join(settingsDir, "backups"),
         quickCssFile: join(settingsDir, "quickCss.css"),
         logsDir: join(dataDir, "logs"),
         stateDir,

@@ -145,6 +145,7 @@ export function addSection(layout: unknown, builderKey: unknown, location: Sideb
             sidebarEntry("vantacord", "Vantacord"),
             sidebarEntry("plugins", "Plugins"),
             sidebarEntry("quickcss", "QuickCSS"),
+            sidebarEntry("health", "Health"),
         ],
     };
     const place = PLACES[location];

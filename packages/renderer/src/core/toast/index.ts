@@ -9,6 +9,8 @@ export interface ToastOptions {
     type?: ToastType;
     /** Milliseconds before it hides itself. 0 keeps it until clicked. Default 4000. */
     duration?: number;
+    /** Runs when the toast is clicked, before it hides. */
+    onClick?: () => void;
 }
 
 export interface ToastHandle {
@@ -74,7 +76,13 @@ export function showToast(message: string, options: ToastOptions = {}): ToastHan
         toast.classList.add("vc-hiding");
         setTimeout(() => toast.remove(), 200);
     };
-    toast.addEventListener("click", dismiss);
+    toast.addEventListener("click", () => {
+        try {
+            options.onClick?.();
+        } finally {
+            dismiss();
+        }
+    });
     if (duration > 0) timer = setTimeout(dismiss, duration);
     return { dismiss };
 }

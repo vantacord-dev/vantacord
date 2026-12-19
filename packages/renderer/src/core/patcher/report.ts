@@ -4,11 +4,12 @@
 // own chunk loader, as if each feature had been opened), then checks every registered source patch
 // against every module's source without running any of it. The idea follows Vencord's patch
 // reporter (loadLazyChunks), written for Vantacord's patcher.
-// Started by the core setting `patchReportOnStart`, which it clears; never runs on its own.
+// Started by the core setting `patchReportOnStart`, which it clears, or by the Health tab; never runs on its own.
 
 import { logger } from "../logger";
 import { factorySource, type WebpackRequire } from "../webpack";
 import type { PatchDefinition } from "../../api/types";
+import type { DryRunResult } from "./source";
 import { dryRunPatches } from "./source";
 
 const log = logger.child("PatchReport");
@@ -58,12 +59,9 @@ async function loadAllChunks(wreq: WebpackRequire & { e: (id: string) => Promise
 export async function runPatchReport(
     wreq: WebpackRequire,
     plugins?: Iterable<{ name: string; patches?: readonly PatchDefinition[] }>,
-): Promise<void> {
+): Promise<DryRunResult[]> {
     const loader = (wreq as { e?: unknown }).e;
-    if (typeof loader !== "function") {
-        log.error("Discord's chunk loader was not found; no report");
-        return;
-    }
+    if (typeof loader !== "function") throw new Error("Discord's chunk loader was not found");
     const started = Date.now();
     const chunks = await loadAllChunks(wreq as WebpackRequire & { e: (id: string) => Promise<unknown> });
     const sources = moduleSources(wreq);
@@ -79,4 +77,5 @@ export async function runPatchReport(
         const detail = result.broken ? `applies in ${result.detail}, breaks ${result.broken}` : (result.detail ?? "");
         log.warn(`${result.outcome}: ${result.plugin} (find: ${result.find}) ${result.match} ${detail}`);
     }
+    return results;
 }

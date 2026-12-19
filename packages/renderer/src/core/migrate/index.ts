@@ -17,14 +17,17 @@ import type { SwitchResult } from "../profiles";
 import { applyChoices } from "../profiles";
 import type { SettingsStore } from "../settings";
 import { decode, encode } from "../settings";
+import type { OptionType } from "../../api/types";
 
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 export interface ImportPlan {
-    source: "Vencord" | "BetterDiscord";
+    source: "Vencord" | "BetterDiscord" | "a share code";
     /** Plugin name as the other mod spells it -> on/off choice and raw settings. */
     plugins: Record<string, { enabled?: boolean; settings: JsonObject }>;
     css?: string;
+    /** Only settings of these option types are taken (share codes: no text settings). */
+    onlyTypes?: ReadonlySet<OptionType>;
 }
 
 export interface ImportPreview {
@@ -95,12 +98,17 @@ function match(manager: PluginManager, name: string, installed: string[]): strin
 }
 
 /** Settings from the other mod that fit the plugin's option definitions, as stored JSON. */
-function fittingSettings(manager: PluginManager, plugin: string, raw: JsonObject): JsonObject {
+function fittingSettings(
+    manager: PluginManager,
+    plugin: string,
+    raw: JsonObject,
+    onlyTypes?: ReadonlySet<OptionType>,
+): JsonObject {
     const schema = manager.definition(plugin)?.settings ?? {};
     const out: JsonObject = {};
     for (const [key, value] of Object.entries(raw)) {
         const def = schema[key];
-        if (!def) continue;
+        if (!def || (onlyTypes && !onlyTypes.has(def.type))) continue;
         try {
             const decoded = decode(def, value as JsonValue);
             if (decoded !== undefined) out[key] = encode(def, decoded);
@@ -127,7 +135,7 @@ export function previewImport(manager: PluginManager, plan: ImportPlan): ImportP
         }
         if (entry.enabled !== undefined && ours in now && now[ours] !== entry.enabled)
             (entry.enabled ? preview.turnOn : preview.turnOff).push(ours);
-        const count = Object.keys(fittingSettings(manager, ours, entry.settings)).length;
+        const count = Object.keys(fittingSettings(manager, ours, entry.settings, plan.onlyTypes)).length;
         if (count) preview.settings[ours] = count;
     }
     if (plan.css) {
@@ -163,7 +171,7 @@ export async function applyImport(
         const ours = match(manager, name, installed);
         if (!ours) continue;
         if (entry.enabled !== undefined) wanted[ours] = entry.enabled;
-        const fit = fittingSettings(manager, ours, entry.settings);
+        const fit = fittingSettings(manager, ours, entry.settings, plan.onlyTypes);
         if (Object.keys(fit).length) {
             Object.assign(settings.pluginData(ours), fit);
             settings.markPluginChanged(ours);
