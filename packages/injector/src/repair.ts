@@ -7,7 +7,7 @@ import { exists, moveFile, sha256File } from "./fsutil";
 import type { OperationContext } from "./install";
 import {
     appArchive,
-    deployRuntime,
+    deployBundledRuntime,
     ensureClosed,
     failure,
     installSteps,
@@ -104,7 +104,7 @@ export async function repair(installation: DiscordInstallation, ctx: OperationCo
             );
         const runtime = await tx.step(
             "deploy-runtime",
-            () => deployRuntime(ctx.runtimeSource, ctx.paths, ctx.log),
+            () => deployBundledRuntime(ctx),
             r => r.undo(),
         );
         const originalSha = await sha256File(original);

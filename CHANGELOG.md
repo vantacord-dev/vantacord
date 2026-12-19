@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.1.5
+
+- **Update from the injector:** the Dashboard has "Check for updates". It asks GitHub for the latest release only when
+  you click, checks its signature and every file's SHA-256, installs the new Vantacord and, on Windows, runs the new
+  setup so the injector updates itself too. Your settings are kept.
+- **Fixed: a Discord update could put an older Vantacord back.** Repairing after a Discord update used the injector's
+  own copy even when a newer release was installed. It now keeps the newer one.
 
 - **Health tab:** lists turned-on plugins that broke, usually after a Discord update: ones that failed to start,
   patches that broke Discord's code, and, after "Check every patch", patches whose code Discord no longer has. One

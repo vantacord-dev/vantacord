@@ -143,3 +143,11 @@ export async function startDiscord(
     child.on("error", error => log.error(`Failed to start ${installation.name}`, error));
     child.unref();
 }
+
+/** Starts a downloaded, hash-checked setup program on its own; the injector quits right after so it can replace it. */
+export function runSetup(path: string, log: Logger): void {
+    log.info(`Starting ${path}`);
+    const child = spawn(path, [], { detached: true, stdio: "ignore" });
+    child.on("error", error => log.error("The setup did not start", error));
+    child.unref();
+}

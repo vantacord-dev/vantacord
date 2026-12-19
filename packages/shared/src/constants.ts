@@ -7,7 +7,7 @@ export const LICENSE = "GPL-3.0-or-later";
 export const GITHUB_REPO_URL = "https://github.com/vantacord-dev/vantacord";
 
 /** Must equal the root package.json version; `pnpm validate` enforces this. */
-export const VERSION = "0.1.4";
+export const VERSION = "0.1.5";
 
 /** Minimum Node.js for development tooling; must match "engines" in the root package.json. */
 export const MIN_NODE_VERSION = "22.12.0";

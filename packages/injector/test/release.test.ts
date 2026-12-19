@@ -11,7 +11,10 @@ import type { ReleaseManifest } from "@vantacord/shared";
 
 import { resolvePaths } from "../src/paths";
 import type { InjectorPaths } from "../src/paths";
+import type { OperationContext } from "../src/install";
+import { deployBundledRuntime } from "../src/install";
 import { installRelease, verifyReleaseSignature } from "../src/release";
+import { checkForUpdate, downloadUpdate } from "../src/update";
 import { extractZip, isSafeEntryName, writeZip } from "../src/zip";
 import { tempDir } from "./helpers";
 
@@ -147,5 +150,62 @@ describe("installing a release", () => {
         const empty = makeRelease("3.0.0", privateKey, { "readme.txt": "no runtime" });
         await expect(installRelease(empty, { paths, log, keys: [publicKey] })).rejects.toThrow(/no patcher\.js/);
         expect(readFileSync(join(paths.runtimeDir, "renderer.js"), "utf8")).toBe("r1.9.0");
+    });
+});
+
+describe("updating from GitHub", () => {
+    /** Serves a release folder by file name, the way GitHub serves release downloads. */
+    const serve = (folder: string, edit: (name: string, bytes: Buffer) => Buffer = (_n, b) => b) => {
+        const asked: string[] = [];
+        const fetch = async (url: string) => {
+            asked.push(url);
+            const name = url.split("/").pop() ?? "";
+            try {
+                return new Response(new Uint8Array(edit(name, readFileSync(join(folder, name)))));
+            } catch {
+                return new Response("missing", { status: 404 });
+            }
+        };
+        return { fetch, asked };
+    };
+
+    it("checks the signature, downloads by version and installs a newer release", async () => {
+        const { privateKey, publicKey } = keyPair();
+        const { fetch, asked } = serve(makeRelease("1.3.0", privateKey));
+        const check = await checkForUpdate(fetch, { keys: [publicKey], current: "1.2.0" });
+        expect(check).toMatchObject({ newer: true, manifest: { version: "1.3.0" } });
+        const download = await downloadUpdate(fetch, check);
+        expect(download.setup).toBeNull();
+        expect(asked.at(-1)).toMatch(/\/releases\/download\/v1\.3\.0\/runtime\.zip$/);
+        await installRelease(download.dir, { paths, log, keys: [publicKey] });
+        expect(readFileSync(join(paths.runtimeDir, "renderer.js"), "utf8")).toBe("r1.3.0");
+        expect((await checkForUpdate(fetch, { keys: [publicKey], current: "1.3.0" })).newer).toBe(false);
+    });
+
+    it("refuses another key and a file that does not match the manifest", async () => {
+        const { privateKey, publicKey } = keyPair();
+        const folder = makeRelease("1.3.0", privateKey);
+        await expect(checkForUpdate(serve(folder).fetch, { keys: [keyPair().publicKey] })).rejects.toThrow(
+            /not signed/,
+        );
+        const tampered = serve(folder, (name, bytes) =>
+            name === "runtime.zip" ? Buffer.concat([bytes, Buffer.from("x")]) : bytes,
+        );
+        const check = await checkForUpdate(tampered.fetch, { keys: [publicKey], current: "1.0.0" });
+        await expect(downloadUpdate(tampered.fetch, check)).rejects.toThrow(/larger than the release says/);
+    });
+
+    it("keeps a newer installed runtime when the injector redeploys its own older one", async () => {
+        const { privateKey, publicKey } = keyPair();
+        await installRelease(makeRelease("9.0.0", privateKey), { paths, log, keys: [publicKey] });
+        const ctx = {
+            paths,
+            log,
+            version: "1.0.0",
+            runtimeSource: join(dir, "nothing-here"),
+        } as unknown as OperationContext;
+        const result = await deployBundledRuntime(ctx);
+        expect(result.deployed).toBe(true);
+        expect(readFileSync(join(paths.runtimeDir, "renderer.js"), "utf8")).toBe("r9.0.0");
     });
 });

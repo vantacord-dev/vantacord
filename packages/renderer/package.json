@@ -1,6 +1,6 @@
 {
     "name": "@vantacord/renderer",
-    "version": "0.1.4",
+    "version": "0.1.5",
     "private": true,
     "description": "Vantacord's code inside Discord's page: webpack discovery, patching, plugins, settings and the plugin API.",
     "license": "GPL-3.0-or-later",

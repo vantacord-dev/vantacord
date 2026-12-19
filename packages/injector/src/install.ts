@@ -4,11 +4,12 @@ import { cp, readdir, readFile, rename, rm } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 
 import type { Logger } from "@vantacord/shared";
+import { compareVersions, RELEASE_MANIFEST_FILE } from "@vantacord/shared";
 
 import { readArchive, writeArchive } from "./asar";
 import { createBackup } from "./backup";
 import { evaluateStatus } from "./detect";
-import { exists, isDirectory, sha256File, tempSibling, writeFileAtomic } from "./fsutil";
+import { exists, isDirectory, readJsonFile, sha256File, tempSibling, writeFileAtomic } from "./fsutil";
 import { loaderFiles } from "./loader";
 import type { InjectorPaths } from "./paths";
 import { listDiscordProcesses } from "./process";
@@ -254,6 +255,26 @@ export async function install(installation: DiscordInstallation, ctx: OperationC
     return runOperation("install", installation, ctx, tx => installSteps(tx, installation, ctx));
 }
 
+/**
+ * Deploys the runtime this injector carries, unless the data folder already holds a newer one from a verified
+ * release (an update): repairing after a Discord update must not put an older Vantacord back.
+ */
+export async function deployBundledRuntime(ctx: OperationContext): ReturnType<typeof deployRuntime> {
+    const installed = await readJsonFile<{ version?: unknown }>(
+        join(ctx.paths.runtimeDir, RELEASE_MANIFEST_FILE),
+    ).catch(() => null);
+    if (
+        typeof installed?.version === "string" &&
+        compareVersions(installed.version, ctx.version) > 0 &&
+        (await exists(join(ctx.paths.runtimeDir, "patcher.js")))
+    ) {
+        ctx.log.info(`Keeping Vantacord ${installed.version} in the data folder; this injector carries ${ctx.version}`);
+        const noop = async () => undefined;
+        return { deployed: true, undo: noop, commit: noop };
+    }
+    return deployRuntime(ctx.runtimeSource, ctx.paths, ctx.log);
+}
+
 /** The install steps on an installation whose app.asar is an original Discord archive. Shared with repair. */
 export async function installSteps(tx: Transaction, installation: DiscordInstallation, ctx: OperationContext) {
     await tx.step("check-discord-closed", () => ensureClosed(installation, ctx));
@@ -269,7 +290,7 @@ export async function installSteps(tx: Transaction, installation: DiscordInstall
     );
     const runtime = await tx.step(
         "deploy-runtime",
-        () => deployRuntime(ctx.runtimeSource, ctx.paths, ctx.log),
+        () => deployBundledRuntime(ctx),
         r => r.undo(),
     );
     await tx.step(
@@ -307,7 +328,7 @@ export async function update(installation: DiscordInstallation, ctx: OperationCo
             ctx.log.warn("_app.asar differs from the archive recorded at install time; Discord may have changed it.");
         const runtime = await tx.step(
             "deploy-runtime",
-            () => deployRuntime(ctx.runtimeSource, ctx.paths, ctx.log),
+            () => deployBundledRuntime(ctx),
             r => r.undo(),
         );
         await writeLoaderAndRecord(tx, installation, ctx, originalSha, record?.backupId ?? "");

@@ -327,15 +327,17 @@ Items that belong to the current or a finished phase and are not done. Later-pha
     - Not done: Electron fuse hardening (see SECURITY.md), a network update check (no release host), macOS bundle
       renaming, code signing (decision 12).
 
-## Health, safe mode, share codes, backups, update notice (unreleased)
+## Health, safe mode, share codes, backups, update notice (0.1.5)
 
-| Component                          | Implemented | Built | Unit tested | Integration tested | Verified | Notes                                                       |
-| ---------------------------------- | ----------- | ----- | ----------- | ------------------ | -------- | ----------------------------------------------------------- |
-| Health tab and broken-plugin toast | ✓           | ✓     | ✓           | –                  | –        | Full check reuses the patch report                          |
-| Safe mode (button, held Shift)     | ✓           | ✓     | ✓           | –                  | –        | Shift only while Discord's window has focus                 |
-| Share codes                        | ✓           | ✓     | ✓           | –                  | –        | Only switch, number, choice and slider settings, in or out  |
-| Settings backups and restore       | ✓           | ✓     | ✓           | ✓ (boot test, IPC) | –        | 10 kept, at most one an hour                                |
-| New-version notice (opt-in)        | ✓           | ✓     | ✓           | –                  | –        | Opens the releases page; Discord may not start the injector |
+| Component                               | Implemented | Built | Unit tested | Integration tested | Verified | Notes                                                       |
+| --------------------------------------- | ----------- | ----- | ----------- | ------------------ | -------- | ----------------------------------------------------------- |
+| Health tab and broken-plugin toast      | ✓           | ✓     | ✓           | –                  | –        | Full check reuses the patch report                          |
+| Safe mode (button, held Shift)          | ✓           | ✓     | ✓           | –                  | –        | Shift only while Discord's window has focus                 |
+| Share codes                             | ✓           | ✓     | ✓           | –                  | –        | Only switch, number, choice and slider settings, in or out  |
+| Settings backups and restore            | ✓           | ✓     | ✓           | ✓ (boot test, IPC) | –        | 10 kept, at most one an hour                                |
+| Injector update button (GitHub, signed) | ✓           | ✓     | ✓           | –                  | –        | Self-update through the verified setup on Windows           |
+| Repair keeps a newer installed runtime  | ✓           | ✓     | ✓           | –                  | –        | Compares release.json with the injector version             |
+| New-version notice (opt-in)             | ✓           | ✓     | ✓           | –                  | –        | Opens the releases page; Discord may not start the injector |
 
 Per-server plugins already existed: a profile tied to servers (Profiles tab). None of the above was run inside Discord.
 

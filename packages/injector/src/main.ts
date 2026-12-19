@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { mkdirSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { IpcMainInvokeEvent, WebContents } from "electron";
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, net, session, shell } from "electron";
 
 import { createMemorySink, Logger } from "@vantacord/shared";
 
@@ -26,9 +27,11 @@ import { resolveManualPath } from "./detect";
 import { deployRuntime } from "./install";
 import { createFileSink } from "./logging";
 import { currentEnvironment, defaultDataDir, resolvePaths } from "./paths";
-import { closeDiscord, listDiscordProcesses, startDiscord } from "./process";
+import { closeDiscord, listDiscordProcesses, runSetup, startDiscord } from "./process";
 import { installRelease } from "./release";
 import { InjectorService, locateRuntime } from "./service";
+import type { UpdateCheck } from "./update";
+import { checkForUpdate, downloadUpdate } from "./update";
 import { inspectPlugin, installPlugin, listUserPlugins, uninstallPlugin } from "./userPlugins";
 
 // Inside Electron, fs treats .asar files as folders. The injector must see them as plain files.
@@ -231,6 +234,55 @@ async function main(): Promise<void> {
             return { ok: true, message: result.message };
         } catch (error) {
             log.error("Installing the release failed", error);
+            return { ok: false, message: error instanceof Error ? error.message : String(error) };
+        }
+    });
+
+    // The release found by the last check: what "Update" installs (never a URL or file from the page).
+    let found: UpdateCheck | null = null;
+    const fetchUrl = (url: string) => net.fetch(url);
+    handle(CHANNELS.checkUpdate, async () => {
+        try {
+            found = await checkForUpdate(fetchUrl);
+            const { version } = found.manifest;
+            return {
+                ok: true,
+                version,
+                newer: found.newer,
+                message: found.newer
+                    ? `Vantacord ${version} is available.`
+                    : `You have the latest version (${version}).`,
+            };
+        } catch (error) {
+            found = null;
+            log.error("Checking for updates failed", error);
+            return { ok: false, message: error instanceof Error ? error.message : String(error) };
+        }
+    });
+    handle(CHANNELS.installUpdate, async () => {
+        const check = found;
+        if (!check?.newer) return { ok: false, message: "Check for updates first." };
+        try {
+            return await service.exclusive("release", async () => {
+                const download = await downloadUpdate(fetchUrl, check);
+                try {
+                    await installRelease(download.dir, { paths, log });
+                } catch (error) {
+                    await rm(download.dir, { recursive: true, force: true });
+                    throw error;
+                }
+                const { version } = check.manifest;
+                if (!download.setup) {
+                    await rm(download.dir, { recursive: true, force: true });
+                    return { ok: true, message: `Installed Vantacord ${version}. Restart Discord to use it.` };
+                }
+                // The setup waits for this window to close, replaces the injector and opens the new one.
+                runSetup(download.setup, log);
+                setTimeout(() => app.quit(), 500);
+                return { ok: true, message: `Installed Vantacord ${version}. The injector restarts to update itself.` };
+            });
+        } catch (error) {
+            log.error("Updating failed", error);
             return { ok: false, message: error instanceof Error ? error.message : String(error) };
         }
     });

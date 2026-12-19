@@ -25,7 +25,9 @@ static class Setup
     {
         try
         {
-            if (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ExeName)).Length > 0)
+            // Started by the injector's update button, which quits right after: give it time to close.
+            for (int i = 0; i < 30 && InjectorRunning(); i++) System.Threading.Thread.Sleep(500);
+            if (InjectorRunning())
             {
                 Show("Close Vantacord Injector, then run Setup again.", MessageBoxIcon.Warning);
                 return 1;
@@ -46,6 +48,11 @@ static class Setup
             Show("Setup failed: " + error.Message, MessageBoxIcon.Error);
             return 1;
         }
+    }
+
+    static bool InjectorRunning()
+    {
+        return Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ExeName)).Length > 0;
     }
 
     /// Extracts next to the target first, so a failed extraction leaves the old install untouched.

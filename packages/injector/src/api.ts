@@ -27,6 +27,8 @@ export const CHANNELS = {
     installPlugin: "vantacord:install-plugin",
     uninstallPlugin: "vantacord:uninstall-plugin",
     installRelease: "vantacord:install-release",
+    checkUpdate: "vantacord:check-update",
+    installUpdate: "vantacord:install-update",
 } as const;
 
 export const EVENTS = {
@@ -116,6 +118,10 @@ export interface InjectorApi {
     uninstallPlugin(id: string): Promise<{ ok: boolean; message: string }>;
     /** Opens a folder picker and installs the runtime of the signed release found there. */
     installRelease(): Promise<{ ok: boolean; message: string } | { cancelled: true }>;
+    /** Asks GitHub for the latest signed release. Only when the user clicks. */
+    checkUpdate(): Promise<{ ok: boolean; message: string; version?: string; newer?: boolean }>;
+    /** Downloads and installs the release the last checkUpdate found; on Windows the injector then updates itself. */
+    installUpdate(): Promise<{ ok: boolean; message: string }>;
     onLog(listener: (entry: LogEntry) => void): () => void;
     onProgress(listener: (event: ProgressEvent) => void): () => void;
     onBuild(listener: (event: BuildEvent) => void): () => void;

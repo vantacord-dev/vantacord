@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { useState } from "react";
+
 import type { PageProps } from "../App";
 import { Notice, Page, StatusBadge } from "../components";
 
@@ -30,6 +32,8 @@ export function Dashboard({ snapshot, refresh }: PageProps) {
                     <div className="label">Runtime in data folder</div>
                 </div>
             </div>
+
+            <UpdateCard />
 
             {!snapshot.runtimeDeployed && (
                 <Notice tone="warn">
@@ -89,5 +93,41 @@ export function Dashboard({ snapshot, refresh }: PageProps) {
                 </div>
             </div>
         </Page>
+    );
+}
+
+/** Checks GitHub for a newer signed release when clicked, and installs it on a second click. */
+function UpdateCard() {
+    const [busy, setBusy] = useState<"check" | "install" | null>(null);
+    const [result, setResult] = useState<{ ok: boolean; message: string; newer?: boolean } | null>(null);
+    const run = async (what: "check" | "install") => {
+        setBusy(what);
+        try {
+            setResult(await (what === "check" ? window.vantacord.checkUpdate() : window.vantacord.installUpdate()));
+        } finally {
+            setBusy(null);
+        }
+    };
+    return (
+        <div className="card">
+            <div className="row spread">
+                <h2>Updates</h2>
+                <div className="row">
+                    <button disabled={!!busy} onClick={() => void run("check")}>
+                        {busy === "check" ? "Checking…" : "Check for updates"}
+                    </button>
+                    {result?.ok && result.newer && (
+                        <button disabled={!!busy} onClick={() => void run("install")}>
+                            {busy === "install" ? "Updating…" : "Update now"}
+                        </button>
+                    )}
+                </div>
+            </div>
+            <p className="muted">
+                Asks GitHub for the latest release only when you click. Its signature and every file's SHA-256 are
+                checked before anything is installed, and your settings are kept.
+            </p>
+            {result && <Notice tone={result.ok ? (result.newer ? "info" : "ok") : "bad"}>{result.message}</Notice>}
+        </div>
     );
 }

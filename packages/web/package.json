@@ -1,6 +1,6 @@
 {
     "name": "@vantacord/web",
-    "version": "0.1.4",
+    "version": "0.1.5",
     "private": true,
     "description": "Vantacord in Discord's web app: the browser extension and the bridge that stands in for the desktop one.",
     "license": "GPL-3.0-or-later",
