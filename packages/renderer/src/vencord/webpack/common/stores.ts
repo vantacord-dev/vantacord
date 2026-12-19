@@ -192,3 +192,7 @@ waitForStore("ThemeStore", m => ThemeStore = m);
 // Vantacord: Equicord's SoundpackStore (src/webpack/common/stores.ts at 96c4bc8, GPL-3.0-or-later).
 export let SoundpackStore: { getSoundpack(): any; [key: string]: any; };
 waitForStore("SoundpackStore", m => SoundpackStore = m);
+
+// Vantacord: added from Equicord 978d3316.
+export let ApplicationStreamingSettingsStore: t.ApplicationStreamingSettingsStore;
+waitForStore("ApplicationStreamingSettingsStore", m => ApplicationStreamingSettingsStore = m);

@@ -392,10 +392,11 @@ export default definePlugin({
             try { CallStore?.addChangeListener?.(checkCallsAndVoice); } catch {}
         }
 
+        // Vantacord: check once before starting the timer, so a failed start leaves no timer running.
+        checkCallsAndVoice();
+
         if (checkInterval) clearInterval(checkInterval);
         checkInterval = setInterval(checkCallsAndVoice, 500);
-
-        checkCallsAndVoice();
     },
     stop() {
         if (checkInterval) {

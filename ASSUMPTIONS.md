@@ -713,6 +713,36 @@ full, the large ones by every import, Discord action, storage, network and DOM c
   cleanCord, FakeDeafen, base64 decoder, others), "deep-live-cam" repos tagged as plugins (fake-repo malware bait),
   and plugins Vantacord already has.
 
+### Copied files (Vencord and Equicord plugins, 2026-12-19)
+
+At the owner's request ("we need MORE"), every plugin folder in the reference copies of Vencord (commit 6955774) and
+Equicord (commit 978d3316) was compared with Vantacord's; plugins already reviewed above were skipped. The rest were
+screened for the Discord token, processes, main-process code, code loading and every host they contact. Both are
+GPL-3.0-or-later; each file's header names its source path and commit.
+
+- From Vencord `src/plugins/` (52): alwaysAnimate, alwaysTrust, anonymiseFileNames, autoDndWhilePlaying.discordDesktop, betterGifPicker, betterRoleDot, betterSearch, betterSettings, betterUploadButton, clearURLs, colorSighted, consoleJanitor, copyFileContents, copyUserURLs, customCommands, customIdle, dearrow, f8break, friendInvites, gifPaste, ignoreActivities, imageFilename, ircColors, loadingQuotes, messageClickActions, messageLinkEmbeds, mutedServersActivityBadge, noDevtoolsWarning, noMaskedUrlPaste, noMiddleClickPaste, noMosaic, noOnboardingDelay, noProfileThemes, noServerEmojis, noSystemBadge.discordDesktop, overrideForumDefaults, pauseInvitesForever, plainFolderIcon, quickMention, quickReply, reactErrorDecoder, replaceGoogleSearch, replyTimestamp, roleColorEverywhere, showAllMessageButtons, spotifyShareCommands, stickerPaste, superReactionTweaks, textReplace, usrbg, vcNarrator, viewRaw.
+- From Equicord `src/equicordplugins/` (121): advancedPermissions, altKrispSwitch, alwaysExpandProfiles, autoJumpToMessage, bannersEverywhere, baseDecoder, betterActivities, betterBackreading, betterBanReasons, betterBlockedUsers, betterCommands, betterInvites, betterMutualServers, betterPlusReacts, betterPollDetails, betterTimeMention, blockKrisp, bypassPinPrompt, bypassStatus, channelBadges, cleanChannelName, cleanerChannelGroups, clientSideBlock, clipsEnhancements.discordDesktop, collapsibleUi, contentWarning, copyProfileColors, copyStatusUrls, copyUserMention, customStatusTimeouts, customUserColors, declutter, disableCameras, draftNavigator, dragFavoriteEmotes, duplicateCategory, equissant, exportMessages, fixFileExtensions, flattenCopyServerInfo, folderNotificationSettings, frequentQuickSwitcher, friendCodes, friendTags, fullVcPfp, ghosted, hideChatButtons, hideMessages, hideServers, homeTyping, husk, idleAutoRestart, inRole, ingtoninator, instantScreenshare, inviteDefaults, jumpTo, keyboardSounds, keywordNotify, lastActive, limitlessScreenshare, markdownTables, mediaPlaybackSpeed, messageBurst, messageFetchTimer, messageLinkTooltip, messageNotifier, messagePeek, micLoopbackTester, middleClickTweaks, moreUserTags, neverPausePreviews, noNitroUpsell, noPushToTalk, noRPC.discordDesktop, noRoleHeaders, notificationTitle.discordDesktop, partyMode, pinIcon, pingNotifications, reactionTimestamps, recentDMSwitcher, remix, repeatMessages, replyPingControl, richMagnetLinks, rpcEditor, searchFix, sedEnhanced, serverSearch, showMessageEmbeds, showResourceChannels, showRolesInChat, showSongName, sidebarChat, silenceUsers, snowfall, splitLargeMessages, statusPresets, statusWhileActive.desktop, steamStatusSync, stopAutoUnread, streamingCodecDisabler, talkInReverse, title, toastNotifications, toggleVideoBind, toneIndicators, unitConverter, universalMention, unreadBadgeCount, urlHighlighter, vcPanelSettings, voiceButtons, voiceChatUtils, voiceMessagesInBackground, voiceRejoin, voiceStats, whitelistedEmojis, wigglyText, writeUpperCase.
+- Equicord's SurfaceClasses API (`api/SurfaceClasses.ts`, `plugins/_api/surfaceClasses/`), `components/ServerListItem`
+  and `utils/native.ts` were copied; Vantacord's server-list API and its patch were replaced by Equicord's (adds the
+  "Below" position). Icons, `useFixedTimer`, `pluralize`, `useDrag`/`useDrop`, `VoiceActions`, `GuildActions`,
+  `ApplicationStreamingSettingsStore`, `loadUserSettingsModal`, 68 `EquicordDevs` entries and three `ChannelMessages`
+  type members were added to the existing copies from the same commits. `@equicordplugins` resolves to the plugins
+  folder.
+- Hosts (plugin cards and page sources): ClearURLs and ReactErrorDecoder fetch from raw.githubusercontent.com,
+  Dearrow sends each YouTube embed's video ID to sponsor.ajay.app, USRBG fetches usrbg.is-hardly.online. The other
+  ported plugins contact no outside host; Husk, DuplicateCategory, VoiceChatUtils and ShowMessageEmbeds call Discord's
+  API only for the action the user clicks.
+- Excluded: tokens or processes (SongSpotlight reads the token; OpenInMpv, UserpluginInstaller start programs);
+  aimed at other people (AtSomeone pings random members, IRememberYou saves everyone you talk to, VoiceJoinMessages
+  reports friends' voice joins); Vencord- or Equibop-only (VencordToolbox, StartupTimings, ConsoleShortcuts,
+  NewPluginsManager, Equibop plugins, the `.web`/`.browser` web plugins); duplicates of plugins here (FollowVoiceUser,
+  RandomVoice, PendingFriendRequest, ScheduledMessages); needing a new dependency or Equicord's core (AutoZipper,
+  ChannelTabs, BetterForwards, DiscordDevBanner); not yet reviewed (plugins that contact other hosts or have
+  main-process code, such as FileUpload, Questify, MusicRichPresence, XSOverlay, Translate+, GlobalBadges).
+- Local fixes found by the longer test: AutoJoin (Nightcord) started its timer before its first check, so a failed
+  start left it running; LiveWallpaper (Nightcord) had no error handling on its first paint; AudioLimiter (Nightcord)
+  enabled itself from a timer that stop() did not cancel; HideServers added its indicator before loading its store.
+
 ## Profiles and moving from other mods
 
 - **Profiles live in core settings** (`profiles`, `activeProfile`, `profileReturn`), so they sync like every other

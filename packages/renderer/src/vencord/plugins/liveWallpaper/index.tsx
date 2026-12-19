@@ -342,7 +342,8 @@ export default definePlugin({
 
     start() {
         cacheLwSettings();
-        setTimeout(applyWallpaper, 300);
+        // Vantacord: report a failed first paint instead of leaving an unhandled rejection.
+        setTimeout(() => Promise.resolve(applyWallpaper()).catch(err => console.error("[LiveWallpaper]", err)), 300);
         document.addEventListener("visibilitychange", handleVisChange);
         window.addEventListener("focus", handleFocusChange);
         window.addEventListener("blur", handleFocusChange);

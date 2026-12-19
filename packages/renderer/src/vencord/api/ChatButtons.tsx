@@ -131,6 +131,8 @@ export const removeChatBarButton = (id: string) => ChatBarButtonMap.delete(id);
 export interface ChatBarButtonProps {
     children: ReactNode;
     tooltip: string;
+    /** Vantacord: added from Equicord 978d3316. */
+    tooltipClassName?: string;
     onClick: MouseEventHandler;
     onContextMenu?: MouseEventHandler;
     onAuxClick?: MouseEventHandler;
@@ -139,7 +141,7 @@ export interface ChatBarButtonProps {
 
 export const ChatBarButton = ErrorBoundary.wrap((props: ChatBarButtonProps) => {
     return (
-        <Tooltip text={props.tooltip}>
+        <Tooltip text={props.tooltip} tooltipClassName={props.tooltipClassName}>
             {({ onMouseEnter, onMouseLeave }) => (
                 <div className={`expression-picker-chat-input-button ${ChannelTextAreaClasses?.buttonContainer ?? ""} vc-chatbar-button`}>
                     <Clickable

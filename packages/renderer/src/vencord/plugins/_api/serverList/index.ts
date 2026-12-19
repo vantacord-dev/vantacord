@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Vantacord: copied from Vencord (https://github.com/Vendicated/Vencord) src/plugins/_api/serverList.ts at 7d6d15f; its notice follows.
+// Vantacord: copied from Equicord (https://github.com/Equicord/Equicord) src/plugins/_api/serverList.ts at 978d3316 (was Vencord's, 7d6d15f); its notice follows.
 // Local changes are marked "Vantacord:".
 /*
  * Vencord, a modification for Discord's desktop app
@@ -19,14 +19,24 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-import { Devs } from "@utils/constants";
+import { Devs, EquicordDevs } from "@utils/constants";
 import definePlugin from "@utils/types";
 
 export default definePlugin({
     name: "ServerListAPI",
-    authors: [Devs.kemo],
-    description: "Api required for plugins that modify the server list",
+    authors: [Devs.kemo, EquicordDevs.Etorix],
+    description: "API required for plugins that modify the server list.",
+    // Vantacord: Equicord's isModified flag dropped (not part of Vantacord's plugin definition).
+
     patches: [
+        {
+            // Exports Discord's guildless item for the shared server-list component.
+            find: '="DOWNLOAD_APPS"',
+            replacement: {
+                match: /(?<=\i\.\i\(\i,\{)(?=\i:\(\)=>\i.{0,30000}?let (\i)=function\(\i\)\{let\{ref:)/,
+                replace: "GuildlessServerListItemComponent:()=>$1,"
+            }
+        },
         {
             find: "#{intl::DISCODO_DISABLED}",
             replacement: {
@@ -36,10 +46,16 @@ export default definePlugin({
         },
         {
             find: ".setGuildsTree(",
-            replacement: {
-                match: /(?<=#{intl::SERVERS}\),gap:"xs",children:)\i\.map\(.{0,50}\.length\)/,
-                replace: "Vencord.Api.ServerList.renderAll(Vencord.Api.ServerList.ServerListRenderPosition.In).concat($&)"
-            }
+            replacement: [
+                {
+                    match: /(?<=#{intl::SERVERS}\),gap:"xs",children:)\i\.map\(.{0,50}\.length\)/,
+                    replace: "Vencord.Api.ServerList.renderAll(Vencord.Api.ServerList.ServerListRenderPosition.In).concat($&)"
+                },
+                {
+                    match: /lastTargetNode.{0,25}\?null:\i,/,
+                    replace: "$&...Vencord.Api.ServerList.renderAll(Vencord.Api.ServerList.ServerListRenderPosition.Below),"
+                }
+            ]
         }
     ]
 });

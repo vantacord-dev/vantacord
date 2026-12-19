@@ -351,7 +351,9 @@ export function vencordPlugin(): Plugin {
         name: "vantacord-vencord",
         setup(b) {
             b.onResolve(
-                { filter: /^@(webpack|api|components|utils|shared|plugins|debug|vencord\/discord-types)(\/|$)/ },
+                {
+                    filter: /^@(webpack|api|components|utils|shared|plugins|equicordplugins|debug|vencord\/discord-types)(\/|$)/,
+                },
                 async args => {
                     const alias = VENCORD_ALIASES.find(([a]) => args.path === a || args.path.startsWith(`${a}/`));
                     if (!alias) return undefined;

@@ -171,3 +171,9 @@ export const ColorUtils = mapMangledModuleLazy("Invalid hex color format", {
     getDominantColor: filters.byCode("hex:", "hsv:"),
     generatePalette: filters.byCode("360/("),
 });
+
+// Vantacord: added from Equicord 978d3316 for its ported plugins.
+export const useDrag = findByCodeLazy("useDrag::spec.begin was deprecated");
+export const useDrop = findByCodeLazy(".disconnectDropTarget()", ".dropTargetOptions=");
+export const VoiceActions = findByPropsLazy("toggleSelfMute");
+export const GuildActions = findByPropsLazy("setServerMute", "setServerDeaf");

@@ -7,7 +7,11 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { findLazy } from "@webpack";
+import { extractAndLoadChunksLazy, findLazy } from "@webpack";
+
+// Vantacord: added from Vencord 6955774 (used by BetterSettings).
+/** Loads the user settings modal and its components */
+export const loadUserSettingsModal = extractAndLoadChunksLazy(['type:"USER_SETTINGS_MODAL_OPEN"']);
 
 export const UserSettingsActionCreators = {
     FrecencyUserSettingsActionCreators: findLazy(m => m.ProtoClass?.typeName?.endsWith(".FrecencyUserSettings")),

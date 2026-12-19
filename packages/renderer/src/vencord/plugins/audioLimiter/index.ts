@@ -82,6 +82,8 @@ function removeLimiter(data: StreamData) {
     activeStreams.delete(data.id);
 }
 
+let enableTimer: ReturnType<typeof setTimeout> | undefined; // Vantacord
+
 function enableAll() {
     const engine = MediaEngineModule?.getMediaEngine?.();
     if (!engine) return;
@@ -161,10 +163,19 @@ export default definePlugin({
     },
 
     start() {
-        if (settings.store.enabled) setTimeout(() => enableAll(), 2000);
+        // Vantacord: the delayed enable is cancelled on stop and reports a failure instead of throwing from a timer.
+        if (settings.store.enabled)
+            enableTimer = setTimeout(() => {
+                try {
+                    enableAll();
+                } catch (err) {
+                    console.error("[AudioLimiter]", err);
+                }
+            }, 2000);
     },
 
     stop() {
+        clearTimeout(enableTimer);
         disableAll();
     },
 });

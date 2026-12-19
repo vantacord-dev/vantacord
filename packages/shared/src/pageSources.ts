@@ -28,6 +28,10 @@ export const PLUGIN_PAGE_SOURCES: Record<string, PageSources> = {
         connect: ["http://127.0.0.1:*", "https://127.0.0.1:*", "ws://127.0.0.1:*", "wss://127.0.0.1:*"],
         img: ["https://yt3.googleusercontent.com", "https://lh3.googleusercontent.com"],
     },
+    ClearURLs: { connect: ["https://raw.githubusercontent.com"] },
+    ReactErrorDecoder: { connect: ["https://raw.githubusercontent.com"] },
+    Dearrow: { connect: ["https://sponsor.ajay.app"], img: ["https://dearrow-thumb.ajay.app"] },
+    USRBG: { connect: ["https://usrbg.is-hardly.online"], img: ["https://usrbg.is-hardly.online"] },
     MoreCommands: {
         connect: [
             "https://api.thecatapi.com",

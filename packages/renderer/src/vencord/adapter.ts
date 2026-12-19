@@ -209,6 +209,12 @@ const PLUGIN_HOSTS: Record<string, string[]> = {
     ReviewDB: ["manti.vendicated.dev"],
     MoreCommands: ["api.thecatapi.com", "api.thedogapi.com", "www.reddit.com", "nekos.best"],
     petpet: ["raw.githubusercontent.com"],
+    // ClearURLs: its rule list; ReactErrorDecoder: React's error codes for Discord's React version.
+    ClearURLs: ["raw.githubusercontent.com"],
+    ReactErrorDecoder: ["raw.githubusercontent.com"],
+    // DeArrow: the video ID of each YouTube embed goes to DeArrow's servers. USRBG: one list of all banners.
+    Dearrow: ["sponsor.ajay.app", "dearrow-thumb.ajay.app"],
+    USRBG: ["usrbg.is-hardly.online"],
     // Only with the user's own API key set (none is built in); otherwise Discord's own GIF search. Both requests go
     // through main-process helpers, since Discord's CSP blocks the page from these hosts.
     GifProviderSwitcher: ["api.tenor.com", "api.giphy.com"],

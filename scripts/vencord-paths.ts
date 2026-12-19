@@ -18,6 +18,8 @@ export function vencordAliases(root: string): [string, string][] {
         ["@shared", join(dir, "shared")],
         ["@plugins/vencordToolbox", join(dir, "shims", "vencordToolbox")],
         ["@plugins", join(dir, "plugins")],
+        // Equicord plugins import one another by this path; they live beside Vencord's here.
+        ["@equicordplugins", join(dir, "plugins")],
         ["@debug/Tracer", join(dir, "shims", "Tracer")],
         // The enums are code; everything else in the package is declarations.
         ["@vencord/discord-types/enums", join(root, "packages", "renderer", "vendor", "discord-types", "enums")],

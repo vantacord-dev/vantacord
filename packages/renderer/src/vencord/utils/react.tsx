@@ -216,3 +216,23 @@ export function useFluxSubscription(event: string, cb: (...args: any[]) => void)
         return () => FluxDispatcher.unsubscribe(event, handler);
     }, [event]);
 }
+
+// Vantacord: added from Equicord 978d3316 (used by VoiceMessagesInBackground).
+interface FixedTimerOpts {
+    interval?: number;
+    initialTime?: number;
+}
+
+export function useFixedTimer({ interval = 1000, initialTime = Date.now() }: FixedTimerOpts) {
+    const [time, setTime] = useState(Date.now() - initialTime);
+
+    useEffect(() => {
+        const intervalId = setInterval(() => setTime(Date.now() - initialTime), interval);
+
+        return () => {
+            clearInterval(intervalId);
+        };
+    }, [initialTime]);
+
+    return time;
+}

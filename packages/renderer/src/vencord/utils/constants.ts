@@ -756,4 +756,277 @@ export const EquicordDevs = Object.freeze({
         name: "zyqunix",
         id: 1201415921802170388n
     },
+    // Vantacord: added from Equicord 978d3316 for its ported plugins.
+    Buzzy: {
+        name: "Buzzy",
+        id: 1273353654644117585n
+    },
+    Cortex: {
+        name: "Cortex",
+        id: 913205935319691335n
+    },
+    Crxa: {
+        name: "Crxa",
+        id: 711604934201704469n
+    },
+    ELJoOker: {
+        name: "ELJoOker",
+        id: 605894319408283678n
+    },
+    Gir0fa: {
+        name: "gir0fa",
+        id: 1282734265955520545n
+    },
+    GroupXyz: {
+        name: "GroupXyz",
+        id: 950033410229944331n
+    },
+    Hen: {
+        name: "Hen",
+        id: 279266228151779329n
+    },
+    Jaxx: {
+        name: "Jaxx",
+        id: 901016640253227059n
+    },
+    KamiRu: {
+        name: "KamiRu",
+        id: 819191621676695563n
+    },
+    KawaiianPizza: {
+        name: "KawaiianPizza",
+        id: 501000986735673347n
+    },
+    Kiri: {
+        name: "Kiri",
+        id: 310525496771346434n
+    },
+    KrystalSkull: {
+        name: "krystalskullofficial",
+        id: 929208515883569182n
+    },
+    Kurt: {
+        name: "Kurt",
+        id: 112222963276750848n
+    },
+    Leon135: {
+        name: "Leon135",
+        id: 309275452231385088n
+    },
+    Moowi: {
+        name: "Moowi",
+        id: 246128594756173824n
+    },
+    MrDiamond: {
+        name: "MrDiamond",
+        id: 523338295644782592n
+    },
+    PWall: {
+        name: "PWall",
+        id: 0n
+    },
+    Panniku: {
+        name: "Panniku",
+        id: 703634705152606318n
+    },
+    Reycko: {
+        name: "Reycko",
+        id: 1123725368004726794n
+    },
+    Skully: {
+        name: "Skully",
+        id: 150298098516754432n
+    },
+    SobakinTech: {
+        name: "sobakintech",
+        id: 745203026335236178n
+    },
+    SteelTech: {
+        name: "SteelTech",
+        id: 1344190786476183643n
+    },
+    Suffocate: {
+        name: "Suffocate",
+        id: 772601756776923187n
+    },
+    TheArmagan: {
+        name: "TheArmagan",
+        id: 707309693449535599n
+    },
+    ThePirateStoner: {
+        name: "ThePirateStoner",
+        id: 1196220620376121381n
+    },
+    Tolgchu: {
+        name: "✨Tolgchu✨",
+        id: 329671025312923648n
+    },
+    VillainsRule: {
+        name: "VillainsRule",
+        id: 0n
+    },
+    Willow: {
+        name: "Willow",
+        id: 965933914092888074n
+    },
+    Z1xus: {
+        name: "Z1xus",
+        id: 377450600797044746n
+    },
+    ZcraftElite: {
+        name: "ZcraftElite",
+        id: 926788037785047050n
+    },
+    bastih18: {
+        name: "bastih18",
+        id: 273797150880563201n
+    },
+    benjas333: {
+        name: "benjas333",
+        id: 456577284464443394n,
+    },
+    benjii: {
+        name: "Benjii",
+        id: 463702169443368970n
+    },
+    bep: {
+        name: "bep",
+        id: 0n
+    },
+    camila314: {
+        name: "camila314",
+        id: 738592270617542716n
+    },
+    cassie: {
+        name: "cassie",
+        id: 280411966126948353n
+    },
+    dat_insanity: {
+        name: "dat_insanity",
+        id: 0n
+    },
+    davidkra230: {
+        name: "davidkra230",
+        id: 652699312631054356n
+    },
+    dawn: {
+        name: "dawn",
+        id: 604653220341743618n
+    },
+    dka: {
+        name: "DKA",
+        id: 119386840624005121n
+    },
+    justjxke: {
+        name: "justjxke",
+        id: 852558183087472640n
+    },
+    k304: {
+        name: "k304",
+        id: 255004979637649408n
+    },
+    kat: {
+        name: "kat",
+        id: 665120188047556609n
+    },
+    keircn: {
+        name: "Key",
+        id: 1230319937155760131n
+    },
+    korzi: {
+        name: "korzi",
+        id: 740966310875365416n
+    },
+    lethied: {
+        name: "lethied",
+        id: 892246841016590386n
+    },
+    lucabeyer: {
+        name: "luca.beyer",
+        id: 405090676771127317n
+    },
+    mart: {
+        name: "mja00",
+        id: 108698087769260032n
+    },
+    meowabyte: {
+        name: "meowabyte",
+        id: 105170831130234880n
+    },
+    mmeta: {
+        name: "mmeta",
+        id: 297075664530440192n
+    },
+    mochienya: {
+        name: "mochie",
+        id: 1043599230247374869n
+    },
+    nexpid: {
+        name: "Nexpid",
+        id: 853550207039832084n
+    },
+    nickwoah: {
+        name: "nickwoah",
+        id: 644298972420374528n
+    },
+    nicola02nb: {
+        name: "nicola02nb",
+        id: 257900031351193600n
+    },
+    omaw: {
+        name: "omaw",
+        id: 1155026301791514655n
+    },
+    port22exposed: {
+        name: "port",
+        id: 1318383159645311009n
+    },
+    rot: {
+        name: "rot",
+        id: 1021210809164111932n
+    },
+    rusk: {
+        name: "rusk",
+        id: 1143039379317719121n
+    },
+    secp192k1: {
+        name: "secp192k1",
+        id: 477497542205243392n
+    },
+    smuki: {
+        name: "smuki",
+        id: 691517398523576331n
+    },
+    square: {
+        name: "square",
+        id: 219363409097916416n
+    },
+    vappstar: {
+        name: "vappstar",
+        id: 747192967311261748n
+    },
+    vei: {
+        name: "Vei",
+        id: 239414094799699968n
+    },
+    veygax: {
+        name: "veygax",
+        id: 1119938236245094521n
+    },
+    x3rt: {
+        name: "x3rt",
+        id: 131602100332396544n
+    },
+    yafyx: {
+        name: "kiniyaku",
+        id: 658209494609821699n
+    },
+    yash: {
+        name: "yash",
+        id: 889150838658977874n
+    },
+    yonn2222: {
+        name: "yonn2222",
+        id: 821835831844012103n
+    },
 } satisfies Record<string, Dev>);

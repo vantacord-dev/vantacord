@@ -72,8 +72,10 @@ describe("built renderer bundle, every plugin enabled", () => {
         });
         wreq("react");
         wreq("flux");
-        await vi.waitFor(() =>
-            expect(g.Vantacord?.manager.status().every(p => !p.enabled || p.started || p.error)).toBe(true),
+        // With 400+ plugins, starting them all takes longer than waitFor's default second.
+        await vi.waitFor(
+            () => expect(g.Vantacord?.manager.status().every(p => !p.enabled || p.started || p.error)).toBe(true),
+            { timeout: 15_000 },
         );
 
         const status = g.Vantacord?.manager.status() ?? [];
@@ -81,40 +83,60 @@ describe("built renderer bundle, every plugin enabled", () => {
         // Every plugin card shows tags: its own, or the ones core/plugins/tags.ts gives it.
         expect(status.filter(p => !p.tags?.length).map(p => p.name)).toEqual([]);
         // These start() calls use Discord code that this page does not have (IndexedDB, UserStore,
-        // the DeveloperMode setting, Constants, Discord's state library, Web Workers, RTCPeerConnection, Flux stores and
+        // the DeveloperMode setting, Constants, Discord's state library, Web Workers, RTCPeerConnection, Flux stores, Flux interceptors, cross-site fetches and
         // main-process helpers);
         // everything else must start.
         expect(status.filter(p => p.enabled && !p.started).map(p => p.name)).toEqual([
             "Abbreviation",
             "AddNickname",
+            "AutoDNDWhilePlaying",
             "AutoJoin",
             "AutoQuests",
             "BadgeSelector",
+            "BannersEverywhere",
             "BetterRoleContext",
             "BetterSessions",
+            "ClearURLs",
+            "ContentWarning",
             "Decor",
             "DontRoundMyTimestamps",
             "EditUsers",
             "EnhancedRandomVoice",
+            "Equissant",
             "FakeFriends",
             "FakePerm",
             "FollowMe",
             "FollowUser",
+            "FriendTags",
             "HideMedia",
+            "HideServers",
             "ImplicitRelationships",
+            "InRole",
             "KeepCurrentChannel",
+            "KeyboardSounds",
+            "KeywordNotify",
+            "MessageClickActions",
+            "MessageFetchTimer",
+            "MessagePeek",
+            "NoNitroUpsell",
             "PasscodeLock",
             "PinDMs",
+            "RecentDMSwitcher",
             "ReviewDB",
+            "RPCEditor",
             "SavedMessages",
             "ScreenShareAlert",
             "ServerBadges",
             "ShikiCodeblocks",
+            "SilenceUsers",
+            "Snowfall",
             "StaffDetector",
             "StereoScreenshareAudio",
+            "Title",
             "TypingFriends",
             "VoiceLeveler",
             "VoiceServerInfo",
+            "WhitelistedEmojis",
             "YouTubeMusicControls",
         ]);
 

@@ -105,3 +105,6 @@ export function removeFromArray<T>(arr: T[], predicate: (e: T) => boolean) {
     const idx = arr.findIndex(predicate);
     if (idx !== -1) arr.splice(idx, 1);
 }
+
+// Vantacord: alias added from Equicord 978d3316.
+export const pluralize = pluralise;

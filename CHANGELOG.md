@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **173 more plugins** from Vencord and Equicord (415 in all), screened for token use, programs and outside
+  requests first. Among them: ClearURLs, TextReplace, ViewRaw, QuickReply, MessageLinkEmbeds, ReplyTimestamp,
+  BetterSettings, HideServers, CollapsibleUI, MessagePeek, KeywordNotify, MarkdownTables, Remix and Snowfall.
 - **8 new plugins from the community,** each checked for malware, token use and outside requests first:
   MessageScheduler (`/schedule` a message for later), ShowMeYourTime (a friend's local time by their messages),
   ShowAllBadges (every profile badge, no "+3"), JunkCleanup (hide Discord clutter), AntiRickroll (warns before known
