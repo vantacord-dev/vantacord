@@ -23,6 +23,11 @@ export const PLUGIN_PAGE_SOURCES: Record<string, PageSources> = {
         img: ["https://ugc.decor.fieryflames.dev"],
         urlSettings: ["serverUrl", "cdnUrl"],
     },
+    // Talks only to the YouTube Music desktop app's API on this computer; its port is a setting.
+    YouTubeMusicControls: {
+        connect: ["http://127.0.0.1:*", "https://127.0.0.1:*", "ws://127.0.0.1:*", "wss://127.0.0.1:*"],
+        img: ["https://yt3.googleusercontent.com", "https://lh3.googleusercontent.com"],
+    },
     MoreCommands: {
         connect: [
             "https://api.thecatapi.com",

@@ -81,7 +81,7 @@ describe("built renderer bundle, every plugin enabled", () => {
         // Every plugin card shows tags: its own, or the ones core/plugins/tags.ts gives it.
         expect(status.filter(p => !p.tags?.length).map(p => p.name)).toEqual([]);
         // These start() calls use Discord code that this page does not have (IndexedDB, UserStore,
-        // the DeveloperMode setting, Constants, Discord's state library, Web Workers, RTCPeerConnection and
+        // the DeveloperMode setting, Constants, Discord's state library, Web Workers, RTCPeerConnection, Flux stores and
         // main-process helpers);
         // everything else must start.
         expect(status.filter(p => p.enabled && !p.started).map(p => p.name)).toEqual([
@@ -113,7 +113,9 @@ describe("built renderer bundle, every plugin enabled", () => {
             "StaffDetector",
             "StereoScreenshareAudio",
             "TypingFriends",
+            "VoiceLeveler",
             "VoiceServerInfo",
+            "YouTubeMusicControls",
         ]);
 
         // Stop them, so no plugin timer (CopyProfileId's scan, for one) runs after the page is torn down.

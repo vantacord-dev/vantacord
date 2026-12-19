@@ -683,6 +683,36 @@ screenShareAlert, silentEdit, soundPad, staffDetector, stereoScreenshareAudio, t
 voiceServerInfo, webRtcLeakPrevent, zeroWidthSanitizer, and later badgesSelector, larpCord, serverBadges, fakeMuteAndDeafen, serverCloner, discordHardened, Silentcall, dmPurger, NitroSniper (folder names in `packages/renderer/src/vencord/plugins/`; each
 header names the source path). `scamLinkDetector/native.ts` is written for Vantacord.
 
+### Copied files (community plugins, 2026-12-19)
+
+At the owner's request ("look for custom plugins people made on github ... check for malware", then "Port all safe
+ones"), GitHub repos tagged vencord-plugin, equicord-plugin and vencord-userplugin were searched. Candidates were
+shallow-cloned into `../vantacord-refs/community` (never built or run there) and screened: network calls, token use,
+code loading (eval, Function, remote scripts), processes, odd bytes and minified lines; the small ones were read in
+full, the large ones by every import, Discord action, storage, network and DOM call.
+
+- Ported (folder in `packages/renderer/src/vencord/plugins/`, source repo and commit in each file's header): all
+  GPL-3.0 except antiRickroll (MIT, its LICENSE kept as `antiRickroll/LICENSE-MIT`):
+    - messageScheduler (ih8js-git/messageScheduler 03f39f0), showMeYourTime (ih8js-git/showMeYourTime 7d5b742): both
+      credited Ven or the plugin name; now credited to ih8js-git.
+    - showAllBadges (ItzMeShadow999/showAllBadges 080592d): only `index.ts`; its PowerShell installer and console
+      script were not copied.
+    - junkCleanup (Sqaaakoi/vc-junkCleanup 2a3b173): patches that only hide parts of Discord's UI.
+    - antiRickroll (schmayterling/vencord-antirickroll 979de99): local lists of hosts and video IDs, no requests.
+    - voiceLeveler (naystie/vc-voiceLeveler d17aba2): sets your local volume for others in your call.
+    - voiceBuffer (luizbizzio/voicebuffer ac7316a): sets jitter buffer, decode and output delay on your own voice
+      connections; no requests.
+    - youTubeMusicControls (cxntered/youtubeMusicControls bd7c299): talks only to the YouTube Music desktop app's API
+      on 127.0.0.1 (its own access token, not Discord's). Its `native.ts` (CSP) is replaced by a
+      `PLUGIN_PAGE_SOURCES` entry for 127.0.0.1 and the two googleusercontent image hosts.
+- Changes: imports of Vencord APIs Vantacord lacks point at `@api/nightcordCompat`; `openPluginModal` is a stand-in
+  (`components/settings/`) that opens Vantacord's settings at the plugin.
+- Excluded: CustomScreenSharePreview (reads the Discord token for its own requests), VillainsRule's pack (a command
+  that prints your token), 3xyy's pack (uploads chat exports to an outside host, starts programs), Discord-Activity-
+  Tracker (logs other people's status and voice changes: watching people), repos with no license (LastOnlineTracker,
+  cleanCord, FakeDeafen, base64 decoder, others), "deep-live-cam" repos tagged as plugins (fake-repo malware bait),
+  and plugins Vantacord already has.
+
 ## Profiles and moving from other mods
 
 - **Profiles live in core settings** (`profiles`, `activeProfile`, `profileReturn`), so they sync like every other
