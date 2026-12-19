@@ -43,7 +43,7 @@ export interface PageProps {
 }
 
 // Opened in the default browser by the main process (only https links are allowed out).
-const GITHUB_URL = "https://github.com/vantacord/vantacord";
+const GITHUB_URL = "https://github.com/vantacord-dev/vantacord";
 const DISCORD_URL = "https://discord.gg/vantacord";
 
 const MAX_LOGS = 2000;
