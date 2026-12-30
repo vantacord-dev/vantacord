@@ -17,6 +17,8 @@ g.VencordNative ??= {
         getRendererCss: async () => (window.VantacordVencordCss ?? []).join("\n"),
         onRendererCssUpdate: () => {},
     },
+    // Hosts are allowed through PLUGIN_PAGE_SOURCES (@vantacord/shared), including https servers set in settings.
+    csp: { isDomainAllowed: async () => true, requestAddOverride: async () => "ok" },
     themes: { getSystemValues: async () => ({}) },
     // VencordNative.pluginHelpers.<Plugin>.<method>(...args) calls that plugin's main-process helper.
     pluginHelpers: new Proxy({} as Record<string, unknown>, {

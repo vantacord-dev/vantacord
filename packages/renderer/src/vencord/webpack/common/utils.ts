@@ -177,3 +177,6 @@ export const useDrag = findByCodeLazy("useDrag::spec.begin was deprecated");
 export const useDrop = findByCodeLazy(".disconnectDropTarget()", ".dropTargetOptions=");
 export const VoiceActions = findByPropsLazy("toggleSelfMute");
 export const GuildActions = findByPropsLazy("setServerMute", "setServerDeaf");
+export const ChannelActions = findByPropsLazy("selectChannel", "selectVoiceChannel");
+export const CloudUploader = findLazy(m => m.prototype?.trackUploadFinished) as typeof t.CloudUpload;
+export const Humanize: any = findByPropsLazy("filesize", "relativeTime", "ordinal");

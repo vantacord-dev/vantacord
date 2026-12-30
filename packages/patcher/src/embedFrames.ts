@@ -40,7 +40,21 @@ export interface Sources {
     frame: string[];
     connect: string[];
     img: string[];
+    media: string[];
+    style: string[];
+    font: string[];
 }
+
+/** The policy directive of each kind of source. */
+const DIRECTIVES: Record<keyof Sources, string> = {
+    frame: "frame-src",
+    connect: "connect-src",
+    img: "img-src",
+    media: "media-src",
+    style: "style-src",
+    font: "font-src",
+};
+const KINDS = Object.keys(DIRECTIVES) as (keyof Sources)[];
 
 /** The https origin of a setting's URL, or null when it is not an https URL. */
 function httpsOrigin(value: unknown): string | null {
@@ -55,13 +69,12 @@ function httpsOrigin(value: unknown): string | null {
 
 /** What Discord's page needs beyond its own policy: the YouTube fallback frame and enabled plugins' hosts. */
 export function pageSources(settings: JsonObject): Sources {
-    const sources: Sources = { frame: [], connect: [], img: [] };
+    const sources: Sources = { frame: [], connect: [], img: [], media: [], style: [], font: [] };
     if (youtubeFeature(settings, "fixBlockedEmbeds")) sources.frame.push(NOCOOKIE_FRAME_SOURCE);
     for (const [name, wanted] of Object.entries(PLUGIN_PAGE_SOURCES)) {
         const plugin = plugins(settings)[name];
         if (plugin?.["enabled"] !== true) continue;
-        sources.connect.push(...(wanted.connect ?? []));
-        sources.img.push(...(wanted.img ?? []));
+        for (const kind of KINDS) sources[kind].push(...(wanted[kind] ?? []));
         for (const key of wanted.urlSettings ?? []) {
             const origin = httpsOrigin(plugin[key]);
             if (!origin) continue;
@@ -111,9 +124,7 @@ export function allowPageSources(session: Pick<Session, "webRequest">, sources: 
             const headers = response.responseHeaders ?? details.responseHeaders;
             if (!response.cancel && headers && details.resourceType === "mainFrame" && isDiscordUrl(details.url)) {
                 const wanted = sources();
-                addSources(headers, "frame-src", wanted.frame);
-                addSources(headers, "connect-src", wanted.connect);
-                addSources(headers, "img-src", wanted.img);
+                for (const kind of KINDS) addSources(headers, DIRECTIVES[kind], wanted[kind]);
                 response = { ...response, responseHeaders: headers };
             }
             callback(response);
@@ -154,10 +165,8 @@ export function watchEmbedFrames(
     // Read on each page load, so a plugin switched on takes effect at the next reload.
     void app.whenReady().then(() => {
         allowPageSources(defaultSession(), () => pageSources(settings.get()));
-        const { frame, connect, img } = pageSources(settings.get());
-        log.info(
-            `Discord's page policy also allows: ${[...new Set([...frame, ...connect, ...img])].join(" ") || "nothing extra"}`,
-        );
+        const extra = Object.values(pageSources(settings.get())).flat();
+        log.info(`Discord's page policy also allows: ${[...new Set(extra)].join(" ") || "nothing extra"}`);
     });
 
     const spotifyFrames = new Set<WebFrameMain>();

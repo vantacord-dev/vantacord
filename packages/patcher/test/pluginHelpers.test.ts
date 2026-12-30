@@ -18,7 +18,9 @@ describe("plugin helpers in Discord's main process", () => {
             "BetterAudioPlayer",
             "BigFileUpload",
             "DirectFileDownload",
+            "FavoriteAnything",
             "GhostClient",
+            "GifMaker",
             "GifProviderSwitcher",
             "MacOsButtons",
             "OpenInApp",
@@ -27,10 +29,13 @@ describe("plugin helpers in Discord's main process", () => {
             "ScamLinkDetector",
             "ShikiCodeblocks",
             "SnipeAttachments",
+            "SongLink",
             "Translate",
             "VoiceMessages",
             "VoiceServerInfo",
             "WordBomb",
+            "XSOverlay",
+            "ZipPreview",
         ]);
         expect(files.every(f => !/[\\/]userplugins[\\/]/.test(f.file))).toBe(true);
     });

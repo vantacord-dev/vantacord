@@ -3,6 +3,8 @@
 import type { HeadersReceivedResponse, OnHeadersReceivedListenerDetails } from "electron";
 import { describe, expect, it, vi } from "vitest";
 
+import { fetchAttachment } from "../../renderer/src/vencord/plugins/favoriteAnything/native";
+import { fetchMedia } from "../../renderer/src/vencord/plugins/gifMaker/native";
 import { fetchApi } from "../../renderer/src/vencord/plugins/gifProviderSwitcher/native";
 import { fetchAsset } from "../../renderer/src/vencord/plugins/shikiCodeblocks.desktop/native";
 import {
@@ -60,6 +62,10 @@ describe("embed frames", () => {
         ]);
         expect(sources.connect).not.toContain("https://nekos.best");
         expect(sources.img).toEqual(["https://reviews.example.org", "https://ugc.decor.fieryflames.dev"]);
+        const fonts = pageSources({ plugins: { FontLoader: { enabled: true }, TidalEmbeds: { enabled: true } } });
+        expect(fonts.style).toEqual(["https://fonts.googleapis.com"]);
+        expect(fonts.font).toEqual(["https://fonts.gstatic.com"]);
+        expect(fonts.frame).toEqual(["https://embed.tidal.com"]);
     });
 
     it("chain a header listener Discord sets later instead of dropping either", () => {
@@ -69,6 +75,9 @@ describe("embed frames", () => {
             frame: [NOCOOKIE_FRAME_SOURCE],
             connect: ["https://nekos.best"],
             img: [],
+            media: [],
+            style: [],
+            font: [],
         }));
         // Discord's crash reporter adds a header to every response.
         (webRequest.onHeadersReceived as unknown as (l: Listener) => void)((details, cb) =>
@@ -101,6 +110,17 @@ describe("network helpers refuse what they are not for", () => {
         await expect(fetchAsset({} as never, "https://evil.example/x.json")).rejects.toThrow(/Only JSON files/);
         await expect(fetchAsset({} as never, "http://cdn.jsdelivr.net/x.json")).rejects.toThrow(/Only JSON files/);
         await expect(fetchAsset({} as never, "https://cdn.jsdelivr.net/x.js")).rejects.toThrow(/Only JSON files/);
+    });
+
+    it("FavoriteAnything and GifMaker fetch from their listed media hosts only", async () => {
+        for (const url of [
+            "https://evil.example/a.gif",
+            "http://127.0.0.1/a",
+            "https://cdn.discordapp.com.evil.example/a",
+        ]) {
+            await expect(fetchAttachment({}, { url } as never)).rejects.toThrow(/Invalid URL/);
+            await expect(fetchMedia({}, url)).rejects.toThrow(/Invalid URL/);
+        }
     });
 
     it("GifProviderSwitcher calls only the two GIF APIs", async () => {

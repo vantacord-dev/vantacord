@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- **173 more plugins** from Vencord and Equicord (415 in all), screened for token use, programs and outside
+- **40 more plugins** (455 in all) from Vencord and Equicord, the ones that contact other services or act on your
+  account, each read first. Among them: CommandPalette, GifMaker, Quoter, SongLink, FontLoader, FavoriteAnything,
+  ProfileSets, CustomTimestamps, Timezones, TranslatePlus, MusicRichPresence, ZipPreview, WaitForSlot, Dragify and
+  XSOverlay. Each plugin's card lists the outside services it contacts.
+- **173 more plugins** from Vencord and Equicord (415 at that point), screened for token use, programs and outside
   requests first. Among them: ClearURLs, TextReplace, ViewRaw, QuickReply, MessageLinkEmbeds, ReplyTimestamp,
   BetterSettings, HideServers, CollapsibleUI, MessagePeek, KeywordNotify, MarkdownTables, Remix and Snowfall.
 - **8 new plugins from the community,** each checked for malware, token use and outside requests first:

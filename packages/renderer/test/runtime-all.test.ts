@@ -37,9 +37,14 @@ describe("built renderer bundle, every plugin enabled", () => {
                 get: () => ({
                     version: 1,
                     core: {},
-                    // GifCollections' start() reads IndexedDB without waiting for it (as upstream does);
+                    // GifCollections' start() and RelationshipNotifier's timer read IndexedDB without waiting for it (as upstream does);
                     // this page has no IndexedDB, so it would end in an unhandled rejection.
-                    plugins: Object.fromEntries(catalog.map(p => [p.name, { enabled: p.name !== "GifCollections" }])),
+                    plugins: Object.fromEntries(
+                        catalog.map(p => [
+                            p.name,
+                            { enabled: !["GifCollections", "RelationshipNotifier"].includes(p.name) },
+                        ]),
+                    ),
                 }),
                 set: async () => {},
                 onChange: () => () => {},
@@ -83,12 +88,13 @@ describe("built renderer bundle, every plugin enabled", () => {
         // Every plugin card shows tags: its own, or the ones core/plugins/tags.ts gives it.
         expect(status.filter(p => !p.tags?.length).map(p => p.name)).toEqual([]);
         // These start() calls use Discord code that this page does not have (IndexedDB, UserStore,
-        // the DeveloperMode setting, Constants, Discord's state library, Web Workers, RTCPeerConnection, Flux stores, Flux interceptors, cross-site fetches and
+        // the DeveloperMode setting, Constants, Discord's state library, Web Workers, AudioContext, FontFace, RTCPeerConnection, Flux stores, Flux interceptors, cross-site fetches and
         // main-process helpers);
         // everything else must start.
         expect(status.filter(p => p.enabled && !p.started).map(p => p.name)).toEqual([
             "Abbreviation",
             "AddNickname",
+            "Animalese",
             "AutoDNDWhilePlaying",
             "AutoJoin",
             "AutoQuests",
@@ -97,9 +103,11 @@ describe("built renderer bundle, every plugin enabled", () => {
             "BetterRoleContext",
             "BetterSessions",
             "ClearURLs",
+            "CommandPalette",
             "ContentWarning",
             "Decor",
             "DontRoundMyTimestamps",
+            "Dragify",
             "EditUsers",
             "EnhancedRandomVoice",
             "Equissant",
@@ -126,14 +134,18 @@ describe("built renderer bundle, every plugin enabled", () => {
             "RPCEditor",
             "SavedMessages",
             "ScreenShareAlert",
+            "SekaiStickers",
             "ServerBadges",
             "ShikiCodeblocks",
             "SilenceUsers",
             "Snowfall",
             "StaffDetector",
             "StereoScreenshareAudio",
+            "StickerBlocker",
+            "Timezones",
             "Title",
             "TypingFriends",
+            "UserPFP",
             "VoiceLeveler",
             "VoiceServerInfo",
             "WhitelistedEmojis",

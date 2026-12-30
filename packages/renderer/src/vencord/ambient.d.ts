@@ -27,7 +27,8 @@ declare module "type-fest" {
     export type Promisable<T> = T | PromiseLike<T>;
     export type LiteralUnion<Literal extends Base, Base> = Literal | (Base & Record<never, never>);
     export type Except<T, K extends keyof T> = Omit<T, K>;
-    export type PartialDeep<T> = T extends object ? { [K in keyof T]?: PartialDeep<T[K]> } : T;
+    export type PartialDeep<T, _Options = unknown> = T extends object ? { [K in keyof T]?: PartialDeep<T[K]> } : T;
+    export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 }
 
 declare module "moment" {

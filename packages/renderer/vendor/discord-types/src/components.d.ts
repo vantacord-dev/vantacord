@@ -28,6 +28,7 @@ export interface TooltipProps {
     /** TooltipPositions.TOP */
     position?: PopoutPosition;
 
+    delay?: number; // Vantacord: added from Equicord 978d3316
     tooltipClassName?: string;
     tooltipContentClassName?: string;
 }

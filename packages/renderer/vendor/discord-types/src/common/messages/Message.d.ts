@@ -285,6 +285,8 @@ export interface MessageJSON {
 }
 
 export interface MessageAttachment {
+    title?: string; // Vantacord: this and description added from Equicord 978d3316
+    description?: string;
     filename: string;
     id: string;
     proxy_url: string;

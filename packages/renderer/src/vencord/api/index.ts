@@ -4,3 +4,4 @@
 
 export * as DataStore from "./DataStore";
 export * as Notifications from "./Notifications"; // Vantacord: Equicord's ported plugins import it from here
+export * as Badges from "./Badges";

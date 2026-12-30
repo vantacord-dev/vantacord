@@ -18,6 +18,7 @@ export const PLUGIN_TAGS: Readonly<Record<string, readonly string[]>> = {
     AutoQuests: ["Activity"],
     AutoReply: ["Chat"],
     AutoUnmute: ["Voice"],
+    BetterImageEditor: ["Media", "Customisation"],
     BetterSearch: ["Utility"],
     BigFileUpload: ["Media"],
     BulkFriendRemove: ["Friends"],

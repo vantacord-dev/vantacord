@@ -743,6 +743,43 @@ GPL-3.0-or-later; each file's header names its source path and commit.
   start left it running; LiveWallpaper (Nightcord) had no error handling on its first paint; AudioLimiter (Nightcord)
   enabled itself from a timer that stop() did not cancel; HideServers added its indicator before loading its store.
 
+### Copied files (reviewed service and account plugins, 2026-12-29)
+
+At the owner's request ("Review the rest"), the plugins the section above left as "not yet reviewed" were read for
+their network, main-process and account actions. Same sources and commits as above.
+
+- From Vencord `src/plugins/` (2): musicRichPresence, xsOverlay.
+- From Equicord `src/equicordplugins/` (38): animalese, betterImageEditor, blockKeywords, commandPalette, cursorBuddy,
+  customFolderIcons, customTimestamps, downloadAllAttachments, dragify, equiTweaks, exitSounds, fastDeleteChannels,
+  favoriteAnything, findReply, fontLoader, friendshipRanks, gifMaker, githubRepos, googleThat, guildPickerDumper,
+  messageColors, messageTranslate, orbolayBridge, polishWording, profileSets, quoter, saveFavoriteGIFs, sekaiStickers,
+  showBadgesInChat, songLink.desktop, stickerBlocker, tidalEmbeds, timezones, translatePlus, triviaAI, userpfp,
+  waitForSlot, zipPreview. Helpers copied with them: `utils/TTLMap.ts`, `utils/promptToRestart.tsx`,
+  `components/Heart.tsx`, six icons and 23 `EquicordDevs` entries.
+- New dependencies, both MIT and pinned: `fflate` (zip files) and `gifuct-js` (reading GIFs).
+- `PLUGIN_PAGE_SOURCES` can now also allow frames, sound, stylesheets and fonts. A server set in a plugin's settings is
+  allowed at the next page load if it is https, so Equicord's "Allow Host" question has nothing to ask
+  (`utils/csp.ts` is a stand-in). A plain-http server, such as a local AI for TriviaAI, stays blocked.
+- What the user should know: FastDeleteChannels deletes a channel on one click, without asking, while its keys are held.
+  Dragify creates an invite when you drop a server or voice channel into a chat. MessageTranslate and TranslatePlus send
+  message text to Google. TriviaAI sends the chosen messages to the server in its settings, with the user's own key.
+  Timezones signs in to timezone.creations.works only when the user sets a time zone there.
+- Changes from upstream: EquiTweaks no longer moves (and deletes) the settings of plugins that are separate here;
+  MusicRichPresence lost its last.fm scraper, which posed as a browser to pass last.fm's bot protection, and its advice
+  to take other apps' API keys, so last.fm needs an own key and ListenBrainz none; TranslatePlus does not send text to
+  aiapi.serversmp.xyz unless "toki" is turned on; ShowBadgesInChat does not download other mods' donor lists;
+  FriendshipRanks removes its badges when stopped; XSOverlay starts when the overlay is not running yet and connects
+  when it has something to send; ProfileSets shows its page in the plugin's settings; CommandPalette switches plugins
+  through Vantacord's plugin manager. RelationshipNotifier (ported earlier) now cancels its timer when stopped.
+- Excluded, runs code downloaded from a CDN: InvisibleChat, VoiceMessageTranscriber, MoreStickers, ClipUpload.
+- Excluded, account or privacy: LoginWithQR (signs another device in to the account, the usual QR scam), Streaks (tells
+  streaks.equicord.org who you message each day), VoiceChannelLog (logs other people's voice activity), HopOn (anyone's
+  message can open a program), RichPresence (built-in last.fm key; puts the Plex token in image links sent to Discord).
+- Excluded, already covered: Questify (AutoQuests), FileUpload (BigFileUpload), KeyboardNavigation (CommandPalette).
+- Excluded, cannot work here: QuickThemeSwitcher (needs Vencord's themes folder), GlobalBadges (needs per-user dynamic
+  badges, which Vantacord's badge API does not have).
+- The weekly "Patch check" workflow failed because it never built `@vantacord/shared`; it now builds first.
+
 ## Profiles and moving from other mods
 
 - **Profiles live in core settings** (`profiles`, `activeProfile`, `profileReturn`), so they sync like every other

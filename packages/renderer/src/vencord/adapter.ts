@@ -228,6 +228,39 @@ const PLUGIN_HOSTS: Record<string, string[]> = {
     ScamLinkDetector: ["raw.githubusercontent.com"],
     WordBomb: ["raw.githubusercontent.com", "fr.wikipedia.org", "api.groq.com"],
     VoiceServerInfo: ["free.freeipapi.com"],
+    Animalese: ["raw.githubusercontent.com"],
+    CursorBuddy: ["raw.githubusercontent.com"],
+    FavoriteAnything: ["placeholder.nin0.dev"],
+    FontLoader: ["fonts.google.com", "fonts.googleapis.com", "fonts.gstatic.com"],
+    FriendshipRanks: ["equicord.org"],
+    // Fonts, and the GIF you pick, through its main-process helper.
+    GifMaker: [
+        "fonts.google.com",
+        "fonts.googleapis.com",
+        "fonts.gstatic.com",
+        "media.tenor.com",
+        "media.giphy.com",
+        "static.klipy.com",
+    ],
+    // The GitHub account linked on each profile you open.
+    GitHubRepos: ["api.github.com", "avatars.githubusercontent.com", "cdn.jsdelivr.net"],
+    // Every message in the channels where it is on.
+    MessageTranslate: ["translate.googleapis.com"],
+    MusicRichPresence: ["ws.audioscrobbler.com", "api.listenbrainz.org", "musicbrainz.org", "coverartarchive.org"],
+    Quoter: ["fonts.googleapis.com", "fonts.gstatic.com"],
+    SekaiStickers: ["raw.githubusercontent.com", "st.ayaka.one"],
+    ShowBadgesInChat: ["equicord.org", "badge.equicord.org"],
+    // The song link you look up, through its main-process helper.
+    SongLink: ["api.song.link"],
+    StickerBlocker: ["equicord.org"],
+    TidalEmbeds: ["embed.tidal.com"],
+    // One list of every shared time zone; your own only after you sign in there and set it.
+    Timezones: ["timezone.creations.works"],
+    TranslatePlus: ["translate.googleapis.com", "raw.githubusercontent.com", "aiapi.serversmp.xyz"],
+    // The messages you ask about, to the server in its settings, with your own API key.
+    TriviaAI: ["openrouter.ai"],
+    UserPFP: ["userpfp.github.io", "raw.githubusercontent.com"],
+    WaitForSlot: ["raw.githubusercontent.com"],
 };
 
 let connected = false;

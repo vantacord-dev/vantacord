@@ -1029,4 +1029,92 @@ export const EquicordDevs = Object.freeze({
         name: "yonn2222",
         id: 821835831844012103n
     },
+    auggeeo: {
+        name: "August (auggeeo)",
+        id: 594864203102158859n
+    },
+    catcraft: {
+        name: "catcraft",
+        id: 290162449213292546n
+    },
+    dhopcs: {
+        name: "dhopcs",
+        id: 206309860038410240n
+    },
+    heart_menace: {
+        name: "heart_menace",
+        id: 281162701303185408n
+    },
+    itzmeshadow999: {
+        name: "ItzMeShadow999",
+        id: 1065604516399026176n
+    },
+    luqenov: {
+        name: "luqenov",
+        id: 279448683672502274n
+    },
+    Mocha: {
+        name: "Mocha",
+        id: 808802000224518264n
+    },
+    Naibuu: {
+        name: "hs50",
+        id: 1120045713867423835n
+    },
+    NassCT: {
+        name: "NassCT",
+        id: 354996937868705793n
+    },
+    neoarz: {
+        name: "neoarz",
+        id: 218675193592283137n
+    },
+    nvhhr: {
+        name: "nvhhr",
+        id: 165098921071345666n
+    },
+    Prince527: {
+        name: "Prince527",
+        id: 364105797162237952n
+    },
+    ryanamay: {
+        name: "ryanamay",
+        id: 1262793452236570667n
+    },
+    ShaunLWM: {
+        name: "sprxsheep",
+        id: 130964561900732416n,
+    },
+    sketchmyname: {
+        name: "sketchmyname",
+        id: 1412164910443663491n
+    },
+    soapphia: {
+        name: "soap phia",
+        id: 1012095822957133976n
+    },
+    SpikeHD: {
+        name: "SpikeHD",
+        id: 221757857836564485n
+    },
+    Synth: {
+        name: "synthxcx",
+        id: 1116836557396119613n
+    },
+    talhakf: {
+        name: "talhakf",
+        id: 1140716160560676976n
+    },
+    tie: {
+        name: "tie",
+        id: 783087994419675201n
+    },
+    vmohammad: {
+        name: "vMohammad",
+        id: 840854894881538079n
+    },
+    WKoA: {
+        name: "WKoA",
+        id: 724416180097384498n
+    },
 } satisfies Record<string, Dev>);

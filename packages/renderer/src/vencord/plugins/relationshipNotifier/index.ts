@@ -26,6 +26,8 @@ import { onChannelDelete, onGuildDelete, onRelationshipRemove, removeFriend, rem
 import settings from "./settings";
 import { syncAndRunChecks, syncFriends, syncGroups, syncGuilds } from "./utils";
 
+let syncTimer: ReturnType<typeof setTimeout> | undefined;
+
 export default definePlugin({
     name: "RelationshipNotifier",
     description: "Notifies you when a friend, group chat, or server removes you.",
@@ -72,9 +74,14 @@ export default definePlugin({
     },
 
     async start() {
-        setTimeout(() => {
+        // Vantacord: cleared in stop(); upstream lets it run after the plugin is switched off.
+        syncTimer = setTimeout(() => {
             syncAndRunChecks();
         }, 5000);
+    },
+
+    stop() {
+        clearTimeout(syncTimer);
     },
 
     removeFriend,
