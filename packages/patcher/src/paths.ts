@@ -18,6 +18,8 @@ export interface RuntimePaths {
     logsDir: string;
     stateDir: string;
     bootStateFile: string;
+    /** Automatic updates: the next runtime (staged), the last one (previous) and state.json. */
+    updateDir: string;
 }
 
 export function runtimePaths(runtimeDir: string): RuntimePaths {
@@ -36,5 +38,6 @@ export function runtimePaths(runtimeDir: string): RuntimePaths {
         logsDir: join(dataDir, "logs"),
         stateDir,
         bootStateFile: join(stateDir, "boot.json"),
+        updateDir: join(dataDir, "update"),
     };
 }

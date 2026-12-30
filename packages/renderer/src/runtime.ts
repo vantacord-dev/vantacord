@@ -4,7 +4,7 @@
 // Order matters: settings and plugin patches must be in place before the webpack hook catches
 // Discord's modules. Any failure here is logged and leaves Discord running unmodified.
 
-import type { JsonObject, VantacordNative } from "@vantacord/shared";
+import type { JsonObject, UpdateNotice, VantacordNative } from "@vantacord/shared";
 import { compareVersions, GITHUB_REPO_URL, VERSION } from "@vantacord/shared";
 
 import plugins, { installVencordCompat, startVencordCompat } from "~plugins";
@@ -80,7 +80,9 @@ function noticeBrokenPlugins(manager: PluginManager, settings: SettingsStore): v
 
 /** Opt-in: a notice when GitHub has a newer release. It opens the download page; nothing is installed. */
 async function noticeNewRelease(native: VantacordNative | undefined, settings: SettingsStore): Promise<void> {
-    if (!settings.getCore("checkForUpdates", false) || !native?.latestRelease) return;
+    // Automatic updates bring their own notice.
+    if (!settings.getCore("checkForUpdates", false) || settings.getCore("autoUpdate", false)) return;
+    if (!native?.latestRelease) return;
     const latest = await native.latestRelease();
     if (!latest || compareVersions(latest, VERSION) <= 0 || settings.getCore(RELEASE_NOTICE_SETTING, "") === latest)
         return;
@@ -88,6 +90,24 @@ async function noticeNewRelease(native: VantacordNative | undefined, settings: S
     showToast(`Vantacord ${latest} is out (you have ${VERSION}). Click to open the download page.`, {
         duration: 0,
         onClick: () => void native.openExternal(`${GITHUB_REPO_URL}/releases/latest`),
+    });
+}
+
+const UPDATE_NOTICES: Record<UpdateNotice["kind"], (version: string) => string> = {
+    ready: version => `Vantacord ${version} is ready. Restart Discord to use it.`,
+    rolledBack: version =>
+        `Vantacord ${version} did not start properly, so the version before it is back. It will not be installed again.`,
+    customBuild: version =>
+        `Vantacord ${version} is out. You use your own build, so it was not installed over it. Click to open the download page.`,
+};
+
+function showUpdateNotice(native: VantacordNative, { kind, version }: UpdateNotice): void {
+    showToast(UPDATE_NOTICES[kind](version), {
+        duration: 0,
+        ...(kind === "rolledBack" ? { type: "failure" as const } : {}),
+        ...(kind === "customBuild"
+            ? { onClick: () => void native.openExternal(`${GITHUB_REPO_URL}/releases/latest`) }
+            : {}),
     });
 }
 
@@ -125,6 +145,9 @@ function start(): void {
 
     if (capabilities.eval) manager.applyPatches();
     else logger.error("The page does not allow eval; plugin patches to Discord's code are off");
+
+    // The main process sends these once the page has loaded; the toast needs Discord's React.
+    native?.onUpdateNotice?.(notice => void commonsReady.then(() => showUpdateNotice(native, notice)));
 
     installWebpackHook();
     watchCommons();

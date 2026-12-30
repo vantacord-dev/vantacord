@@ -42,6 +42,8 @@ import { Button, ErrorBoundary, Forms, Select, Switch, TextArea, TextInput, useC
 
 export const DEVTOOLS_SETTING = "enableDevTools";
 export const UPDATE_CHECK_SETTING = "checkForUpdates";
+/** Same key as in the patcher's autoUpdate.ts. */
+export const AUTO_UPDATE_SETTING = "autoUpdate";
 
 type Filter = "all" | "enabled" | "disabled" | "failed";
 
@@ -794,9 +796,17 @@ export function VantacordTab() {
                 {native?.latestRelease && (
                     <Switch
                         label="Tell me when a new version is out"
-                        note="Asks GitHub for the latest release each time Discord starts. Off by default: it is the only time Vantacord goes online on its own. It never installs anything."
+                        note="Asks GitHub for the latest release each time Discord starts. Off by default. It never installs anything."
                         checked={settings.getCore(UPDATE_CHECK_SETTING, false)}
                         onChange={value => settings.setCore(UPDATE_CHECK_SETTING, value)}
+                    />
+                )}
+                {native?.onUpdateNotice && (
+                    <Switch
+                        label="Install new versions automatically"
+                        note="Asks GitHub every few hours, checks the download against Vantacord's signing key, and uses it the next time Discord starts. If the new version does not start, the old one comes back. Off by default. The injector app still updates with its own button."
+                        checked={settings.getCore(AUTO_UPDATE_SETTING, false)}
+                        onChange={value => settings.setCore(AUTO_UPDATE_SETTING, value)}
                     />
                 )}
                 {settingsPlugin && (

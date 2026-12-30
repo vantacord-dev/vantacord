@@ -19,7 +19,7 @@ everything it does can be read in this repository, and it follows hard rules tha
 - It never reads, decrypts, stores or transmits your Discord token, other apps' storage or browser cookies.
 - It never launches hidden processes. System access goes through a short, explicit list of validated IPC commands.
 - Updates are verified against a signing key and content hashes before anything is installed; TLS checks are never
-  disabled. Automatic installation of updates is off by default.
+  disabled. Automatic installation of updates is off by default, and has its own switch.
 - Each plugin declares the network hosts it contacts, and the settings UI shows them. There is no telemetry and no
   cloud service enabled by default.
 - Multi-account support (GhostClient) uses separate official Discord installations that you log in to yourself. It
@@ -199,8 +199,9 @@ private key file safe. Until a key is listed there, the injector refuses every d
 **Installing an update.** In the injector, **Build manager → Install a downloaded release**, or
 `node cli.cjs install-release --from <folder>`. The injector checks the signature against its built-in keys, each
 file's size and SHA-256, and the archive's paths, then swaps the runtime in as one unit. Older versions are refused
-unless you pass `--allow-downgrade`. Your settings and Discord's own files are not touched. Vantacord never downloads
-or installs updates by itself.
+unless you pass `--allow-downgrade`. Your settings and Discord's own files are not touched. Vantacord downloads and
+installs updates by itself only when you turn on **Install new versions automatically** in its settings; the same
+checks apply, and the injector app is not updated that way.
 
 ## Security tools
 

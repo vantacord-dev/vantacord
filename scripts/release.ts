@@ -36,7 +36,7 @@ import {
     RELEASE_SIGNATURE_FILE,
 } from "../packages/shared/src/index";
 import { writeZip } from "../packages/injector/src/zip";
-import { buildAll, MANIFEST_PATH } from "./build";
+import { ALL_PLUGINS, buildAll, isCustomBuild, MANIFEST_PATH } from "./build";
 import { isMain, listFiles, log, readRootPackage, ROOT, runBin, sha256 } from "./utils";
 
 /** The public half of a private key, as RELEASE_PUBLIC_KEYS lists it (SPKI DER, base64). */
@@ -233,6 +233,9 @@ export async function release(options: ReleaseOptions): Promise<string> {
     log.info("Validating (type check, build, lint, tests)");
     if (!runBin("tsx", ["scripts/validate.ts"])) throw new Error("Validation failed; no release was made");
     log.info("Production build");
+    // Would also ship them to everyone, and switch automatic updates off in this release.
+    if (isCustomBuild("production", ALL_PLUGINS))
+        throw new Error("userplugins/ has plugins in it; move them out before a release");
     const build = await buildAll("production");
 
     const stage = join(out, ".stage");

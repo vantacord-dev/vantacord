@@ -8,7 +8,7 @@
 
 import { contextBridge, ipcRenderer, webFrame } from "electron";
 
-import type { JsonObject, RuntimeInfo, VantacordNative } from "@vantacord/shared";
+import type { JsonObject, RuntimeInfo, UpdateNotice, VantacordNative } from "@vantacord/shared";
 import { IPC_CHANNELS, VERSION } from "@vantacord/shared";
 
 // Keep in sync with DISCORD_ORIGINS in packages/patcher/src/browserWindow.ts.
@@ -57,6 +57,8 @@ const native: VantacordNative = {
     log: (level, scope, message, ...data) => ipcRenderer.send(IPC_CHANNELS.log, level, scope, message, data),
     openExternal: url => ipcRenderer.invoke(IPC_CHANNELS.openExternal, url),
     latestRelease: () => ipcRenderer.invoke(IPC_CHANNELS.latestRelease),
+    onUpdateNotice: listener =>
+        void ipcRenderer.on(IPC_CHANNELS.updateNotice, (_event, notice: UpdateNotice) => listener(notice)),
     pluginHelper: (plugin, method, ...args) => ipcRenderer.invoke(IPC_CHANNELS.pluginHelper, plugin, method, args),
 };
 

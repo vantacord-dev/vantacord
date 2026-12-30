@@ -136,7 +136,7 @@ describe("registerIpc", () => {
         const opened: string[] = [];
         const ready: number[] = [];
         const ipc = fakeIpc();
-        registerIpc({
+        const { sendUpdateNotice } = registerIpc({
             ipcMain: ipc.ipcMain,
             paths,
             settings,
@@ -153,16 +153,31 @@ describe("registerIpc", () => {
         // Like ipcMain.handle, a throwing handler becomes a rejected promise.
         const invoke = async (channel: string, event: FakeEvent, ...args: unknown[]) =>
             must(ipc.handlers.get(channel))(event, ...args);
-        return { paths, settings, opened, ready, entries, sync, invoke, ipc };
+        return { paths, settings, opened, ready, entries, sync, invoke, ipc, sendUpdateNotice };
     }
 
     it("registers every channel in the contract", () => {
         const { ipc } = setUp();
         const registered = new Set([...ipc.on.keys(), ...ipc.handlers.keys()]);
         for (const channel of Object.values(IPC_CHANNELS)) {
-            if (channel === IPC_CHANNELS.quickCssChanged || channel === IPC_CHANNELS.settingsChanged) continue; // main → renderer only
+            // main → renderer only
+            if (channel === IPC_CHANNELS.quickCssChanged || channel === IPC_CHANNELS.settingsChanged) continue;
+            if (channel === IPC_CHANNELS.updateNotice) continue;
             expect(registered.has(channel), channel).toBe(true);
         }
+    });
+
+    it("keeps an update notice until a window opens, then sends it once", () => {
+        const t = setUp();
+        const notice = { kind: "ready", version: "9.9.9" } as const;
+        t.sendUpdateNotice(notice);
+        const sent: unknown[][] = [];
+        for (const id of [7, 8]) {
+            const event = fakeEvent(id, "https://discord.com/app");
+            event.sender.send = (...args: unknown[]) => void sent.push([id, ...args]);
+            t.sync(IPC_CHANNELS.rendererReady, event);
+        }
+        expect(sent).toEqual([[7, IPC_CHANNELS.updateNotice, notice]]);
     });
 
     it("serves the injected Discord window", async () => {

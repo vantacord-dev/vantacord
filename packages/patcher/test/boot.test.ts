@@ -10,10 +10,12 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { build } from "esbuild";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { IPC_CHANNELS, VERSION } from "@vantacord/shared";
 
+import { esbuildOptions, TARGETS } from "../../../scripts/build";
 import { loaderFiles } from "../../injector/src/loader";
 import { CRASH_LOOP_THRESHOLD } from "../src/bootstrap";
 import { tempDir } from "./helpers";
@@ -136,7 +138,11 @@ describe("built runtime, started by the loader", () => {
             },
         ]);
         for (const channel of Object.values(IPC_CHANNELS)) {
-            if (channel !== IPC_CHANNELS.quickCssChanged && channel !== IPC_CHANNELS.settingsChanged)
+            if (
+                channel !== IPC_CHANNELS.quickCssChanged &&
+                channel !== IPC_CHANNELS.settingsChanged &&
+                channel !== IPC_CHANNELS.updateNotice
+            )
                 expect(record.channels).toContain(channel);
         }
         expect(record.quitHooks).toBe(process.platform === "win32" ? 1 : 0);
@@ -174,5 +180,74 @@ describe("built runtime, started by the loader", () => {
         writeFileSync(join(resources, "_app.asar", "package.json"), "{}");
         expect(() => boot(resources)).toThrow();
         expect(readFileSync(join(data, "logs", "loader.log"), "utf8")).toMatch(/Runtime failed to start.*no main/s);
+    });
+});
+
+describe("automatic updates, started by the loader", () => {
+    const NEXT = "99.0.0";
+    let release = ""; // The patcher as a release builds it; dist/runtime is a development build, which never updates itself.
+    beforeAll(async () => {
+        const target = TARGETS.find(t => t.name === "patcher");
+        if (!target) throw new Error("no patcher target");
+        const options = esbuildOptions(target, "production");
+        const result = await build({
+            ...options,
+            write: false,
+            sourcemap: false,
+            legalComments: "none",
+            define: { ...options.define, VANTACORD_CUSTOM_BUILD: "false" },
+        });
+        release = result.outputFiles?.[0]?.text ?? "";
+    });
+
+    function setUpStaged(patcher: string, autoUpdate = true) {
+        const { resources, data } = setUpInstall({ core: { autoUpdate } });
+        writeFileSync(join(data, "dist", "patcher.js"), release);
+        const staged = join(data, "update", "staged");
+        mkdirSync(staged, { recursive: true });
+        writeFileSync(join(staged, "patcher.js"), patcher);
+        copyFileSync(join(RUNTIME, "preload.js"), join(staged, "preload.js"));
+        // The process that staged it is gone: no process has this id.
+        writeFileSync(join(data, "update", "state.json"), JSON.stringify({ staged: { version: NEXT, pid: 2 ** 30 } }));
+        const log = () => readFileSync(join(data, "logs", "vantacord.log"), "utf8");
+        const starts = () => [...log().matchAll(/Vantacord (\S+) starting in Discord/g)].map(m => m[1]);
+        const state = () => JSON.parse(readFileSync(join(data, "update", "state.json"), "utf8")) as unknown;
+        return { resources, data, log, starts, state };
+    }
+    const newer = () => {
+        expect(release).toContain(`"${VERSION}"`);
+        return release.replaceAll(`"${VERSION}"`, `"${NEXT}"`);
+    };
+
+    it("starts the staged version, and goes back when it keeps failing", () => {
+        const { resources, data, starts, state } = setUpStaged(newer());
+        // No page ever reports ready here, so every start counts as failed.
+        for (let i = 0; i < CRASH_LOOP_THRESHOLD; i++) expect(boot(resources).preloads).toHaveLength(1);
+        expect(starts()).toEqual(Array(CRASH_LOOP_THRESHOLD).fill(NEXT));
+        expect(state()).toEqual({ trial: NEXT });
+        // Goes back in the same start: Discord still opens, with the old Vantacord.
+        const record = boot(resources);
+        expect(record.preloads).toHaveLength(1);
+        expect(record.appPath).toBe(join(resources, "_app.asar"));
+        expect(starts().at(-1)).toBe(VERSION);
+        expect(state()).toEqual({ rejected: NEXT });
+        expect(readFileSync(join(data, "dist", "patcher.js"), "utf8")).toBe(release);
+    });
+
+    it("goes back in the same start when the staged version throws", () => {
+        const { resources, data, starts, state } = setUpStaged('throw new Error("broken release");');
+        expect(boot(resources).preloads).toHaveLength(1);
+        expect(starts()).toEqual([VERSION]);
+        expect(state()).toEqual({ rejected: NEXT });
+        expect(readFileSync(join(data, "dist", "patcher.js"), "utf8")).toBe(release);
+        expect(existsSync(join(data, "logs", "loader.log"))).toBe(false);
+    });
+
+    it("drops the staged version when the setting is off", () => {
+        const { resources, data, starts, state } = setUpStaged(newer(), false);
+        boot(resources);
+        expect(starts()).toEqual([VERSION]);
+        expect(state()).toEqual({});
+        expect(existsSync(join(data, "update", "staged"))).toBe(false);
     });
 });

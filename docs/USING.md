@@ -34,6 +34,13 @@ default; turning them on can get your account flagged or banned:
 | SilentGroupCall | Starts DM and group calls without ringing the other members.             |
 | DmPurger        | Deletes your own messages in DMs in bulk, after you confirm.             |
 
+## New versions of Vantacord
+
+In the injector, **Dashboard → Check for updates**. Or turn on **Settings → Vantacord → Install new versions
+automatically**: Vantacord then looks every few hours, tells you when a new version is ready, and uses it the next time
+you start Discord (quit it from the tray icon; closing the window is not enough). If the new version fails to start, the
+old one comes back by itself. A build you made yourself is never replaced; you only get a message.
+
 ## After a Discord update
 
 Discord installs each update into a new folder. When Discord quits after an update, Vantacord copies itself into the

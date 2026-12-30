@@ -13,8 +13,9 @@ import { resolvePaths } from "../src/paths";
 import type { InjectorPaths } from "../src/paths";
 import type { OperationContext } from "../src/install";
 import { deployBundledRuntime } from "../src/install";
-import { installRelease, verifyReleaseSignature } from "../src/release";
+import { installRelease } from "../src/release";
 import { checkForUpdate, downloadUpdate } from "../src/update";
+import { verifyReleaseSignature } from "../src/verify";
 import { extractZip, isSafeEntryName, writeZip } from "../src/zip";
 import { tempDir } from "./helpers";
 

@@ -17,6 +17,9 @@ start Discord, and wait a minute: `vantacord.log` gets a "Patch report" line and
 - [ ] After a real Discord update, Vantacord is still there after Discord restarts (or the injector says Repair
       required and Repair fixes it).
 
+- [ ] With "Install new versions automatically" on, a new release shows "Vantacord … is ready"; after quitting Discord
+      from the tray and starting it, Settings shows the new version.
+
 ## Plugins fixed for 0.1.0
 
 - [ ] **LastSeen / ShowID:** open someone's full profile (click their name, then their avatar): last seen / their ID

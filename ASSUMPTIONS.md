@@ -782,6 +782,20 @@ their network, main-process and account actions. Same sources and commits as abo
   badges, which Vantacord's badge API does not have).
 - The weekly "Patch check" workflow failed because it never built `@vantacord/shared`; it now builds first.
 
+## Automatic updates
+
+- **Runs inside Discord, not in the background.** No service, scheduled task or helper program: rule 2 forbids starting
+  processes from there, which is also why the injector app is not updated this way.
+- **Staged, then swapped at the next start.** The page re-reads `renderer.js` from the runtime folder on every reload, so
+  replacing files under a running Discord would mix two versions. The old runtime waits in `<data>/update/previous`
+  until the new one has kept a window open for 20 seconds.
+- **Going back uses the crash-loop guard:** three starts in a row that never loaded, or a patcher that throws. A version
+  that was taken back is never installed automatically again; the next release is. A version that starts but has broken
+  plugins is not detected.
+- **Custom builds are left alone** (development, plugins left out, user plugins): a release would drop the owner's
+  choices. They get a message instead. `pnpm release` refuses to run with plugins in `userplugins/` for the same reason.
+- The verification code is the injector's own (`verify.ts`, `update.ts`), bundled into the patcher.
+
 ## Profiles and moving from other mods
 
 - **Profiles live in core settings** (`profiles`, `activeProfile`, `profileReturn`), so they sync like every other

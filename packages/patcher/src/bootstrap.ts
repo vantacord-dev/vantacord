@@ -94,10 +94,18 @@ export interface WatchedPage {
  * count, so a program that force-closes a freshly started Discord (a security tool relaunching it)
  * never trips the guard; a renderer crash before healthyMs counts again, and staying up resets it.
  */
-export function watchStartHealth(page: WatchedPage, file: string, next: BootState, healthyMs: number): void {
+export function watchStartHealth(
+    page: WatchedPage,
+    file: string,
+    next: BootState,
+    healthyMs: number,
+    onHealthy?: () => void,
+): void {
     writeBootState(file, { pending: Math.max(0, next.pending - 1) });
     const timer = setTimeout(() => {
-        if (!page.isDestroyed()) writeBootState(file, { pending: 0 });
+        if (page.isDestroyed()) return;
+        writeBootState(file, { pending: 0 });
+        onHealthy?.();
     }, healthyMs);
     page.once("render-process-gone", (_event, details) => {
         if (NOT_A_CRASH.has(details.reason)) return;

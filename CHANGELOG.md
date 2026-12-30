@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Automatic updates, if you want them.** Turn on "Install new versions automatically" in Settings → Vantacord. Vantacord
+  then asks GitHub every few hours, downloads a new version in the background, checks its signature and SHA-256, and
+  uses it the next time Discord starts; it never restarts Discord itself. If the new version does not start, the old one
+  comes back. Off by default. The injector app still updates with its own button.
 - **Fixed: 25 plugin changes that Discord updates had broken.** Working again: ShowAllBadges, PlatformSpoofer, most of
   JunkCleanup, and parts of BetterRoleDot, ClientSideBlock, ClipsEnhancements and MoreUserTags. JunkCleanup lost three
   settings (Merch link, social links, voice gradient) because Discord removed those things. Also fixed: JunkCleanup's

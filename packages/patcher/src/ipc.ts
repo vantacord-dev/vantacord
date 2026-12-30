@@ -7,7 +7,7 @@ import { basename, dirname } from "node:path";
 
 import type { IpcMain, IpcMainEvent, IpcMainInvokeEvent, WebContents } from "electron";
 
-import type { JsonObject, JsonValue, Logger, RuntimeInfo } from "@vantacord/shared";
+import type { JsonObject, JsonValue, Logger, RuntimeInfo, UpdateNotice } from "@vantacord/shared";
 import {
     EXTERNAL_URL_PROTOCOLS,
     GITHUB_REPO_URL,
@@ -177,7 +177,11 @@ export function isTrustedSender(event: IpcMainEvent | IpcMainInvokeEvent): boole
     return !!frame && frame === event.sender.mainFrame && isDiscordUrl(frame.url);
 }
 
-export function registerIpc(deps: IpcDeps): { broadcastQuickCss: () => Promise<void> } {
+export function registerIpc(deps: IpcDeps): {
+    broadcastQuickCss: () => Promise<void>;
+    /** Tells one open window, or the first that opens. */
+    sendUpdateNotice: (notice: UpdateNotice) => void;
+} {
     const { ipcMain, paths, settings, log } = deps;
     const rendererLog = log.child("Renderer");
 
@@ -257,12 +261,22 @@ export function registerIpc(deps: IpcDeps): { broadcastQuickCss: () => Promise<v
         for (const contents of subscribers)
             if (!contents.isDestroyed()) contents.send(IPC_CHANNELS.quickCssChanged, css);
     };
+    const notices: UpdateNotice[] = [];
+    const deliverNotices = () => {
+        const target = [...subscribers].find(contents => !contents.isDestroyed());
+        if (target) for (const notice of notices.splice(0)) target.send(IPC_CHANNELS.updateNotice, notice);
+    };
+    const sendUpdateNotice = (notice: UpdateNotice) => {
+        notices.push(notice);
+        deliverNotices();
+    };
     let watcher: FSWatcher | null = null;
     let timer: NodeJS.Timeout | undefined;
     ipcMain.on(IPC_CHANNELS.rendererReady, event => {
         if (!isTrustedSender(event)) return;
         subscribers.add(event.sender);
         event.sender.once("destroyed", () => subscribers.delete(event.sender));
+        deliverNotices();
         if (watcher) return;
         try {
             mkdirSync(dirname(paths.quickCssFile), { recursive: true });
@@ -279,5 +293,5 @@ export function registerIpc(deps: IpcDeps): { broadcastQuickCss: () => Promise<v
         }
     });
 
-    return { broadcastQuickCss };
+    return { broadcastQuickCss, sendUpdateNotice };
 }

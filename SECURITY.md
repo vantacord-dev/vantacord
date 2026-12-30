@@ -11,16 +11,16 @@ directly and do not publish details of an unfixed problem.
 
 ## How the rules are enforced
 
-| Rule                                           | Enforcement                                                                                                                               |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| No tokens, other apps' storage or cookies      | `pnpm validate` ("Security rules") fails on paths to `Local Storage`, `leveldb`, `.ldb`, `Cookies`, `Login Data`.                         |
-| No processes from code the page can reach      | The same check allows `child_process` only in three injector files (build manager, Discord process control, plugin-review hints).         |
-| Generated code only from Discord's own modules | `eval`/`new Function` allowed only in the source patcher, its capability probe and Vencord's DevTools `extract()`.                        |
-| Electron isolation                             | The check fails on `nodeIntegration: true`, `contextIsolation: false`, `sandbox: false`, `webSecurity: false`.                            |
-| TLS never disabled                             | The check fails on `NODE_TLS_REJECT_UNAUTHORIZED` and `rejectUnauthorized: false`.                                                        |
-| Validated IPC                                  | Every channel is listed in `IPC_CHANNELS`; handlers check the sender frame and validate every argument (unit tested).                     |
-| Signed updates                                 | `release.json` is signed with Ed25519; the injector checks it against built-in keys, then sizes, SHA-256 and archive paths (unit tested). |
-| Untrusted user plugins                         | Shown in full with a warning before install; never get main-process helpers.                                                              |
+| Rule                                           | Enforcement                                                                                                                                                    |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No tokens, other apps' storage or cookies      | `pnpm validate` ("Security rules") fails on paths to `Local Storage`, `leveldb`, `.ldb`, `Cookies`, `Login Data`.                                              |
+| No processes from code the page can reach      | The same check allows `child_process` only in three injector files (build manager, Discord process control, plugin-review hints).                              |
+| Generated code only from Discord's own modules | `eval`/`new Function` allowed only in the source patcher, its capability probe and Vencord's DevTools `extract()`.                                             |
+| Electron isolation                             | The check fails on `nodeIntegration: true`, `contextIsolation: false`, `sandbox: false`, `webSecurity: false`.                                                 |
+| TLS never disabled                             | The check fails on `NODE_TLS_REJECT_UNAUTHORIZED` and `rejectUnauthorized: false`.                                                                             |
+| Validated IPC                                  | Every channel is listed in `IPC_CHANNELS`; handlers check the sender frame and validate every argument (unit tested).                                          |
+| Signed updates                                 | `release.json` is signed with Ed25519; the injector and automatic updates check it against built-in keys, then sizes, SHA-256 and archive paths (unit tested). |
+| Untrusted user plugins                         | Shown in full with a warning before install; never get main-process helpers.                                                                                   |
 
 The check scans every package's source, including the copied Vencord and Equicord code.
 

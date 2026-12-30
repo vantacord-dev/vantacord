@@ -11,6 +11,7 @@
         "dist"
     ],
     "dependencies": {
+        "@vantacord/injector": "workspace:*",
         "@vantacord/shared": "workspace:*"
     },
     "devDependencies": {

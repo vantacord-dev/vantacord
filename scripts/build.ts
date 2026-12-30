@@ -410,6 +410,15 @@ const CLASSIC_JSX: BuildOptions = {
     jsxFragment: "React.Fragment",
 };
 
+/** Anything but a plain release build: automatic updates must not replace the user's own plugin choice with it. */
+export function isCustomBuild(
+    mode: BuildMode,
+    selection: PluginSelection,
+    userRoot = PLUGIN_ROOTS[1] as string,
+): boolean {
+    return mode !== "production" || selection.excludedNames.size > 0 || pluginEntries([userRoot]).length > 0;
+}
+
 export const MANIFEST_PATH = join(ROOT, "dist", "build-manifest.json");
 
 export function esbuildOptions(
@@ -448,6 +457,7 @@ export function esbuildOptions(
                       pluginHelpersPlugin(pluginHelperFiles().filter(h => !selection.excludedNames.has(h.name))),
                       assetImportsPlugin(),
                   ],
+                  define: { VANTACORD_CUSTOM_BUILD: String(isCustomBuild(mode, selection)) },
               }
             : {}),
         ...(target.classicJsx ? CLASSIC_JSX : {}),

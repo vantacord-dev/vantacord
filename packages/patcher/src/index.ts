@@ -14,6 +14,7 @@ import type { RuntimeInfo } from "@vantacord/shared";
 import { consoleSink, Logger, VERSION } from "@vantacord/shared";
 
 import { readArchivePackageJson } from "./archive";
+import { acceptUpdate, AUTO_UPDATE_SETTING, AutoUpdater, rollBack, switchRuntime } from "./autoUpdate";
 import type { BootContext } from "./bootstrap";
 import {
     checkCompatibility,
@@ -46,11 +47,49 @@ const ctx: BootContext = resolveBootContext(mainModule.filename);
 const paths = runtimePaths(__dirname);
 const log = new Logger("Vantacord", { sinks: [consoleSink, createFileSink(join(paths.logsDir, "vantacord.log"))] });
 
+const settings = new SettingsStore(paths.settingsFile, log.child("Settings"), paths.settingsBackupsDir);
+const updateLog = log.child("AutoUpdate");
+
+/** Starts the runtime that switchRuntime put in this one's place. False when it failed before starting Discord. */
+function startOther(): boolean {
+    try {
+        Reflect.deleteProperty(require.cache, __filename);
+        // eslint-disable-next-line @typescript-eslint/no-require-imports -- another version of this very file
+        require(__filename);
+        return true;
+    } catch (error) {
+        if (globalThis.__vantacordDiscordStarted) throw error;
+        updateLog.error("The other version threw while starting", error);
+        return false;
+    }
+}
+
+/** True when another version of Vantacord took over this start (and started Discord). */
+function handOver(): boolean {
+    let switched = false;
+    try {
+        switched = switchRuntime(paths, {
+            current: VERSION,
+            allowed: !VANTACORD_CUSTOM_BUILD && coreFlag(settings.get(), AUTO_UPDATE_SETTING),
+            log: updateLog,
+        });
+    } catch (error) {
+        updateLog.error("Could not switch to the downloaded version; staying on this one", error);
+    }
+    if (!switched) return false;
+    if (startOther()) return true;
+    try {
+        rollBack(paths, updateLog);
+    } catch (error) {
+        updateLog.error("Could not put the previous version back", error);
+    }
+    return false;
+}
+
 function setUp(): void {
     log.info(
         `Vantacord ${VERSION} starting in Discord ${ctx.discord.channel ?? "?"} ${ctx.discord.version ?? "?"} (Electron ${process.versions.electron ?? "?"})`,
     );
-    const settings = new SettingsStore(paths.settingsFile, log.child("Settings"), paths.settingsBackupsDir);
     const compatibility = checkCompatibility(process.versions.electron);
     const boot = decideBoot(readBootState(paths.bootStateFile));
     writeBootState(paths.bootStateFile, boot.next);
@@ -79,10 +118,10 @@ function setUp(): void {
 
     const onRendererReady = (sender: WebContents) => {
         log.info(`Discord page loaded with Vantacord (${sender.getURL()})`);
-        watchStartHealth(sender, paths.bootStateFile, boot.next, HEALTHY_AFTER_MS);
+        watchStartHealth(sender, paths.bootStateFile, boot.next, HEALTHY_AFTER_MS, () => acceptUpdate(paths));
     };
 
-    registerIpc({
+    const { sendUpdateNotice } = registerIpc({
         ipcMain,
         paths,
         settings,
@@ -97,6 +136,16 @@ function setUp(): void {
             return response.text();
         },
     });
+
+    new AutoUpdater({
+        paths,
+        settings,
+        log: updateLog,
+        fetch: url => net.fetch(url),
+        notify: sendUpdateNotice,
+        current: VERSION,
+        customBuild: VANTACORD_CUSTOM_BUILD,
+    }).start();
 
     preloadEverySession(app, paths.preloadFile, log.child("Window"));
     watchDiscordPages(app, log.child("Window"));
@@ -126,11 +175,13 @@ function setUp(): void {
     log.info("Main-process integration ready");
 }
 
-try {
-    setUp();
-} catch (error) {
-    log.error("Vantacord setup failed; Discord starts, but parts of Vantacord may be inactive this session", error);
-}
+if (!handOver()) {
+    try {
+        setUp();
+    } catch (error) {
+        log.error("Vantacord setup failed; Discord starts, but parts of Vantacord may be inactive this session", error);
+    }
 
-// app.setAppPath exists at runtime but is missing from Electron's type definitions.
-startDiscord(ctx, app as unknown as { setAppPath(path: string): void }, mainModule);
+    // app.setAppPath exists at runtime but is missing from Electron's type definitions.
+    startDiscord(ctx, app as unknown as { setAppPath(path: string): void }, mainModule);
+}

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Updates from GitHub, only when the user clicks: the latest release's manifest must carry a valid signature
-// from a key built into this injector, and every downloaded file must match the manifest's size and
-// SHA-256 before it is used. The runtime goes in through installRelease; on Windows the verified setup is
-// then run to update the injector itself. Nothing is checked or downloaded on its own.
+// Updates from GitHub, when the user clicks in the injector or turned on automatic updates (the patcher's
+// autoUpdate.ts uses this through "@vantacord/injector/update"): the latest release's manifest must carry a valid signature
+// from a key built into Vantacord, and every downloaded file must match the manifest's size and
+// SHA-256 before it is used. In the injector the runtime goes in through installRelease; on Windows the verified
+// setup is then run to update the injector itself.
 
 import { createWriteStream } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -24,7 +25,7 @@ import {
 } from "@vantacord/shared";
 
 import { sha256File } from "./fsutil";
-import { verifyReleaseSignature } from "./release";
+import { verifyReleaseSignature } from "./verify";
 
 export type Fetch = (url: string) => Promise<Response>;
 
@@ -80,17 +81,19 @@ async function download(fetch: Fetch, version: string, file: ReleaseFile, dir: s
 
 /**
  * Downloads a checked release's runtime (and, when there is one for this platform, its setup) into a new
- * temporary folder laid out like a release folder. The caller installs from it and removes it.
+ * temporary folder laid out like a release folder. The caller installs from it and removes it. `platform` null: only the runtime.
  */
 export async function downloadUpdate(
     fetch: Fetch,
     check: UpdateCheck,
-    platform = `${process.platform}-${process.arch}`,
+    platform: string | null = `${process.platform}-${process.arch}`,
 ): Promise<{ dir: string; setup: string | null }> {
     const { manifest } = check;
     const runtime = manifest.files.find(f => f.kind === "runtime");
     if (!runtime) throw new Error("The release has no runtime archive");
-    const setupFile = manifest.files.find(f => f.kind === "injector-setup" && f.platform === platform);
+    const setupFile = platform
+        ? manifest.files.find(f => f.kind === "injector-setup" && f.platform === platform)
+        : undefined;
     const dir = await mkdtemp(join(tmpdir(), "vantacord-update-"));
     try {
         await writeFile(join(dir, RELEASE_MANIFEST_FILE), check.bytes);

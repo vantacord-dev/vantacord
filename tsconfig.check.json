@@ -12,7 +12,8 @@
         "jsxFactory": "React.createElement",
         "jsxFragmentFactory": "React.Fragment",
         "paths": {
-            "@vantacord/shared": ["./packages/shared/src/index.ts"]
+            "@vantacord/shared": ["./packages/shared/src/index.ts"],
+            "@vantacord/injector/*": ["./packages/injector/src/*.ts"]
         }
     },
     "include": ["scripts/**/*.ts", "packages/*/test/**/*.ts", "*.config.ts", "packages/patcher/src/assets.d.ts"],

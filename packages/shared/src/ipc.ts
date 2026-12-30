@@ -18,6 +18,8 @@ export const IPC_CHANNELS = {
     restoreSettingsBackup: "vantacord:settings:restore",
     /** invoke → string | null: the version of the latest release on GitHub. Only when the user turned it on. */
     latestRelease: "vantacord:release:latest",
+    /** main → renderer: UpdateNotice, once each, to one window */
+    updateNotice: "vantacord:update:notice",
     /** invoke → string */
     getQuickCss: "vantacord:quickcss:get",
     /** invoke(string) → void */
@@ -85,6 +87,13 @@ export interface SettingsBackup {
     bytes: number;
 }
 
+/** Something automatic updates want the user to know. */
+export interface UpdateNotice {
+    /** ready: starts with the next Discord start. rolledBack: it did not start, the old version is back. customBuild: not installed over the user's own build. */
+    kind: "ready" | "rolledBack" | "customBuild";
+    version: string;
+}
+
 /** What the preload exposes to Discord's page as `window.VantacordNative`. */
 export interface VantacordNative {
     settings: {
@@ -110,6 +119,8 @@ export interface VantacordNative {
     openExternal(url: string): Promise<void>;
     /** Asks GitHub for the latest release's version; null when it cannot tell. */
     latestRelease?(): Promise<string | null>;
+    /** Desktop only: called with news from automatic updates. */
+    onUpdateNotice?(listener: (notice: UpdateNotice) => void): void;
     /** Calls a plugin's main-process helper (its native.ts). Refused unless the plugin is enabled. */
     pluginHelper(plugin: string, method: string, ...args: JsonValue[]): Promise<unknown>;
 }

@@ -243,6 +243,9 @@ importers:
 
   packages/patcher:
     dependencies:
+      '@vantacord/injector':
+        specifier: workspace:*
+        version: link:../injector
       '@vantacord/shared':
         specifier: workspace:*
         version: link:../shared

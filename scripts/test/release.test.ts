@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { verifyReleaseSignature } from "../../packages/injector/src/release";
+import { verifyReleaseSignature } from "../../packages/injector/src/verify";
 import { keygen, publicKeyOf, setVersion, signManifest } from "../release";
 import { ROOT } from "../utils";
 
