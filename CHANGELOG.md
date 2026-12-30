@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.6
 
 - **Automatic updates, if you want them.** Turn on "Install new versions automatically" in Settings → Vantacord. Vantacord
   then asks GitHub every few hours, downloads a new version in the background, checks its signature and SHA-256, and
