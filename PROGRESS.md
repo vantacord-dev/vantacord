@@ -341,6 +341,11 @@ Items that belong to the current or a finished phase and are not done. Later-pha
 
 Per-server plugins already existed: a profile tied to servers (Profiles tab). None of the above was run inside Discord.
 
+## Automatic updates (0.1.6)
+
+Built and tested with unit tests, boot tests and the real signed 0.1.5 files. Opt-in; replaces the runtime at the next
+start and goes back if it does not load. Not yet run inside Discord: the first real one is 0.1.6 to 0.1.7.
+
 ## Phase 10 components
 
 | Component                                   | Implemented | Built | Unit tested | Integration tested    | Verified | Notes                                           |
