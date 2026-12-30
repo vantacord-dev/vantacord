@@ -39,6 +39,8 @@ describe("intl keys", () => {
         const match = canonicalizeMatch(/#{intl::PROFILE_USER_BADGES},(\i)/) as RegExp;
         expect(match.test("x.VWV0y5,a")).toBe(true);
         expect((canonicalizeMatch(/#{intl::1ab+c::raw}/) as RegExp).test('t["1ab+c"]')).toBe(true);
+        expect(expandIntl('"#{intl::PROFILE_USER_BADGES::hash}":', false)).toBe('"VWV0y5":');
+        expect(expandIntl("#{intl::PROFILE_USER_BADGES::hash}", true)).toBe("VWV0y5");
     });
 });
 

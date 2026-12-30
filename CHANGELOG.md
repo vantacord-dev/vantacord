@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fixed: 25 plugin changes that Discord updates had broken.** Working again: ShowAllBadges, PlatformSpoofer, most of
+  JunkCleanup, and parts of BetterRoleDot, ClientSideBlock, ClipsEnhancements and MoreUserTags. JunkCleanup lost three
+  settings (Merch link, social links, voice gradient) because Discord removed those things. Also fixed: JunkCleanup's
+  support link setting and ClientSideBlock's empty role headers changed the wrong part of Discord.
 - **40 more plugins** (455 in all) from Vencord and Equicord, the ones that contact other services or act on your
   account, each read first. Among them: CommandPalette, GifMaker, Quoter, SongLink, FontLoader, FavoriteAnything,
   ProfileSets, CustomTimestamps, Timezones, TranslatePlus, MusicRichPresence, ZipPreview, WaitForSlot, Dragify and

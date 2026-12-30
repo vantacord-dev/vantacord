@@ -14,10 +14,10 @@ vi.mock("@api/Settings", () => ({
 
 const { default: plugin } = await import("../src/vencord/plugins/platformSpoofer");
 
-// Shaped like Discord's gateway socket code around the identify payload.
+// Shaped like Discord's gateway socket code around the identify payload (build 700817).
 const IDENTIFY =
     "_doIdentify(){let t=this.token;window._ws=null,null!=n&&n.readyState===1?this.reuse(n):this.connect();" +
-    'let r={token:t,capabilities:c,logger:new l.Z("GatewaySocket")}),properties:s,presence:a};this.send(2,r)}';
+    "let{properties:s={},presence:a}=e;let r={token:t,capabilities:1767421,properties:s,presence:a};this.send(2,r)}";
 
 describe("PlatformSpoofer", () => {
     it("changes only the identify properties, merged over Discord's own", () => {

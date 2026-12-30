@@ -78,10 +78,8 @@ export default definePlugin({
             }
         },
         {
-            find: ".roleVerifiedIcon",
-            all: true,
+            find: '"Unexpected null width"', // Vantacord: as in Vencord 8085e85
             predicate: () => settings.store.copyRoleColorInProfilePopout && !settings.store.bothStyles,
-            noWarn: true,
             replacement: {
                 match: /"dot"===\i/,
                 replace: "true"

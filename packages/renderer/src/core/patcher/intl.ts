@@ -72,16 +72,17 @@ export function intlHash(key: string): string {
         .join("");
 }
 
-const PLACEHOLDER = /#\{intl::([\w$+/]+)(?:::(raw))?\}/g;
+const PLACEHOLDER = /#\{intl::([\w$+/]+)(?:::(raw|hash))?\}/g;
 
 /**
  * Replaces `#{intl::KEY}` with how the bundle reads that message: `.HASH`, or `["HASH"]` when the
- * hash is not a valid identifier. `#{intl::HASH::raw}` uses HASH as already hashed. In a regex
- * source the result is escaped.
+ * hash is not a valid identifier. `#{intl::HASH::raw}` uses HASH as already hashed and
+ * `#{intl::KEY::hash}` gives the bare hash. In a regex source the result is escaped.
  */
 export function expandIntl(text: string, inRegex: boolean): string {
-    return text.replace(PLACEHOLDER, (_, key: string, raw?: string) => {
-        const hash = raw ? key : intlHash(key);
+    return text.replace(PLACEHOLDER, (_, key: string, modifier?: string) => {
+        const hash = modifier === "raw" ? key : intlHash(key);
+        if (modifier === "hash") return inRegex ? hash.replaceAll("+", "\\+") : hash;
         const bracket = /^\d/.test(hash) || /[+/]/.test(hash);
         if (!inRegex) return bracket ? `["${hash}"]` : `.${hash}`;
         return bracket ? `(?:\\["${hash.replaceAll("+", "\\+")}"\\])` : `(?:\\.${hash})`;

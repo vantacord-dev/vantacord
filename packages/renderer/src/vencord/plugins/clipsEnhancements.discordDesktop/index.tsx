@@ -67,15 +67,16 @@ export default definePlugin({
             find: ".SECONDS_30,label:",
             replacement: [
                 {
-                    match: /\[\{.{0,25}\i.\i.SECONDS_30.{0,500}\}\]/,
+                    // Vantacord: lazy, so each match ends at its own list (Discord moved them into one module).
+                    match: /\[\{.{0,25}\i.\i.SECONDS_30.{0,500}?\}\]/,
                     replace: " $self.patchTimeslots($&)"
                 },
                 {
-                    match: /\[\{.{0,25}\i.\i.RESOLUTION_480.{0,600}\}\]/,
+                    match: /\[\{.{0,25}\i.\i.RESOLUTION_480.{0,600}?\}\]/,
                     replace: " $self.patchResolutions($&)"
                 },
                 {
-                    match: /\[\{.{0,25}\i.\i.FPS_30.{0,500}\}\]/,
+                    match: /\[\{.{0,25}\i.\i.FPS_30.{0,500}?\}\]/,
                     replace: " $self.patchFramerates($&)"
                 }
             ]

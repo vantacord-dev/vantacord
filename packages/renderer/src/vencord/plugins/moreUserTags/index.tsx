@@ -67,7 +67,8 @@ export default definePlugin({
             all: true,
             predicate: () => settings.store.noAppsAllowed,
             replacement: {
-                match: /(#{intl::APP_TAG::hash}":\[").{0,30}("\])/,
+                // Vantacord: stops at the text's own end quote, so the next text is never swallowed.
+                match: /(#{intl::APP_TAG::hash}":\[")[^"]*("\])/,
                 replace: "$1BOT$2",
                 noWarn: true,
             }

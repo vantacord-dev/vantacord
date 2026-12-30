@@ -183,7 +183,8 @@ export default definePlugin({
                 },
                 // stop the role header from displaying if all users with that role are hidden (wip sorta)
                 {
-                    match: /\i.memo\(function\(\i\){/,
+                    // Vantacord: only the role header (the first memo here is now the member row).
+                    match: /\i\.memo\(function\(\i\)\{(?=let\{id:\i,label:\i,count:\i,guildId:\i\}=)/,
                     replace: "$&if($self.isRoleAllBlockedMembers(arguments[0].id, arguments[0].guildId)) return null;",
                     predicate: () => settings.store.hideEmptyRoles
                 },
@@ -212,9 +213,9 @@ export default definePlugin({
         {
             find: "PrivateChannel.renderAvatar",
             replacement: {
-                // horror but it works
-                match: /(return \i\.isMultiUserDM\(\))(?<=function\(\i,(\i),\i\){.*)/,
-                replace: "if($2.rawRecipients[0] && $2.rawRecipients[0]?.id){if($self.shouldHideUser($2.rawRecipients[0].id)) return null;}$1"
+                // Vantacord: updated for Discord build 700817.
+                match: /return (\i)\.isMultiUserDM\(\)\?(?=\(0,\i\.jsx\)\(\i,\{channel:\1,selected:)/,
+                replace: "if($1.rawRecipients?.[0]?.id && $self.shouldHideUser($1.rawRecipients[0].id)) return null;$&"
             }
         },
         // thank nick (644298972420374528) for these patches :3

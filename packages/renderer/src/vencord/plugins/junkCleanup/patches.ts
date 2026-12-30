@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Vantacord: copied from Sqaaakoi/vc-junkCleanup (https://github.com/Sqaaakoi/vc-junkCleanup) patches.ts at 2a3b173
 // after review (see ASSUMPTIONS.md); its notice, if any, follows. Local changes are marked "Vantacord:".
+// Vantacord: finds and matches updated for Discord build 700817; the merch link, social links and voice gradient
+// settings are gone because Discord removed those things.
 import { Patch } from "@utils/types";
 
 type StockPatch = Omit<Patch, "plugin">;
@@ -21,8 +23,8 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
         patches: {
             find: '"sticker")',
             replacement: {
-                match: /=\i\.gifts?/g,
-                replace: "=null"
+                match: /\i\.gifts\?\.button!=null/,
+                replace: "!1"
             }
         }
     },
@@ -31,8 +33,8 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
         patches: {
             find: '"sticker")',
             replacement: {
-                match: /=\i\.gifs?/g,
-                replace: "=null"
+                match: /\i\.gifs\?\.button!=null/,
+                replace: "!1"
             }
         },
         default: false
@@ -42,8 +44,8 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
         patches: {
             find: '"sticker")',
             replacement: {
-                match: /=\i\.stickers?/g,
-                replace: "=null"
+                match: /\i\.stickers\?\.button!=null/,
+                replace: "!1"
             }
         },
         default: false
@@ -69,8 +71,8 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
                 find: "#{intl::PRIVATE_CHANNELS_A11Y_LABEL}",
                 replacement: [
                     {
-                        match: /\i\?\(0,\i\.\i\)\(.{0,250}?\},"premium"\):null,/,
-                        replace: ""
+                        match: /\i(?=\?\(0,\i\.jsxs\)\("div",\{children:.{0,400}?\},"nitro-tab-group"\):null,)/,
+                        replace: "!1"
                     },
                     {
                         match: /\(0,\i\.\i\)\(.{0,250}?\},"discord-shop"\),/,
@@ -86,8 +88,8 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
         patches: {
             find: "COLLECTIBLES_PROFILE_SETTINGS_UPSELL,",
             replacement: {
-                match: /COLLECTIBLES_PROFILE_SETTINGS_UPSELL\).{0,150}?return /,
-                replace: "$&null;"
+                match: /COLLECTIBLES_PROFILE_SETTINGS_UPSELL\)\)\},\[\i,\i\]\),(?=\(0,\i\.jsxs\)\("div")/,
+                replace: "$&null&&"
             }
         }
     },
@@ -95,10 +97,10 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
     updateReadyButton: {
         description: "Hide the Update Ready! button",
         patches: {
-            find: 'case"UPDATE_DOWNLOADED":',
+            find: '"UPDATE_DOWNLOADED"===this.props.mode',
             replacement: {
-                match: /switch\(this\.props\.mode\)/,
-                replace: "return null;$&"
+                match: /(?<=render\(\)\{)(?=let \i="UPDATE_AVAILABLE"===this\.props\.mode)/,
+                replace: "return null;"
             }
         },
         default: false
@@ -108,42 +110,22 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
         description: "Hide the Family Center page in settings. Does not hide the tab in DMs",
         patches: [
             {
-                find: ".USER_SETTINGS_MERCH_LINK_CONFIRMED)",
+                find: ".ACCOUNT_FAMILY_CENTER_CATEGORY,{",
                 replacement: {
-                    match: /\[\i\.\i\.PRIVACY_FAMILY_CENTER\]:\{/,
-                    replace: "$&predicate:()=>false,"
+                    match: /\.ACCOUNT_FAMILY_CENTER_CATEGORY,\{/,
+                    replace: "$&usePredicate:()=>!1,"
                 }
             }
         ]
-    },
-    merchandiseLink: {
-        description: "Hide the Merch button inside settings",
-        patches: {
-            find: ".USER_SETTINGS_MERCH_LINK_CONFIRMED)",
-            replacement: {
-                match: /\[\i\.\i\.MERCHANDISE\]:\{/,
-                replace: "$&predicate:()=>false,"
-            }
-        }
-    },
-    socialLinks: {
-        description: "Hide the links to Discord's Social Media profiles",
-        patches: {
-            find: ".USER_SETTINGS_MERCH_LINK_CONFIRMED)",
-            replacement: {
-                match: /\[\i\.\i\.SOCIAL_LINKS\]:\{/,
-                replace: "$&predicate:()=>false,"
-            }
-        }
     },
     paymentSettings: {
         description: "Hide the Payment Settings section. May cause side effects.",
         patches: [
             {
-                find: "#{intl::BILLING_SETTINGS}",
+                find: ".BILLING_SECTION,{",
                 replacement: {
-                    match: /\{header:.{0,30}?#{intl::BILLING_SETTINGS}.?,.+?\},/,
-                    replace: ""
+                    match: /\.BILLING_SECTION,\{/,
+                    replace: "$&usePredicate:()=>!1,"
                 }
             }
         ],
@@ -164,10 +146,10 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
     contentInventory: {
         description: "Hide the Activity Feed in the members list",
         patches: {
-            find: /hasFeature\(\i\.\i\.ACTIVITY_FEED_ENABLED_BY_USER\)/,
+            find: ".MEMBERLIST_CONTENT_FEED_TOGGLED,",
             replacement: {
-                match: /(?=let.{0,50}?hasFeature\(\i\.\i\.ACTIVITY_FEED_ENABLED_BY_USER\))/,
-                replace: "return false;"
+                match: /\(0,\i\.\i\)\(\i\)\?\?!1(?=\)&&\i\?\.isForumChannel\(\)===!1)/,
+                replace: "!1"
             }
         },
         default: false
@@ -176,10 +158,10 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
     activeNow: {
         description: "Hide the Active Now sidebar in the Friends page",
         patches: {
-            find: ".nowPlayingColumn,",
+            find: /;return \i=\i===\i\.\i\.ADD_FRIEND\?/,
             replacement: {
-                match: /,\(0,\i\.jsx\)\("div",{className:\i\.nowPlayingColumn,children:\(0,\i.jsx\)\(\i\.\i,{}\)}\)/,
-                replace: ""
+                match: /(\i)=\(0,\i\.jsx\)\("div",\{className:\i\.\i,children:\(0,\i\.jsx\)\(\i,\{\}\)\}\)(?=;return \i=\i===\i\.\i\.ADD_FRIEND\?)/,
+                replace: "$1=null"
             }
         },
         default: false
@@ -188,10 +170,10 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
     transferToConsole: {
         description: "Hide the transfer to console button",
         patches: {
-            find: '"transfer-".concat',
+            find: '"Console Transfer Item"',
             replacement: {
-                match: /(?<=function \i\(\i\){)(?=let.{0,500}?"Console Transfer Item")/,
-                replace: "return null;"
+                match: /(?<=\}\):)(?=\i\.map\(\i=>\{.{0,150}?`transfer-\$\{)/,
+                replace: "null&&"
             }
         }
     },
@@ -199,9 +181,9 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
     textChannelActivityNameHeader: {
         description: "Hide the activity name above expanded activities in text channels",
         patches: {
-            find: ".activityPanelContainer,",
+            find: 'type:"embedded-activity",applicationId:',
             replacement: {
-                match: /\i\?null:\(0,\i\.jsx\)\("div",{className:\i\.header,.{0,150}\i\.name}\)}\),/,
+                match: /\i\?null:\(0,\i\.jsx\)\("div",\{className:\i\.\i,children:\(0,\i\.jsx\)\(\i\.\i,\{.{0,120}?children:\i\?\.name\}\)\}\),/,
                 replace: ""
             }
         }
@@ -234,8 +216,8 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
         patches: {
             find: 'tutorialId:"instant-invite",',
             replacement: {
-                match: /(?<=return)(?=.{0,50}?"instant-invite")/,
-                replace: ";"
+                match: /(?<=isModeratorReportChannel\(\)\|\|\i\.isThread\(\))(?=\)return null;let \i=\(0,\i\.jsx\)\(\i\.UserPlusIcon)/,
+                replace: "||!0"
             }
         }
     },
@@ -244,8 +226,8 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
         patches: {
             find: 'tutorialId:"instant-invite",',
             replacement: {
-                match: /(?<=return)(?=.{0,50}?#{intl::EDIT_CHANNEL})/,
-                replace: ";"
+                match: /(?<=isModeratorReportChannel\(\))(?=\)\?null:\(0,\i\.jsx\)\(\i\.\i,\{asContainer:!0,text:\i\.intl\.string\(\i\.t#{intl::EDIT_CHANNEL}\))/,
+                replace: "||!0"
             }
         },
         default: false
@@ -265,7 +247,7 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
     newMemberBadge: {
         description: "Hide the new member badge",
         patches: {
-            find: ".newMemberBadge},",
+            find: ".NEW_MEMBER_MENTION_CTA_CLICKED,",
             replacement: {
                 match: /(?<=return)\(0,\i\.\i\)\(\i\.id,\i\.author\.id\)\?/,
                 replace: " false?"
@@ -279,8 +261,8 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
         patches: {
             find: "Not rendered due to asset error",
             replacement: {
-                match: /(?<=return).{0,50}?\.QUESTS_BAR,questId/,
-                replace: " null;$&"
+                match: /(?<=\.DESKTOP_ACCOUNT_PANEL_AREA\);)(?=switch\(\i\.type\))/,
+                replace: "return null;"
             }
         }
     },
@@ -301,7 +283,7 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
         patches: {
             find: "HELP_CLICKED,{highlighted",
             replacement: {
-                match: /(?<=function \i\(\i\){)(?=let\{className)/,
+                match: /(?<=function \i\(\i\)\{)(?=let\{focusSectionProps:.{0,450}?HELP_CLICKED,\{highlighted)/,
                 replace: "return null;"
             }
         },
@@ -323,28 +305,14 @@ const Patches: Record<string, ConfigurablePatchDefinition> = {
     alsoKnownAs: {
         description: "Hide the AKA nicknames in DMs",
         patches: {
-            find: "this.generateNicknameGuildPairs(this.user)",
+            find: ".getNicknameGuildsMapping(",
             replacement: {
-                match: /this\.generateNicknameGuildPairs\(this\.user\)/,
-                replace: "[];$&"
+                match: /(?<=useMemo\(\(\)=>)Object\.entries\(\i\)(?=\.filter\(.{0,120}?nickname:\i,guildIds:)/,
+                replace: "[]"
             }
         },
         default: false
     },
-
-    voiceGradientBackground: {
-        description: "Hide the gradient backgrounds in voice channels",
-        patches: {
-            find: '.gradientBackground,children:\[\(0',
-            all: true,
-            replacement: {
-                match: /\i\.\i\.getEnableHardwareAcceleration\(\)/,
-                replace: "true?()=>null:$&"
-            }
-        },
-    }
-
-
 };
 
 export default Patches;

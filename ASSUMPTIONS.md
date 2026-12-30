@@ -697,7 +697,9 @@ full, the large ones by every import, Discord action, storage, network and DOM c
       credited Ven or the plugin name; now credited to ih8js-git.
     - showAllBadges (ItzMeShadow999/showAllBadges 080592d): only `index.ts`; its PowerShell installer and console
       script were not copied.
-    - junkCleanup (Sqaaakoi/vc-junkCleanup 2a3b173): patches that only hide parts of Discord's UI.
+    - junkCleanup (Sqaaakoi/vc-junkCleanup 2a3b173): patches that only hide parts of Discord's UI. Its
+      `merchandiseLink`, `socialLinks` and `voiceGradientBackground` settings were removed on 2026-12-29: Discord web
+      build 700817 no longer has those things.
     - antiRickroll (schmayterling/vencord-antirickroll 979de99): local lists of hosts and video IDs, no requests.
     - voiceLeveler (naystie/vc-voiceLeveler d17aba2): sets your local volume for others in your call.
     - voiceBuffer (luizbizzio/voicebuffer ac7316a): sets jitter buffer, decode and output delay on your own voice

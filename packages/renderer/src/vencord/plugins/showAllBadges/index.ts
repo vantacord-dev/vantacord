@@ -16,10 +16,11 @@ export default definePlugin({
 
     patches: [
         {
-            find: "UserProfileBadgeListRows",
+            find: '"UserProfileBadgeList"',
             replacement: {
-                match: /let (\i)=(\i)&&!(\i),(\i)=\1\?Math\.max\(/,
-                replace: "let $1=!1,$4=$1?Math.max("
+                // Vantacord: updated for Discord build 700817. Shows people's badges the way Discord shows a bot's: all of them.
+                match: /let (\i)=\i\?0:(Math\.max\(\i\.length-6,0\);return \i=)\i\?/,
+                replace: "let $1=!0?0:$2!0?"
             }
         }
     ]

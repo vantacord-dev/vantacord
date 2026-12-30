@@ -51,7 +51,8 @@ export default definePlugin({
                     replace: "false",
                 },
                 {
-                    match: /(?<="GatewaySocket"\)\}\),properties:)(\i)/,
+                    // Vantacord: updated for Discord build 700817.
+                    match: /(?<=capabilities:\d+,properties:)(\i)/,
                     replace: "{...$1,...$self.getPlatform()}",
                 },
             ],
